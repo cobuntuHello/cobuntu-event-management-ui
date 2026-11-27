@@ -498,8 +498,12 @@ interface EventFormProps {
    * it for other member-selling flows) and passes it through here so the
    * gate asks the right question. Omitted → falls back to the internal hook,
    * unchanged from before this prop existed.
+   *
+   * `connectInNewTab` (0.109.2): "Continue to Stripe" opens `connectUrl` in a
+   * new tab and this form stays as it is (see the create wizard's
+   * `navigation.connectStripeInNewTab`). Unset: the page is left, as before.
    */
-  stripeStatusOverride?: { connected: boolean; connectUrl?: string | null; copy?: StripeGateCopy };
+  stripeStatusOverride?: { connected: boolean; connectUrl?: string | null; copy?: StripeGateCopy; connectInNewTab?: boolean };
 }
 
 /**
@@ -2098,10 +2102,13 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
         onConfirm={() => {
           const url = pendingStripeLeaveUrl;
           setPendingStripeLeaveUrl(null);
-          if (url) window.location.href = url;
+          if (!url) return;
+          // A new tab keeps this form, and everything in it, where it is.
+          if (stripeStatusOverride?.connectInNewTab) window.open(url, "_blank", "noopener");
+          else window.location.href = url;
         }}
         title={stripeStatusOverride?.copy?.title ?? tf("connectStripePayments")}
-        message={stripeStatusOverride?.copy?.message ?? tf("stripeLeaveMessage")}
+        message={stripeStatusOverride?.copy?.message ?? tf(stripeStatusOverride?.connectInNewTab ? "stripeNewTabMessage" : "stripeLeaveMessage")}
         confirmLabel={stripeStatusOverride?.copy?.confirm ?? tf("continueToStripe")}
         cancelLabel={tf("notNow")}
       />
