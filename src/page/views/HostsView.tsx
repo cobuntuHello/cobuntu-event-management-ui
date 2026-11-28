@@ -39,10 +39,15 @@ export function HostsView({ event, communityTag, eventId, hostViews }: Props) {
         let cancelled = false;
         (async () => {
             try {
-                // Whatever the host app uses for auth — the package never
-                // reads a token itself.
+                // Whatever the host app uses for auth: the admin sends a
+                // Bearer header, the community app sends nothing and relies
+                // on its same-origin session cookie. The old "no header, no
+                // request" guard meant the community app never knew who was
+                // looking, so your own host panel offered to message you and
+                // spoke of you in the third person. Default credentials on
+                // purpose: same-origin sends the cookie, and the admin's
+                // cross-origin Bearer call must not ask for credentials.
                 const headers = getEventManagementConfig().authHeaders();
-                if (!headers.Authorization) return;
                 const res = await fetch(`${apiBase()}/api/users/me`, { headers });
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
