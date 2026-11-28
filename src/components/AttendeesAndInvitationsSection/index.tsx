@@ -1292,6 +1292,17 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
  * rendering a phone copy and a desktop copy: two copies would put every
  * button and amount on the page twice for screen readers and tests.
  */
+/*
+ * Each cell is placed with ONE grid-area per breakpoint, never a start plus a
+ * span. Tailwind's span utilities compile to the grid-row/grid-column
+ * SHORTHANDS, so a desktop row-span reset the row a base row start had set:
+ * on a desktop the name auto-placed into the 36px avatar column, the avatar
+ * fell to a second row and the status followed it (live on 2026-11-28).
+ * grid-area sets all four lines at once, so nothing can be half-reset.
+ *
+ * Phone (5 columns): avatar | name over "ticket · paid" | status | trailing.
+ * Desktop (6): avatar | name | ticket | paid | status | chevron or trailing.
+ */
 const ROW_GRID =
   "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
 const HEADER_GRID = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
@@ -1333,9 +1344,9 @@ function ListRow({
       className={`group ${ROW_GRID} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
       style={divided ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}
     >
-      <div className="col-start-1 row-start-1 row-span-2 self-center md:row-span-1">{avatar}</div>
+      <div className="self-center [grid-area:1/1/3/2] md:[grid-area:1/1/2/2]">{avatar}</div>
 
-      <div className="col-start-2 col-span-2 row-start-1 min-w-0 md:col-span-1">
+      <div className="min-w-0 [grid-area:1/2/2/4] md:[grid-area:1/2/2/3]">
         <p className="truncate text-[14px] font-semibold" style={{ color: TEXT }}>
           {name}
           {guestLabel && <span className="font-medium" style={{ color: tone(52) }}>{" · "}{guestLabel}</span>}
@@ -1346,13 +1357,13 @@ function ListRow({
         {lines}
       </div>
 
-      <div className="col-start-2 row-start-2 min-w-0 truncate text-[12.5px] md:col-start-3 md:row-start-1 md:text-[13.5px]" style={{ color: TEXT }}>
+      <div className="min-w-0 truncate text-[12.5px] [grid-area:2/2/3/3] md:[grid-area:1/3/2/4] md:text-[13.5px]" style={{ color: TEXT }}>
         {/* Muted on the phone's second line, plain in the desktop column. */}
         {ticket ? <span className="opacity-60 md:opacity-100">{ticket}</span> : null}
       </div>
 
       <div
-        className="col-start-3 row-start-2 min-w-0 truncate text-[12.5px] md:col-start-4 md:row-start-1 md:text-[13.5px]"
+        className="min-w-0 truncate text-[12.5px] [grid-area:2/3/3/4] md:[grid-area:1/4/2/5] md:text-[13.5px]"
         style={{ color: tone(60) }}
         title={paidTitle}
       >
@@ -1360,21 +1371,21 @@ function ListRow({
         {paid}
       </div>
 
-      <div className="col-start-4 row-start-1 row-span-2 self-center justify-self-end pl-3 md:col-start-5 md:row-span-1 md:justify-self-start md:pl-0">
+      <div className="self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:[grid-area:1/5/2/6] md:justify-self-start md:pl-0">
         {status}
       </div>
 
       {trailing ? (
-        <div className="col-start-5 row-start-1 row-span-2 self-center pl-1 md:col-start-6 md:row-span-1 md:pl-0" onClick={(e) => e.stopPropagation()}>
+        <div className="self-center pl-1 [grid-area:1/5/3/6] md:[grid-area:1/6/2/7] md:pl-0" onClick={(e) => e.stopPropagation()}>
           {trailing}
         </div>
       ) : clickable ? (
-        <Chevron className="hidden self-center md:col-start-6 md:row-start-1 md:block" />
+        <Chevron className="hidden self-center md:block md:[grid-area:1/6/2/7]" />
       ) : null}
 
       {actions && (
         <div
-          className="col-start-2 col-span-4 row-start-3 mt-2 flex flex-wrap items-center gap-2 md:col-start-4 md:col-span-2 md:row-start-2 md:mt-1.5"
+          className="mt-2 flex flex-wrap items-center gap-2 [grid-area:3/2/4/6] md:[grid-area:2/4/3/6] md:mt-1.5"
           onClick={(e) => e.stopPropagation()}
         >
           {actions}

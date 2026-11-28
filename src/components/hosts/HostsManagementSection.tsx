@@ -93,6 +93,8 @@ interface Attendee {
  * The role cell MOVES between the two by placement rather than being drawn
  * twice.
  */
+// Cells placed with one grid-area per breakpoint (see the attendee rows in
+// AttendeesAndInvitationsSection: span utilities reset the start lines).
 const HOST_GRID = "grid grid-cols-[52px_minmax(0,1fr)_16px] md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
 const HOST_HEADER_GRID = "md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
 
@@ -303,10 +305,10 @@ export function HostsManagementSection({
                                                 onClick={() => { setRemoveError(null); setPanelHost(h); }}
                                                 className={`group ${HOST_GRID} min-h-[64px] w-full items-center px-4 py-2.5 text-left cursor-pointer outline-none transition-colors md:px-5 md:py-3.5 ${ROW_HOVER}`}
                                             >
-                                                <span className="col-start-1 row-start-1 row-span-2 self-center md:row-span-1">
+                                                <span className="self-center [grid-area:1/1/3/2] md:[grid-area:1/1/2/2]">
                                                     <UserAvatar user={h.user} className="w-10 h-10" />
                                                 </span>
-                                                <span className="col-start-2 row-start-1 block min-w-0">
+                                                <span className="block min-w-0 [grid-area:1/2/2/3]">
                                                     <span className="block truncate text-[14px] font-semibold" style={{ color: TEXT }}>
                                                         {h.user.name || tx("unknown")}
                                                         {self && <span className="font-medium" style={{ color: tone(52) }}>{" · "}{tx("you")}</span>}
@@ -315,10 +317,10 @@ export function HostsManagementSection({
                                                         <span className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>@{h.user.usertag}</span>
                                                     )}
                                                 </span>
-                                                <span className="col-start-2 row-start-2 block truncate text-[12.5px] md:col-start-3 md:row-start-1 md:text-[13.5px]" style={{ color: TEXT }}>
+                                                <span className="block truncate text-[12.5px] [grid-area:2/2/3/3] md:[grid-area:1/3/2/4] md:text-[13.5px]" style={{ color: TEXT }}>
                                                     <span className="opacity-60 md:opacity-100">{isOwner(h) ? tx("roleOwner") : tx("roleCoHost")}</span>
                                                 </span>
-                                                <Chevron className="col-start-3 row-start-1 row-span-2 self-center md:col-start-4 md:row-span-1" />
+                                                <Chevron className="self-center [grid-area:1/3/3/4] md:[grid-area:1/4/2/5]" />
                                             </button>
                                         </li>
                                     );
