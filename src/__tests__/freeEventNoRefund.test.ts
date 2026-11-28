@@ -6,9 +6,10 @@ import { eventHasPaidTier, formTiersHavePaid } from "../lib/paidEvent";
 const read = (p: string) => readFileSync(resolve(__dirname, p), "utf8");
 
 /**
- * A free event has nothing to refund, so it gets no refund policy: not in the
- * Settings drawer and not in the create form. Any tier that costs something, or
- * is pay-what-you-want, makes it paid again.
+ * A free event has nothing to refund, so it gets no refund policy to set: the
+ * Settings drawer greys the row out ("Add a paid ticket first") and the create
+ * form leaves the field out. Any tier that costs something, or is
+ * pay-what-you-want, makes it paid again.
  */
 describe("when an event is paid", () => {
   it("is free when every tier is 0", () => {
@@ -33,8 +34,11 @@ describe("when an event is paid", () => {
 });
 
 describe("the refund controls are gated on it", () => {
-  it("the Settings drawer shows the refund row only for a paid event", () => {
-    expect(read("../components/SettingsDrawer.tsx")).toContain("isCommunityOwned && eventHasPaidTier(event)");
+  it("the Settings drawer opens the refund policy only for a paid event", () => {
+    // Rendered behaviour (disabled row, the reason) is in SettingsDrawer.test.tsx.
+    const src = read("../components/SettingsDrawer.tsx");
+    expect(src).toContain("const isPaid = eventHasPaidTier(event);");
+    expect(src).toContain('isOpen && isPaid && modal === "refund-policy"');
   });
   it("the create form shows the refund field only when a tier can be paid", () => {
     expect(read("../components/EventForm.tsx")).toContain("formTiersHavePaid(tiers) && (");

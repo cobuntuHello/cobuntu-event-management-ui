@@ -114,9 +114,8 @@ export function OverviewActionCards({
       iconColor: "text-zinc-700",
       disabled: readOnly,
       // Open always (unless read-only). The drawer surfaces a past-event note for the
-      // settings that no longer change anything for buyers (Access,
-      // Featured, Membership funnel) — Visibility + custom landing
-      // URL stay legitimately editable post-event.
+      // settings that no longer change anything for buyers (Access);
+      // Visibility and the landing page stay legitimately editable post-event.
       onClick: onEdit,
     }] : []),
     {

@@ -467,7 +467,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
 
           {/* Distribution → standalone DistributionEditModal (self-saves).
               Surface the same row available from the event overview card so
-              admins can flip detailSource / featured without leaving the
+              admins can flip detailSource without leaving the
               edit flow. The modal handles its own PUT — the drawer's
               Update button is independent. */}
           <ClickableRow
@@ -477,7 +477,6 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           >
             <p className="text-sm text-zinc-600">
               {event.detailSource === "EXTERNAL" ? "Custom landing page" : "Cobuntu event page"}
-              {event.featured ? " · ⭐ Featured" : ""}
             </p>
           </ClickableRow>
         </div>
