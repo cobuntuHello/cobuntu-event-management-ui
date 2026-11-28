@@ -8,6 +8,14 @@ import { useEventT } from "../create-wizard/i18n";
 export interface AfterCheckoutEditModalProps {
   event: any;
   communityTag: string;
+  /**
+   * Offer the membership upsell. It is a community's offer, so only a leader
+   * of the community that owns the event may set it (`viewerCanUseUpsell` on
+   * the event read). Without it the choices are the normal confirmation and
+   * sending the buyer to a page, which a member may set on their own event.
+   * Defaults to true, today's behaviour for the hosts that do not pass it.
+   */
+  allowUpsell?: boolean;
   onClose: () => void;
   onSaved: () => void;
   showToast: (msg: string) => void;
@@ -19,16 +27,20 @@ interface Segment { id: string; name: string }
 /**
  * After checkout — feat/purchase-flow-upsell.
  *
- * Per-event choice of what a buyer sees AFTER paying for this community-owned
- * event: the normal Cobuntu confirmation (NATIVE), a membership upsell to a
- * promoted tier (MEMBERSHIP_UPSELL), or a 302 to the community's own
- * post-checkout page (EXTERNAL). Distinct from Distribution, which controls the
- * PRE-purchase detail page. Configuring it requires EVENTS_CREATE — the backend
- * re-enforces that gate, so a member host of their own event can't set it.
+ * Per-event choice of what a buyer sees AFTER paying: the normal Cobuntu
+ * confirmation (NATIVE), a membership upsell to a promoted tier
+ * (MEMBERSHIP_UPSELL), or a 302 to the seller's own post-checkout page
+ * (EXTERNAL, "Send to a page"). Distinct from the landing page, which is the
+ * PRE-purchase detail page.
+ *
+ * On a community's own event a leader with EVENTS_CREATE sets all three. On a
+ * member's own event the member sets NATIVE or EXTERNAL; the upsell stays
+ * community-only (`allowUpsell`). The after-checkout route enforces the same.
  */
 export function AfterCheckoutEditModal({
   event,
   communityTag,
+  allowUpsell = true,
   onClose,
   onSaved,
   showToast,
@@ -39,7 +51,7 @@ export function AfterCheckoutEditModal({
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
 
   const [mode, setMode] = useState<Mode>(
-    event.afterCheckoutMode === "MEMBERSHIP_UPSELL" || event.afterCheckoutMode === "EXTERNAL"
+    event.afterCheckoutMode === "EXTERNAL" || (allowUpsell && event.afterCheckoutMode === "MEMBERSHIP_UPSELL")
       ? event.afterCheckoutMode
       : "NATIVE",
   );
@@ -51,6 +63,8 @@ export function AfterCheckoutEditModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    // The tiers are only for the upsell; without it there is nothing to load.
+    if (!allowUpsell) return;
     let cancelled = false;
     (async () => {
       try {
@@ -112,7 +126,7 @@ export function AfterCheckoutEditModal({
           { v: "NATIVE", title: t("nativeTitle"), description: t("nativeBody") },
           { v: "MEMBERSHIP_UPSELL", title: t("upsellTitle"), description: t("upsellBody") },
           { v: "EXTERNAL", title: t("externalTitle"), description: t("externalBody") },
-        ] as const).map((opt) => (
+        ] as const).filter((opt) => allowUpsell || opt.v !== "MEMBERSHIP_UPSELL").map((opt) => (
           <label
             key={opt.v}
             className={`relative flex gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors ${

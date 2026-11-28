@@ -16,17 +16,16 @@ export interface DistributionEditModalProps {
 type DetailSource = "NATIVE" | "EXTERNAL";
 
 /**
- * Distribution — feat/public-events-api.
+ * The landing page (the Settings drawer's "Landing page" row).
  *
- * Per-event toggle for whether cobuntu hosts the detail page (NATIVE,
- * default) or 302-redirects to a customer-controlled URL (EXTERNAL,
- * e.g. a Lovable-hosted custom design). Also exposes the `featured`
- * flag — pinning one event per community to the hero slot on cobuntu's
- * events listing AND the public API's `?featured=true` query.
+ * Per-event choice of whether Cobuntu hosts the detail page (NATIVE, default)
+ * or 302-redirects to the seller's own page (EXTERNAL, e.g. a Lovable-hosted
+ * custom design). A member may set it on their own event, a leader on the
+ * community's.
  *
- * Auto-unfeature is enforced server-side: setting featured=true on this
- * event clears featured on whatever else was featured in the same
- * community in the same transaction. So no client-side juggling needed.
+ * It used to carry the `featured` flag too. Featured is deprecated (T-444
+ * decision 6) and this modal no longer reads or writes it: the save leaves
+ * the column as it is until the backend drops it.
  */
 export function DistributionEditModal({
   event,
@@ -43,7 +42,6 @@ export function DistributionEditModal({
     event.detailSource === "EXTERNAL" ? "EXTERNAL" : "NATIVE",
   );
   const [externalDetailUrl, setExternalDetailUrl] = useState<string>(event.externalDetailUrl || "");
-  const [featured, setFeatured] = useState<boolean>(!!event.featured);
   const [saving, setSaving] = useState(false);
 
   const urlValid = detailSource === "NATIVE" || /^https:\/\/[^\s]+$/.test(externalDetailUrl);
@@ -59,7 +57,6 @@ export function DistributionEditModal({
         method: "PUT",
         headers: jsonHeaders(),
         body: JSON.stringify({
-          featured,
           detailSource,
           externalDetailUrl: detailSource === "EXTERNAL" ? externalDetailUrl.trim() : null,
           notifyAttendees: false,
@@ -86,23 +83,6 @@ export function DistributionEditModal({
         {t("subtitle")}
       </p>
 
-      {/* ─── Featured ───────────────────────────────────────── */}
-      <div className="flex items-start gap-3 py-3 border-y border-zinc-100">
-        <input
-          id="featured"
-          type="checkbox"
-          checked={featured}
-          onChange={(e) => setFeatured(e.target.checked)}
-          className="mt-0.5 w-4 h-4 cursor-pointer accent-zinc-900"
-        />
-        <label htmlFor="featured" className="flex-1 cursor-pointer">
-          <div className="text-[13px] font-medium text-zinc-900">{t("featuredTitle")}</div>
-          <div className="text-[12px] text-zinc-500 mt-0.5">
-            {t("featuredBody")}
-          </div>
-        </label>
-      </div>
-
       {/* ─── Detail source ──────────────────────────────────────
           Two large tap-target tiles instead of radio rows. Better on
           mobile (full-finger hit targets), clearer affordance, and
@@ -111,7 +91,7 @@ export function DistributionEditModal({
 
           Native radio inputs stay in the DOM (sr-only) so the form
           remains accessible to keyboard + screen-reader users. */}
-      <div className="py-3 border-b border-zinc-100">
+      <div className="py-3 border-y border-zinc-100">
         <div className="text-[13px] font-medium text-zinc-900 mb-3">{t("detailPage")}</div>
         <div role="radiogroup" aria-label={t("detailPage")} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <DetailSourceTile

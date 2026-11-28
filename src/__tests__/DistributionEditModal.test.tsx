@@ -22,40 +22,40 @@ const baseProps = (overrides: Record<string, unknown> = {}) => ({
     ...overrides,
 });
 
-// Featured input is the only checkbox; resolve via role.
-const featuredCheckbox = () => screen.getByRole("checkbox");
-// Titles changed when the radio rows became tap-target tiles
-// ("Cobuntu event page" / "Custom landing page" with descriptive
-// subtitles below). Radios stay in the DOM as sr-only inputs so the
-// form remains accessible.
+// The two choices are tap-target tiles ("Cobuntu event page" / "Your own
+// page", the words the Settings drawer's Landing page row shows). Radios stay
+// in the DOM as sr-only inputs so the form remains accessible.
 const nativeRadio = () => screen.getByRole("radio", { name: /cobuntu event page/i });
-const externalRadio = () => screen.getByRole("radio", { name: /custom landing page/i });
+const externalRadio = () => screen.getByRole("radio", { name: /your own page/i });
 const urlInput = () => screen.getByPlaceholderText(/https:\/\/your-site\.com/i);
 
-describe("DistributionEditModal — rendering", () => {
-    it("renders heading + featured checkbox + native radio selected by default", () => {
+describe("DistributionEditModal: rendering", () => {
+    it("renders the Landing page heading with the native tile selected by default", () => {
         renderWithConfig(<DistributionEditModal {...baseProps()} />);
-        expect(screen.getByText("Distribution")).toBeInTheDocument();
-        expect(featuredCheckbox()).not.toBeChecked();
+        expect(screen.getByText("Landing page")).toBeInTheDocument();
         expect(nativeRadio()).toBeChecked();
         expect(externalRadio()).not.toBeChecked();
         // External URL field hidden when NATIVE.
         expect(screen.queryByPlaceholderText(/your-site\.com/i)).not.toBeInTheDocument();
     });
 
-    it("hydrates featured + EXTERNAL state from the event", () => {
+    it("has no Featured toggle: Featured is deprecated", () => {
+        renderWithConfig(<DistributionEditModal {...baseProps({ event: baseEvent({ featured: true }) })} />);
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(screen.queryByText(/featured/i)).toBeNull();
+    });
+
+    it("hydrates the EXTERNAL state from the event", () => {
         renderWithConfig(
             <DistributionEditModal
                 {...baseProps({
                     event: baseEvent({
-                        featured: true,
                         detailSource: "EXTERNAL",
                         externalDetailUrl: "https://custom.example.com/event",
                     }),
                 })}
             />,
         );
-        expect(featuredCheckbox()).toBeChecked();
         expect(externalRadio()).toBeChecked();
         expect((urlInput() as HTMLInputElement).value).toBe("https://custom.example.com/event");
     });
@@ -68,7 +68,7 @@ describe("DistributionEditModal — rendering", () => {
     });
 });
 
-describe("DistributionEditModal — validation", () => {
+describe("DistributionEditModal: validation", () => {
     it("disables Save when EXTERNAL + URL empty or invalid", async () => {
         const user = userEvent.setup();
         renderWithConfig(<DistributionEditModal {...baseProps()} />);
@@ -94,22 +94,21 @@ describe("DistributionEditModal — validation", () => {
     });
 });
 
-describe("DistributionEditModal — save", () => {
-    it("PUTs featured + NATIVE detailSource with null externalDetailUrl", async () => {
+describe("DistributionEditModal: save", () => {
+    it("PUTs NATIVE detailSource with null externalDetailUrl, and never featured", async () => {
         const user = userEvent.setup();
         const onSaved = vi.fn();
         const showToast = vi.fn();
         const fetchMock = mockFetch([
-            { method: "PUT", url: "/api/communities/pbn/events/evt-1", body: { event: baseEvent({ featured: true }) } },
+            { method: "PUT", url: "/api/communities/pbn/events/evt-1", body: { event: baseEvent() } },
         ]);
-        renderWithConfig(<DistributionEditModal {...baseProps({ onSaved, showToast })} />);
-        await user.click(featuredCheckbox());
+        // An event still flagged featured: the save must leave the column alone.
+        renderWithConfig(<DistributionEditModal {...baseProps({ onSaved, showToast, event: baseEvent({ featured: true }) })} />);
         await user.click(screen.getByRole("button", { name: /save/i }));
         await waitFor(() => expect(onSaved).toHaveBeenCalled());
-        expect(showToast).toHaveBeenCalledWith("Distribution updated");
+        expect(showToast).toHaveBeenCalledWith("Landing page updated");
         const body = JSON.parse(fetchMock.mock.calls[0][1].body);
         expect(body).toEqual({
-            featured: true,
             detailSource: "NATIVE",
             externalDetailUrl: null,
             notifyAttendees: false,
