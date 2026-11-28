@@ -98,7 +98,8 @@ describe("AttendeesAndInvitationsSection: the page is the only scroller", () => 
         expect(await screen.findByText("By Host")).toBeInTheDocument();
         expect(screen.getByText("Host 8")).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: /^Invitations/ }));
-        expect(await screen.findByText("invitee8@example.com", { selector: "p.font-medium" })).toBeInTheDocument();
+        // An invitee with no account: the address is the row's name (one line, no repeat).
+        expect(await screen.findByText("invitee8@example.com", { selector: "p" })).toBeInTheDocument();
         expect(innerVerticalScrollers(container)).toEqual([]);
     });
 });

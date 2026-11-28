@@ -29,6 +29,17 @@ const attendeesResponse = [
     { id: "att-dave", userId: "u-dave", status: "APPROVED", user: { id: "u-dave", name: "Dave Attendee", usertag: "dave" } },
 ];
 
+/** A host's row: the button whose accessible name carries their name. */
+const row = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+
+async function openPanel(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await waitFor(() => expect(row(name)).toBeInTheDocument());
+    await user.click(row(name));
+    return screen.findByRole("dialog");
+}
+
+const REMOVE_ACTION = /^remove from hosts$|^demote to attendee$/i;
+
 describe("HostsManagementSection — rendering", () => {
     it("shows a Loading placeholder before the hosts list resolves", async () => {
         let resolveHosts: (() => void) | null = null;
@@ -61,10 +72,188 @@ describe("HostsManagementSection — rendering", () => {
             expect(screen.getByText("Carol Promoted")).toBeInTheDocument();
         });
     });
+
+    it("uses the standard header: Hosts + count, the subtitle, and Add host", async () => {
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        const header = screen.getByTestId("manage-section-header");
+        await waitFor(() => expect(within(header).getByText("3")).toBeInTheDocument());
+        expect(within(header).getByText("Hosts")).toBeInTheDocument();
+        expect(within(header).getByText("People who can manage this event. Open someone to see what they can do.")).toBeInTheDocument();
+        expect(within(header).getByRole("button", { name: "Add host" })).toBeInTheDocument();
+    });
+
+    it("marks the viewer's own row with You", async () => {
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
+        );
+        await waitFor(() => expect(row("Bob")).toHaveTextContent("Bob · You"));
+    });
+});
+
+describe("HostsManagementSection — rows open the host panel, no inline Remove", () => {
+    it("has no Remove or Demote on the rows", async () => {
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
+        expect(screen.queryByRole("button", { name: /^remove|demote to attendee/i })).not.toBeInTheDocument();
+    });
+
+    it("clicking a row opens the panel with their name, handle and role", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        const panel = await openPanel(user, "Bob");
+        expect(within(panel).getByRole("heading", { name: "Bob" })).toBeInTheDocument();
+        expect(within(panel).getByText("@bob · Co-host on this event")).toBeInTheDocument();
+        expect(within(panel).getByText("Full access")).toBeInTheDocument();
+    });
+
+    it("lists only what a host can do on this page (no slot tabs by default)", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        const panel = await openPanel(user, "Bob");
+        const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
+        expect(items).toEqual(["Details and pricing", "Agenda", "Attendees and invites", "Gifts", "Activity", "Hosts"]);
+    });
+
+    it("adds Affiliates, Reviews and the Ledger when the page gives hosts those tabs", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection
+                event={userOwnedEvent}
+                communityTag="c"
+                canManage={true}
+                hostViews={["overview", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "activity"]}
+            />,
+        );
+        const panel = await openPanel(user, "Bob");
+        const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
+        expect(items).toEqual([
+            "Details and pricing", "Agenda", "Attendees and invites", "Gifts", "Affiliates", "Reviews", "Ledger and activity", "Hosts",
+        ]);
+    });
+
+    it("Escape closes the panel and the close button does too", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        const panel = await openPanel(user, "Bob");
+        // Focus moves into the panel, onto its close button.
+        expect(within(panel).getByRole("button", { name: "Close" })).toHaveFocus();
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+        const again = await openPanel(user, "Bob");
+        await user.click(within(again).getByRole("button", { name: "Close" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+});
+
+describe("HostsManagementSection — Message and View profile", () => {
+    it("Message calls the host app's onMessageUser with the host's user id", async () => {
+        const user = userEvent.setup();
+        const onMessageUser = vi.fn();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            { config: { onMessageUser } },
+        );
+        const panel = await openPanel(user, "Bob");
+        await user.click(within(panel).getByRole("button", { name: "Message" }));
+        expect(onMessageUser).toHaveBeenCalledWith("u-bob");
+    });
+
+    it("hides Message when the host app has no messaging, and on yourself", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        const { unmount } = renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        let panel = await openPanel(user, "Bob");
+        expect(within(panel).queryByRole("button", { name: "Message" })).not.toBeInTheDocument();
+        unmount();
+
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
+            { config: { onMessageUser: vi.fn() } },
+        );
+        panel = await openPanel(user, "Bob");
+        expect(within(panel).queryByRole("button", { name: "Message" })).not.toBeInTheDocument();
+    });
+
+    it("View profile links to the member's profile from the host app's URL builder", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            { config: { memberProfileUrl: (tag) => `/members/${tag}` } },
+        );
+        const panel = await openPanel(user, "Bob");
+        const link = within(panel).getByRole("link", { name: "View profile" });
+        expect(link).toHaveAttribute("href", "/members/bob");
+        expect(link).not.toHaveAttribute("target");
+    });
+
+    it("hides View profile with no URL builder", async () => {
+        const user = userEvent.setup();
+        mockFetch([
+            { url: "/hosts", body: hostsResponse },
+            { url: "/attendees", body: attendeesResponse },
+        ]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        const panel = await openPanel(user, "Bob");
+        expect(within(panel).queryByRole("link", { name: "View profile" })).not.toBeInTheDocument();
+    });
 });
 
 describe("HostsManagementSection — creator-immutability", () => {
-    it("shows the Creator badge on the user-owned event's creator-host", async () => {
+    it("calls the user-owned event's creator the Owner, once", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
             { url: "/attendees", body: attendeesResponse },
@@ -73,12 +262,11 @@ describe("HostsManagementSection — creator-immutability", () => {
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
-        // Creator badge appears once (only on Alice).
-        const badges = screen.getAllByText(/^creator$/i);
-        expect(badges).toHaveLength(1);
+        expect(screen.getAllByText(/^owner$/i)).toHaveLength(1);
+        expect(screen.getAllByText(/^co-host$/i)).toHaveLength(2);
     });
 
-    it("does NOT show the Creator badge on community-owned events (no immutability)", async () => {
+    it("has no Owner on community-owned events (no immutability)", async () => {
         const leaderHosts = hostsResponse.map((h) =>
             h.userId === "u-creator" ? { ...h, userId: "u-leader", user: { ...h.user, id: "u-leader" } } : h,
         );
@@ -90,10 +278,11 @@ describe("HostsManagementSection — creator-immutability", () => {
             <HostsManagementSection event={communityOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
-        expect(screen.queryByText(/^creator$/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/^owner$/i)).not.toBeInTheDocument();
     });
 
-    it("hides the row's action button on the immutable creator-host", async () => {
+    it("the owner's panel offers no Remove", async () => {
+        const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
             { url: "/attendees", body: attendeesResponse },
@@ -101,16 +290,15 @@ describe("HostsManagementSection — creator-immutability", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
-        // 3 hosts; 2 of them (Bob, Carol) have an inline action button.
-        // The creator row has no Remove/Demote button — only the badge.
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$|demote to attendee/i });
-        expect(removeButtons).toHaveLength(2);
+        const panel = await openPanel(user, "Alice Creator");
+        expect(within(panel).getByText("@alice · Owner of this event")).toBeInTheDocument();
+        expect(within(panel).queryByRole("button", { name: REMOVE_ACTION })).not.toBeInTheDocument();
     });
 });
 
-describe("HostsManagementSection — demote vs remove label", () => {
-    it('renders "Demote to attendee" inline for a host with an attendance row', async () => {
+describe("HostsManagementSection — demote vs remove label (in the panel)", () => {
+    it('reads "Demote to attendee" for a host with an attendance row', async () => {
+        const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
             { url: "/attendees", body: attendeesResponse },
@@ -118,12 +306,12 @@ describe("HostsManagementSection — demote vs remove label", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Carol Promoted")).toBeInTheDocument());
-        // Carol has an APPROVED attendance → label is "Demote to attendee".
-        expect(screen.getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
+        const panel = await openPanel(user, "Carol Promoted");
+        expect(within(panel).getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
     });
 
-    it('renders "Remove" inline for a host with no attendance row', async () => {
+    it('reads "Remove from hosts" for a host with no attendance row', async () => {
+        const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
             { url: "/attendees", body: attendeesResponse },
@@ -131,16 +319,15 @@ describe("HostsManagementSection — demote vs remove label", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        // Bob has no attendance → at least one inline "Remove" exists.
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        expect(removeButtons.length).toBeGreaterThanOrEqual(1);
+        const panel = await openPanel(user, "Bob");
+        expect(within(panel).getByRole("button", { name: /^remove from hosts$/i })).toBeInTheDocument();
     });
 
-    it('renders "Remove" (not "Demote") when the host has a CANCELLED attendance', async () => {
+    it('reads "Remove from hosts" (not "Demote") when the attendance is CANCELLED', async () => {
         // Regression for the PBN W35 Raj case: a host whose attendance was
         // CANCELLED should read "Remove" — demoting onto a cancelled row
         // wouldn't preserve any live registration anyway.
+        const user = userEvent.setup();
         const cancelledAttendances = [
             { id: "att-carol", userId: "u-promoted", status: "CANCELLED", user: { id: "u-promoted", name: "Carol Promoted", usertag: "carol" } },
         ];
@@ -151,14 +338,13 @@ describe("HostsManagementSection — demote vs remove label", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Carol Promoted")).toBeInTheDocument());
-        expect(screen.queryByRole("button", { name: /demote to attendee/i })).not.toBeInTheDocument();
-        // All 3 non-creator hosts read "Remove" since none have a live attendance.
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        expect(removeButtons).toHaveLength(2);
+        const panel = await openPanel(user, "Carol Promoted");
+        expect(within(panel).queryByRole("button", { name: /demote to attendee/i })).not.toBeInTheDocument();
+        expect(within(panel).getByRole("button", { name: /^remove from hosts$/i })).toBeInTheDocument();
     });
 
-    it('renders "Demote to attendee" for a host with PENDING attendance', async () => {
+    it('reads "Demote to attendee" for a host with PENDING attendance', async () => {
+        const user = userEvent.setup();
         const pendingAttendances = [
             { id: "att-carol", userId: "u-promoted", status: "PENDING", user: { id: "u-promoted", name: "Carol Promoted", usertag: "carol" } },
         ];
@@ -169,8 +355,8 @@ describe("HostsManagementSection — demote vs remove label", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Carol Promoted")).toBeInTheDocument());
-        expect(screen.getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
+        const panel = await openPanel(user, "Carol Promoted");
+        expect(within(panel).getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
     });
 });
 
@@ -184,11 +370,12 @@ describe("HostsManagementSection — canManage gating", () => {
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={false} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
-        expect(screen.queryByRole("button", { name: /add member/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /add host/i })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /promote attendee/i })).not.toBeInTheDocument();
     });
 
-    it("hides per-row inline buttons when canManage=false", async () => {
+    it("offers no Remove in the panel when canManage=false", async () => {
+        const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
             { url: "/attendees", body: attendeesResponse },
@@ -196,11 +383,12 @@ describe("HostsManagementSection — canManage gating", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={false} />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        expect(screen.queryByRole("button", { name: /^remove$|demote to attendee/i })).not.toBeInTheDocument();
+        const panel = await openPanel(user, "Bob");
+        expect(within(panel).queryByRole("button", { name: REMOVE_ACTION })).not.toBeInTheDocument();
     });
 
-    it("hides action buttons for a past event even when canManage=true", async () => {
+    it("hides Add host and Remove for a past event even when canManage=true", async () => {
+        const user = userEvent.setup();
         const pastEvent = { ...userOwnedEvent, endDate: new Date(Date.now() - 24 * 3600 * 1000).toISOString() };
         mockFetch([
             { url: "/hosts", body: hostsResponse },
@@ -210,7 +398,9 @@ describe("HostsManagementSection — canManage gating", () => {
             <HostsManagementSection event={pastEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        expect(screen.queryByRole("button", { name: /add member/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /add host/i })).not.toBeInTheDocument();
+        const panel = await openPanel(user, "Bob");
+        expect(within(panel).queryByRole("button", { name: REMOVE_ACTION })).not.toBeInTheDocument();
     });
 });
 
@@ -261,8 +451,8 @@ describe("HostsManagementSection — promote eligibility", () => {
     });
 });
 
-describe("HostsManagementSection — remove flow (via confirm modal)", () => {
-    it("opens the confirm modal, confirms, calls DELETE, then refreshes", async () => {
+describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
+    it("asks once inside the panel, then calls DELETE, closes and refreshes", async () => {
         const user = userEvent.setup();
         let hostsCallCount = 0;
         const fetchMock = mockFetch([
@@ -277,31 +467,27 @@ describe("HostsManagementSection — remove flow (via confirm modal)", () => {
             { method: "GET", url: "/attendees", body: attendeesResponse },
             { method: "DELETE", url: /\/hosts\/u-bob$/, body: { message: "ok", action: "REMOVED" } },
         ]);
+        const deletes = () => (fetchMock as any).mock.calls.filter((c: any[]) => /\/hosts\/u-bob$/.test(c[0]));
 
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
+        const panel = await openPanel(user, "Bob");
 
-        // Click Bob's inline "Remove" → confirm modal opens.
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        await user.click(removeButtons[0]);
-        expect(await screen.findByRole("dialog")).toBeInTheDocument();
-
-        // Modal headline includes Bob's name + intent.
-        expect(screen.getByText(/remove bob from hosts\?/i)).toBeInTheDocument();
+        // First press only asks.
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
+        expect(within(panel).getByText(/remove bob from hosts\?/i)).toBeInTheDocument();
+        expect(deletes()).toHaveLength(0);
 
         // Confirm.
-        const confirmButton = screen.getAllByRole("button", { name: /remove from hosts/i })[0];
-        await user.click(confirmButton);
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
 
-        // Bob removed; DELETE called once.
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
         await waitFor(() => expect(screen.queryByText("Bob")).not.toBeInTheDocument());
-        const calls = (fetchMock as any).mock.calls.filter((c: any[]) => /\/hosts\/u-bob$/.test(c[0]));
-        expect(calls).toHaveLength(1);
+        expect(deletes()).toHaveLength(1);
     });
 
-    it("restores the chip + surfaces error if DELETE returns 403 EVENT_CREATOR_IMMUTABLE", async () => {
+    it("restores the row + shows the error in the panel if DELETE returns 403 EVENT_CREATOR_IMMUTABLE", async () => {
         const user = userEvent.setup();
         mockFetch([
             { method: "GET", url: "/hosts", body: hostsResponse },
@@ -312,17 +498,14 @@ describe("HostsManagementSection — remove flow (via confirm modal)", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        await user.click(removeButtons[0]);
-        const confirmButton = screen.getAllByRole("button", { name: /remove from hosts/i })[0];
-        await user.click(confirmButton);
+        const panel = await openPanel(user, "Bob");
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
 
         await waitFor(() =>
-            expect(screen.getByText(/event creator can't be removed/i)).toBeInTheDocument(),
+            expect(within(panel).getByRole("alert")).toHaveTextContent(/event creator can't be removed/i),
         );
-        expect(screen.getByText("Bob")).toBeInTheDocument();
+        expect(row("Bob")).toBeInTheDocument();
     });
 
     it("shows the dynamic 'aesthetic-only' warning when target has manage-events role", async () => {
@@ -343,12 +526,11 @@ describe("HostsManagementSection — remove flow (via confirm modal)", () => {
                 canManage={true}
             />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        await user.click(removeButtons[0]);
+        const panel = await openPanel(user, "Bob");
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
 
-        expect(await screen.findByText(/mostly aesthetic/i)).toBeInTheDocument();
-        expect(screen.getByText(/manage-events role/i)).toBeInTheDocument();
+        expect(within(panel).getByText(/mostly aesthetic/i)).toBeInTheDocument();
+        expect(within(panel).getByText(/manage-events role/i)).toBeInTheDocument();
     });
 
     it("rephrases warning in the second person when operator removes themselves", async () => {
@@ -370,15 +552,14 @@ describe("HostsManagementSection — remove flow (via confirm modal)", () => {
                 currentUserId="u-bob"
             />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        await user.click(removeButtons[0]);
+        const panel = await openPanel(user, "Bob");
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
 
         // Self-voice: "You'll still be able to manage…"
-        expect(await screen.findByText(/you'll still be able to manage/i)).toBeInTheDocument();
+        expect(within(panel).getByText(/you'll still be able to manage/i)).toBeInTheDocument();
     });
 
-    it("Cancel closes the modal without issuing DELETE", async () => {
+    it("Cancel backs out of the confirm without issuing DELETE", async () => {
         const user = userEvent.setup();
         const fetchMock = mockFetch([
             { method: "GET", url: "/hosts", body: hostsResponse },
@@ -388,14 +569,14 @@ describe("HostsManagementSection — remove flow (via confirm modal)", () => {
         renderWithConfig(
             <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
-        await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
-        const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
-        await user.click(removeButtons[0]);
-        await user.click(screen.getByRole("button", { name: /cancel/i }));
+        const panel = await openPanel(user, "Bob");
+        await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
+        await user.click(within(panel).getByRole("button", { name: /cancel/i }));
 
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(within(panel).queryByText(/remove bob from hosts\?/i)).not.toBeInTheDocument();
+        expect(within(panel).getByRole("button", { name: /^remove from hosts$/i })).toBeInTheDocument();
         const deleteCalls = (fetchMock as any).mock.calls.filter((c: any[]) => c[1]?.method === "DELETE");
         expect(deleteCalls).toHaveLength(0);
-        expect(screen.getByText("Bob")).toBeInTheDocument();
+        expect(row("Bob")).toBeInTheDocument();
     });
 });

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { theme, muted } from "../../shared/theme";
 import { agendaDurationMinutes, formatDurationShort } from "../../shared/agendaDuration";
 import { getEventManagementConfig } from "../../config";
-import { EmptyState } from "@cobuntu/management-ui-shared";
+import { EmptyState, CalendarIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { useCanEdit } from "../../lib/manageAccess";
 import { apiBase, eventDateLocale } from "../helpers";
@@ -370,16 +370,16 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-[15px] font-semibold" style={{ color: theme.text }}>{tr("title")}</h2>
-          <p className="text-[12px] mt-0.5" style={muted(0.5)}>{tr("subtitle")}</p>
-        </div>
-        {editingId !== "new" && hasDate && (
-          <button onClick={openAdd} className="px-4 py-2 text-[13px] font-medium cursor-pointer hover:opacity-90"
-            style={{ background: theme.brand, color: theme.onBrand, borderRadius: theme.buttonRadius }}>{tr("addItem")}</button>
-        )}
-      </div>
+      {/* The standard tab header: the action sits here whether the agenda is
+          empty or full, so it never moves (the empty card carries none). */}
+      <ManageSectionHeader
+        title={tr("headerTitle")}
+        subtitle={tr("headerSubtitle")}
+        actions={editingId !== "new" && hasDate ? (
+          <button type="button" onClick={openAdd} className="inline-flex h-11 items-center px-5 text-[13.5px] font-semibold cursor-pointer hover:opacity-90"
+            style={{ background: theme.brand, color: theme.onBrand, borderRadius: "var(--button-radius, 999px)" }}>{tr("headerAddItem")}</button>
+        ) : undefined}
+      />
 
       {/* T-320: agenda items are times ON the event's day, so a "Date to be
           announced" event has nowhere to put them (saving used to anchor them
@@ -482,9 +482,9 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
           ))
         ) : editingId !== "new" ? (
           <EmptyState
-            icon={<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>}
-            title={tr("emptyTitle")}
-            body={tr("emptyBody")}
+            icon={<CalendarIcon />}
+            title={tr("emptyNoneTitle")}
+            body={tr("emptyNoneBody")}
           />
         ) : null}
       </div>

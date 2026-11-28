@@ -19,7 +19,7 @@ const host = { hosts: [{ userId: "u1" }] };
 describe("the tab set", () => {
     it("gives a host the working tabs", () => {
         expect(visibleViews({ event: host, viewerUserId: "u1" }))
-            .toEqual(["overview", "details", "pricing", "attendees", "hosts", "agenda", "activity"]);
+            .toEqual(["overview", "details", "pricing", "hosts", "attendees", "agenda", "activity"]);
     });
 
     /*
@@ -60,7 +60,7 @@ describe("the ledger tab", () => {
 
     it("appears after details when it does", () => {
         const views = visibleViews({ event: host, viewerUserId: "u1", hasLedger: true });
-        expect(views).toEqual(["overview", "details", "pricing", "ledger", "attendees", "hosts", "agenda", "activity"]);
+        expect(views).toEqual(["overview", "details", "pricing", "hosts", "attendees", "agenda", "ledger", "activity"]);
     });
 
     /*
@@ -116,7 +116,9 @@ describe("the pricing tab", () => {
 });
 
 /**
- * Tab ORDER, as the product owner set it on 2026-10-23.
+ * Tab ORDER, as the product owner set it (manage-tabs redesign):
+ *   Overview, Details, Pricing, Hosts, Attendees, Affiliates, Reviews, Agenda,
+ *   Ledger, Activity.
  *
  * SECTIONS decides where, visibleViews decides whether. Pinning the order here
  * means a later edit to either list cannot quietly reshuffle the strip -- and
@@ -126,32 +128,34 @@ describe("the pricing tab", () => {
 describe("the tab order", () => {
     it("reads as the life of an event", () => {
         /*
-         * Referrals joined between Hosts and Attendees (T-303). The three
-         * people tabs now run in the order they touch the event: Hosts RUN it,
-         * Referrals PROMOTE it, Attendees CAME to it -- the same progression
-         * the product manage page uses, so an owner who learns one strip can
-         * read the other.
+         * Who runs it, who is coming, who promotes it (Affiliates, key
+         * "referrals"), what they said, what happens on the day, what it
+         * made, and the log of it all.
          */
-        expect(SECTION_KEYS.slice(0, 9)).toEqual([
-            "overview", "details", "pricing", "hosts", "referrals", "attendees", "reviews", "agenda", "ledger",
+        expect(SECTION_KEYS.slice(0, 10)).toEqual([
+            "overview", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "activity",
         ]);
     });
 
-    it("puts Reviews right after Attendees: the people who came, then what they said", () => {
-        const i = (k: string) => SECTION_KEYS.indexOf(k as never);
-        expect(i("reviews")).toBe(i("attendees") + 1);
+    it("keeps the disabled WhatsApp Updates entry at the end", () => {
+        expect(SECTION_KEYS[SECTION_KEYS.length - 1]).toBe("updates");
     });
 
-    it("keeps the three people tabs together, uninterrupted by money", () => {
+    it("puts Attendees right after Hosts, then Affiliates, then Reviews", () => {
         /*
          * The RULE behind the list above, asserted separately so a future tab
-         * landing elsewhere in the strip cannot quietly split them. The
-         * product page has broken exactly this way before by pinning only a
-         * literal list.
+         * landing elsewhere in the strip cannot quietly split them.
          */
         const i = (k: string) => SECTION_KEYS.indexOf(k as never);
-        expect(i("referrals")).toBe(i("hosts") + 1);
-        expect(i("attendees")).toBe(i("referrals") + 1);
+        expect(i("attendees")).toBe(i("hosts") + 1);
+        expect(i("referrals")).toBe(i("attendees") + 1);
+        expect(i("reviews")).toBe(i("referrals") + 1);
+    });
+
+    it("lists the allowed set in the nav's own order, slots included", () => {
+        // Both lists are written in the same order so they read alike.
+        const all = visibleViews({ event: host, viewerUserId: "u1", hasLedger: true, hasReferrals: true, hasReviews: true });
+        expect(all).toEqual(SECTION_KEYS.filter((k) => all.includes(k)));
     });
 
     it("puts the ledger last of the seven, after the people and the plan", () => {

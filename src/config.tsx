@@ -79,6 +79,23 @@ export interface EventManagementConfig {
   navigate: (path: string) => void;
 
   /**
+   * Opens a direct-message conversation with a member. Drives the host
+   * panel's "Message" button (Hosts tab). Injected because only the host app
+   * knows its messaging (the community app has `useOpenDm`; the admin app may
+   * have none). Omitted, the button is not shown.
+   */
+  onMessageUser?: (userId: string) => void;
+
+  /**
+   * The URL of a member's public profile, by @usertag. Drives the host
+   * panel's "View profile" link. Injected for the same reason as
+   * `communityAppUrl`: the admin app links OUT to the community app, the
+   * community app links to its own `/members/:usertag`. An absolute URL opens
+   * in a new tab. Omitted (or a member with no usertag), the link is hidden.
+   */
+  memberProfileUrl?: (usertag: string) => string;
+
+  /**
    * Component slot for rendering user avatars. Each app has its own
    * style (admin uses a seeded-persona fallback; community-app may use
    * a different placeholder). Defaults to a minimal initials fallback

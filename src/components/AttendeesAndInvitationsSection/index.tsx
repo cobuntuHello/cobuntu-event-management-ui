@@ -1,10 +1,22 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { createPortal } from "react-dom";
+import { useState, useEffect, useRef } from "react";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
-import { EmptyState as SharedEmptyState, ExportMenu, downloadTable, type ExportFormat } from "@cobuntu/management-ui-shared";
+import {
+  EmptyState as SharedEmptyState,
+  ExportMenu,
+  ManageSectionHeader,
+  PeopleIcon,
+  InviteIcon,
+  LedgerIcon,
+  downloadTable,
+  type ExportFormat,
+} from "@cobuntu/management-ui-shared";
+import {
+  ManageCard, ColumnHeader, StatusDot, Chevron, pill, tone,
+  TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
+} from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { AttendeeDetailDrawer } from "./AttendeeDetailDrawer";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
@@ -165,6 +177,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const [resending, setResending] = useState<string | null>(null);
   const [drawerAttendee, setDrawerAttendee] = useState<any | null>(null);
   const [toast, setToast] = useState("");
+  // Client-side filter over the sub-list on screen (name, @handle, email).
+  // The email left the row in the redesign; searching still finds it.
+  const [query, setQuery] = useState("");
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(""), 2500); }
 
@@ -521,6 +536,119 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     { key: "invitations" as Tab, label: tx("tabInvitations"), count: pendingInvitations.length },
   ];
 
+  /*
+   * Search: one query over whichever sub-list is on screen, matching name,
+   * @handle and email. A leading "@" is dropped so "@ana" finds the handle
+   * the row shows as "@ana".
+   */
+  const q = query.trim().toLowerCase().replace(/^@/, "");
+  const hit = (...fields: Array<string | null | undefined>) =>
+    !q || fields.some((f) => !!f && f.toLowerCase().includes(q));
+  const attendeeHit = (a: any) =>
+    hit(a.name, a.user?.name, a.usertag, a.user?.usertag, a.email, a.user?.email);
+
+  const lists: Record<Tab, { total: number; shown: any[] }> = {
+    approved: { total: approved.length, shown: approved.filter(attendeeHit) },
+    pending: { total: pendingAttendees.length, shown: pendingAttendees.filter(attendeeHit) },
+    rejected: { total: rejected.length, shown: rejected.filter(attendeeHit) },
+    cancelled: { total: cancelled.length, shown: cancelled.filter(attendeeHit) },
+    refunded: {
+      total: refundedSales.length,
+      shown: refundedSales.filter((s) => hit(s.buyer?.name, s.buyer?.usertag, s.buyerEmail)),
+    },
+    invitations: {
+      total: pendingInvitations.length,
+      shown: pendingInvitations.filter((i) => hit(i.invitedUser?.name, i.invitedUser?.usertag, i.email)),
+    },
+  };
+  const current = lists[tab];
+
+  /*
+   * The shared option-B empty card, standing on its own (no list card around
+   * it, or it draws a box in a box). No button inside: the tab's actions live
+   * in the header, where they also sit once the list has people in it.
+   */
+  const empties: Record<Tab, { icon: React.ReactNode; title: string; body?: string }> = {
+    approved: {
+      icon: <PeopleIcon />,
+      title: tx("emptyRegisteredTitle"),
+      // Only when people can still arrive: an ended or unpublished event will
+      // not fill up on its own.
+      body: isPublished && !isPast ? tx("emptyRegisteredBody") : undefined,
+    },
+    pending: { icon: <PeopleIcon />, title: tx("noPending") },
+    rejected: { icon: <PeopleIcon />, title: tx("noRejected") },
+    cancelled: { icon: <PeopleIcon />, title: tx("noCancelled") },
+    refunded: { icon: <LedgerIcon />, title: tx("noRefunded") },
+    invitations: { icon: <InviteIcon />, title: tx("noPendingInvitations") },
+  };
+
+  // The four lists that are attendances share columns, so they share a header.
+  const hasColumns = tab === "approved" || tab === "pending" || tab === "rejected" || tab === "cancelled";
+
+  const outline = pill("outline");
+  const outlineSmUp = pill("outline", { phone: false });
+  const primary = pill("primary");
+  const canExport = attendeeCount > 0;
+  const showGift = !isPast && !!onGiftClick;
+  const openAdd = onAddClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=add-attendees`));
+  const openInvite = onInviteClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=invite-guests`));
+
+  /*
+   * Header actions. Desktop: Export, Add people, Send a gift, Invite (primary
+   * last). On a phone four pills do not fit one line, so Invite leads, Add
+   * people follows, and Export / Send a gift move into a "more" menu. One set
+   * of buttons, shown or hidden by breakpoint, never two copies.
+   */
+  const headerActions = (
+    <>
+      {canExport && (
+        // ExportMenu takes classes but no style, so this span wears the
+        // outline pill (border, page colour, radius) around its trigger.
+        <span className="hidden border sm:inline-flex" style={outline.style}>
+          <ExportMenu
+            onExport={exportAttendees}
+            data-testid="attendees-export"
+            className="inline-flex h-[42px] items-center gap-2 px-4 text-[13.5px] font-medium cursor-pointer rounded-[var(--button-radius,999px)] hover:bg-[rgba(128,128,128,0.06)]"
+            label={
+              <>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>
+                {tx("export")}
+              </>
+            }
+          />
+        </span>
+      )}
+      {!isPast && (
+        <button type="button" onClick={openAdd} disabled={!isPublished} className={outline.className} style={outline.style}>
+          {tx("add")}
+        </button>
+      )}
+      {showGift && (
+        <button type="button" onClick={onGiftClick} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style}>
+          {tx("gift")}
+        </button>
+      )}
+      {!isPast && (
+        <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style}>
+          {tx("invite")}
+        </button>
+      )}
+      {(canExport || showGift) && (
+        <MoreMenu
+          label={tx("moreActions")}
+          items={[
+            ...(canExport ? [
+              { key: "xlsx", label: tx("exportXlsx"), onSelect: () => exportAttendees("xlsx") },
+              { key: "csv", label: tx("exportCsv"), onSelect: () => exportAttendees("csv") },
+            ] : []),
+            ...(showGift ? [{ key: "gift", label: tx("gift"), onSelect: () => onGiftClick!(), disabled: !isPublished }] : []),
+          ]}
+        />
+      )}
+    </>
+  );
+
   return (
     <SalesUiConfigProvider config={salesUiConfig}>
     <div>
@@ -530,248 +658,206 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         </div>
       )}
 
-      {/* Paid-event sales KPI cards were extracted into <EventRevenueKPIs>
-          (feat/manage-event-restructure / attendees-unified sub-PR).
-          The KPIs now live on the Overview tab; this section's body
-          starts straight at the Attendees header below.
-          The salesRows aggregates above are still computed and used by
-          the per-row Refund button + the sale lookup for ApprovedRow. */}
+      {/* Paid-event sales KPI cards live on the Overview tab
+          (<EventRevenueKPIs>). The salesRows aggregates above still back the
+          per-row Refund button and the sale lookup for each row. */}
 
-      {/* Optional slot for the host app to render between revenue KPIs
-          and the Attendees header (cobuntu-admin uses this for the
-          inline EventListingsSection — see admin OverviewView).
-          Wrapped with mb-6 so the slot's content (a full section
-          card in the admin case) gets vertical separation from the
-          Attendees header below. The wrapper is conditional on the
-          slot being provided so consumers that don't pass anything
-          (e.g. cobuntu-community-app's manage UI) don't get a
-          phantom 24px gap. */}
+      {/* Optional slot for the host app above the Attendees header
+          (cobuntu-admin renders inline content here). Wrapped only when
+          given, so consumers that pass nothing get no phantom gap. */}
       {belowRevenueSlot && <div className="mb-6">{belowRevenueSlot}</div>}
 
-      {/* Header — title + subtitle on the left, primary actions on the
-          right. Matches the HostsView / EventListingsSection layout
-          (title text-[15px] zinc-900, subtitle text-[12px] zinc-400,
-          action buttons px-4 py-2 text-[13px]). */}
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[15px] font-semibold text-zinc-900">{tx("heading", { count: attendeeCount })}</h2>
+      <ManageSectionHeader
+        title={tx("title")}
+        count={attendeeCount}
+        subtitle={
+          <>
+            {tx("subtitle")}
+            {/* How many are waiting on the host: a dot and a word, not a pill. */}
             {requiresApproval && pendingAttendees.length > 0 && (
-              <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded-md">
-                {tx("pendingCount", { count: pendingAttendees.length })}
+              <span className="ml-2 inline-flex align-middle">
+                <StatusDot tone="amber" label={tx("pendingCount", { count: pendingAttendees.length })} />
               </span>
             )}
-          </div>
-          <p className="text-[12px] text-zinc-400 mt-0.5">{tx("subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-          {attendeeCount > 0 && (
-            <ExportMenu
-              onExport={exportAttendees}
-              data-testid="attendees-export"
-              className="flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-medium text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-50 cursor-pointer"
-              label={
-                <>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  {tx("export")}
-                </>
-              }
-            />
-          )}
-          {!isPast && (
-            <>
-              <button onClick={onAddClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=add-attendees`))} disabled={!isPublished}
-                className="flex-1 sm:flex-none px-4 py-2 text-[13px] font-medium text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-50 disabled:opacity-30 cursor-pointer">
-                {tx("add")}
-              </button>
-              {onGiftClick && (
-                <button onClick={onGiftClick} disabled={!isPublished}
-                  className="flex-1 sm:flex-none px-4 py-2 text-[13px] font-medium text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-50 disabled:opacity-30 cursor-pointer">
-                  {tx("gift")}
-                </button>
-              )}
-              <button onClick={onInviteClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=invite-guests`))} disabled={!isPublished}
-                className="flex-1 sm:flex-none px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer">
-                {tx("invite")}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        actions={headerActions}
+      />
 
-      <div className="rounded-2xl bg-white shadow-sm ring-1 ring-zinc-100 overflow-hidden">
-
-      {/* Stats hero */}
+      {/* Invitation stats, above the lists. No max-height on the By Host
+          list: the page is the only scroller on this tab (a test guards it). */}
       {totalInvited > 0 && (
-        <div className="px-4 sm:px-6 py-5 border-b border-zinc-100 grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Left — Invitations Sent + breakdown + acceptance rate */}
-          <div className="rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 sm:p-5">
-            <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-2">{tx("invitationsSent")}</p>
-            <p className="text-4xl sm:text-5xl font-semibold text-zinc-900 tabular-nums leading-none mb-4">{totalInvited}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-zinc-500 mb-4">
+        <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <ManageCard className="p-4 sm:p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] mb-2" style={{ color: tone(55) }}>{tx("invitationsSent")}</p>
+            <p className="text-4xl sm:text-5xl font-semibold tabular-nums leading-none mb-4" style={{ color: TEXT }}>{totalInvited}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] mb-4" style={{ color: tone(62) }}>
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tx("acceptedCount", { count: accepted })}</span>
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />{tx("pendingInvCount", { count: pending })}</span>
-              <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-zinc-300" />{tx("expiredCount", { count: expired })}</span>
+              <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full" style={{ background: tone(30) }} />{tx("expiredCount", { count: expired })}</span>
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-medium text-zinc-500">{tx("acceptanceRate")}</span>
-                <span className="text-[11px] font-semibold text-zinc-700 tabular-nums">{acceptanceRate}%</span>
+                <span className="text-[11px] font-medium" style={{ color: tone(62) }}>{tx("acceptanceRate")}</span>
+                <span className="text-[11px] font-semibold tabular-nums" style={{ color: TEXT }}>{acceptanceRate}%</span>
               </div>
-              <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+              <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: tone(7) }}>
                 <div className="h-full bg-emerald-500 transition-all" style={{ width: `${acceptanceRate}%` }} />
               </div>
             </div>
-          </div>
+          </ManageCard>
 
-          {/* Right — By Host */}
-          <div className="rounded-xl border border-zinc-100 bg-white p-1">
+          <ManageCard className="p-1">
             <div className="flex items-center justify-between px-4 pt-3 pb-2">
-              <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">{tx("byHost")}</span>
-              <span className="text-[11px] text-zinc-400 tabular-nums">{tx("acceptedSent")}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: tone(55) }}>{tx("byHost")}</span>
+              <span className="text-[11px] tabular-nums" style={{ color: tone(55) }}>{tx("acceptedSent")}</span>
             </div>
             {byInviter.length > 0 ? (
-              // No max-height here either: the page is the only scroller on
-              // this tab, so the host list grows with its rows (see the
-              // note above the tab content).
-              <div className="divide-y divide-zinc-50">
-                {byInviter.map(inv => (
-                  <div key={inv.userId} className="flex items-center justify-between px-4 py-2.5">
+              <div>
+                {byInviter.map((inv, i) => (
+                  <div key={inv.userId} className="flex items-center justify-between px-4 py-2.5" style={i > 0 ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <UserAvatar user={{ name: inv.name, profileImage: inv.profileImage || undefined, id: inv.userId }} className="w-7 h-7" />
-                      <span className="text-[13px] font-medium text-zinc-800 truncate">{inv.name}</span>
+                      <span className="text-[13px] font-medium truncate" style={{ color: TEXT }}>{inv.name}</span>
                     </div>
                     <div className="flex items-center gap-1 text-[13px] tabular-nums shrink-0">
-                      <span className="font-semibold text-zinc-900">{inv.accepted}</span>
-                      <span className="text-zinc-400">/ {inv.totalSent}</span>
+                      <span className="font-semibold" style={{ color: TEXT }}>{inv.accepted}</span>
+                      <span style={{ color: tone(50) }}>/ {inv.totalSent}</span>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="px-4 py-6 text-center text-[12px] text-zinc-400">{tx("noHostBreakdown")}</div>
+              <div className="px-4 py-6 text-center text-[12px]" style={{ color: tone(50) }}>{tx("noHostBreakdown")}</div>
             )}
-          </div>
+          </ManageCard>
         </div>
       )}
 
-      {/* Tabs — horizontally scrollable on mobile (6+ tabs overflow
-          a phone viewport). The container scrolls; the inner pill
-          row stays a single row so the active-tab background pill
-          renders correctly. */}
-      <div className="px-4 sm:px-6 pt-4 pb-3 overflow-x-auto scrollbar-none -mx-0.5 sm:mx-0">
-        <div className="inline-flex gap-1 bg-zinc-100 rounded-lg p-0.5 whitespace-nowrap">
-          {tabs.map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)}
-              className={`px-3 py-1.5 text-[12px] font-medium rounded-md cursor-pointer transition-colors shrink-0 ${
-                tab === t.key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-700"
-              }`}>
-              {t.label} {t.count > 0 && <span className="text-zinc-400 ml-0.5">({t.count})</span>}
-            </button>
-          ))}
+      {/* Sub-lists + search. The segmented control scrolls sideways on a
+          phone when it has more pills than fit (sideways only: the page stays
+          the one vertical scroller). */}
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 min-w-0 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            role="group"
+            aria-label={tx("listsAria")}
+            className="inline-flex gap-0.5 whitespace-nowrap p-[2px]"
+            style={{ background: tone(5), borderRadius: PILL_RADIUS }}
+          >
+            {tabs.map((t) => {
+              const active = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTab(t.key)}
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 px-3.5 text-[13px] cursor-pointer transition-colors"
+                  style={active
+                    ? { background: PAGE_BG, color: TEXT, fontWeight: 600, borderRadius: PILL_RADIUS, boxShadow: "0 1px 2px rgba(10,10,10,0.08)" }
+                    : { color: tone(62), fontWeight: 500, borderRadius: PILL_RADIUS }}
+                >
+                  {t.label}
+                  {t.count > 0 && (
+                    <span className="tabular-nums" style={{ color: tone(active ? 50 : 42), fontWeight: 500 }}>{t.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Tab content. Every sub-tab list grows to its full height on
-          purpose: a fixed-height box with its own scrollbar inside a page
-          that also scrolls gave two scrollers on one screen, and the page
-          must be the only one. Do not add max-h / overflow-y back to these
-          lists (a test guards it). */}
-      <div className="border-t border-zinc-100">
-        {tab === "approved" && (
-          approved.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {approved.map((a: any) => (
-                <ApprovedRow
-                  key={a.id}
-                  a={a}
-                  sale={findSaleForAttendee(a)}
-                  isPaid={isPaid}
-                  onOpen={() => setDrawerAttendee(a)}
-                  onRefund={(sale) => setRefundSale(sale)}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState isPublished={isPublished} isPast={isPast} />
-          )
-        )}
-
-        {tab === "pending" && (
-          pendingAttendees.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {pendingAttendees.map((a: any) => (
-                <PendingRow key={a.id} a={a}
-                  sale={findSaleForAttendee(a)}
-                  loading={loadingAction === a.id}
-                  isPast={isPast}
-                  onApprove={() => handleAttendeeAction(a.id, "approve")}
-                  onReject={() => handleAttendeeAction(a.id, "reject")}
-                  onOpen={() => setDrawerAttendee(a)} />
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center text-[13px] text-zinc-400">{tx("noPending")}</div>
-          )
-        )}
-
-        {tab === "rejected" && (
-          rejected.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {rejected.map((a: any) => (
-                <RejectedRow key={a.id} a={a}
-                  sale={findSaleForAttendee(a)}
-                  onOpen={() => setDrawerAttendee(a)} />
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center text-[13px] text-zinc-400">{tx("noRejected")}</div>
-          )
-        )}
-
-        {tab === "cancelled" && (
-          cancelled.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {cancelled.map((a: any) => (
-                <CancelledRow key={a.id} a={a}
-                  sale={findSaleForAttendee(a)}
-                  onOpen={() => setDrawerAttendee(a)} />
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center text-[13px] text-zinc-400">{tx("noCancelled")}</div>
-          )
-        )}
-
-        {tab === "refunded" && (
-          refundedSales.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {refundedSales.map((sale) => (
-                <RefundedRow key={sale.id} sale={sale} />
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center text-[13px] text-zinc-400">{tx("noRefunded")}</div>
-          )
-        )}
-
-        {tab === "invitations" && (
-          pendingInvitations.length > 0 ? (
-            <div className="divide-y divide-zinc-100">
-              {pendingInvitations.map(inv => (
-                <InvitationRow key={inv.id} inv={inv}
-                  resending={resending === inv.id}
-                  isPast={isPast}
-                  onResend={() => handleResend(inv.id)} />
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center text-[13px] text-zinc-400">{tx("noPendingInvitations")}</div>
-          )
+        {(current.total > 0 || q) && (
+          <label
+            className="flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 sm:w-[280px]"
+            style={{ background: PAGE_BG, borderColor: tone(14), borderRadius: PILL_RADIUS, color: tone(50) }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={tx("searchPlaceholder")}
+              aria-label={tx("searchAria")}
+              // 16px on a phone: smaller text makes iOS zoom the page on focus.
+              className="min-w-0 flex-1 border-0 bg-transparent text-[16px] outline-none sm:text-[13.5px]"
+              style={{ color: TEXT }}
+            />
+          </label>
         )}
       </div>
 
-      </div>
+      {/* The list. Every sub-list grows to its full height on purpose: a
+          fixed-height box with its own scrollbar inside a page that also
+          scrolls gave two scrollers on one screen, and the page must be the
+          only one. Do not add max-h / overflow-y back (a test guards it). */}
+      {current.total === 0 ? (
+        <SharedEmptyState icon={empties[tab].icon} title={empties[tab].title} body={empties[tab].body} />
+      ) : current.shown.length === 0 ? (
+        <ManageCard>
+          <p className="px-5 py-10 text-center text-[13px]" style={{ color: tone(58) }}>{tx("noMatches")}</p>
+        </ManageCard>
+      ) : (
+        <ManageCard data-testid="attendee-list">
+          {hasColumns && (
+            <ColumnHeader className={HEADER_GRID}>
+              <span className="col-span-2">{tx("colAttendee")}</span>
+              <span>{tx("colTicket")}</span>
+              <span>{tx("colPaid")}</span>
+              <span>{tx("colStatus")}</span>
+              <span />
+            </ColumnHeader>
+          )}
+
+          {tab === "approved" && current.shown.map((a: any, i: number) => (
+            <ApprovedRow
+              key={a.id}
+              a={a}
+              divided={i > 0}
+              sale={findSaleForAttendee(a)}
+              isPaid={isPaid}
+              onOpen={() => setDrawerAttendee(a)}
+              onRefund={(sale) => setRefundSale(sale)}
+            />
+          ))}
+
+          {tab === "pending" && current.shown.map((a: any, i: number) => (
+            <PendingRow key={a.id} a={a}
+              divided={i > 0}
+              sale={findSaleForAttendee(a)}
+              loading={loadingAction === a.id}
+              isPast={isPast}
+              onApprove={() => handleAttendeeAction(a.id, "approve")}
+              onReject={() => handleAttendeeAction(a.id, "reject")}
+              onOpen={() => setDrawerAttendee(a)} />
+          ))}
+
+          {tab === "rejected" && current.shown.map((a: any, i: number) => (
+            <RejectedRow key={a.id} a={a} divided={i > 0}
+              sale={findSaleForAttendee(a)}
+              onOpen={() => setDrawerAttendee(a)} />
+          ))}
+
+          {tab === "cancelled" && current.shown.map((a: any, i: number) => (
+            <CancelledRow key={a.id} a={a} divided={i > 0}
+              sale={findSaleForAttendee(a)}
+              onOpen={() => setDrawerAttendee(a)} />
+          ))}
+
+          {tab === "refunded" && (current.shown as SaleRow[]).map((sale, i) => (
+            <RefundedRow key={sale.id} sale={sale} divided={i > 0} />
+          ))}
+
+          {tab === "invitations" && (current.shown as Invitation[]).map((inv, i) => (
+            <InvitationRow key={inv.id} inv={inv} divided={i > 0}
+              resending={resending === inv.id}
+              isPast={isPast}
+              onResend={() => handleResend(inv.id)} />
+          ))}
+        </ManageCard>
+      )}
+
       <AttendeeDetailDrawer
         attendee={drawerAttendee}
         onClose={() => setDrawerAttendee(null)}
@@ -828,30 +914,46 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return tag ? `@${tag}` : (buyer.name || null);
   }
 
-  function ApprovedRow({ a, sale, isPaid, onOpen, onRefund }: {
+  /** "@ana", or nothing. The handle is the row's second line; the email is not. */
+  function handleOf(a: any): string[] {
+    const tag = a.user?.usertag || a.usertag;
+    return tag ? [`@${tag}`] : [];
+  }
+
+  function money(sale: SaleRow, cents: number = sale.grossAmount): string {
+    return `${SYMBOLS[sale.currency] || sale.currency} ${(cents / 100).toFixed(2)}`;
+  }
+
+  function avatarFor(a: any) {
+    return <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9" />;
+  }
+
+  function ApprovedRow({ a, sale, isPaid, onOpen, onRefund, divided }: {
     a: any;
     sale?: SaleRow;
     isPaid: boolean;
     onOpen: () => void;
     onRefund: (sale: SaleRow) => void;
+    divided: boolean;
   }) {
-    const subtitle: string[] = [];
-    if (a.user?.usertag || a.usertag) subtitle.push(`@${a.user?.usertag || a.usertag}`);
-    if (a.email) subtitle.push(a.email);
+    // Second line: the handle, plus what tells this place apart when there is
+    // no handle. The email is no longer on the row (it is in the drawer, and
+    // search still finds it).
+    const sub = handleOf(a);
     // A companion place (an extra ticket bought for somebody else) has no
     // account and no email of its own: say who bought it, or the row has
     // nothing to identify it by.
     if (a.companion) {
       const buyer = purchaserLabel(a);
-      if (buyer) subtitle.push(tx("boughtBy", { buyer }));
+      if (buyer) sub.push(tx("boughtBy", { buyer }));
     }
     // How a host-made place arrived (add-vs-gift.md): added, or a gift (opened or not).
     const howArrived = arrivalLabel(a);
-    if (howArrived) subtitle.push(howArrived);
+    if (howArrived) sub.push(howArrived);
     // Refund button matrix (post feat/configurable-event-refund-policy):
     //
     //   mode='default'  + ESCROW   → enabled (today's behaviour)
-    //   mode='default'  + ELIGIBLE → "Refund window closed" pill
+    //   mode='default'  + ELIGIBLE → "Refund window closed" note
     //                                 (host can enable Extended in Settings)
     //   mode='extended' + ESCROW   → enabled
     //   mode='extended' + ELIGIBLE → enabled (the new capability —
@@ -859,7 +961,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     //   HOLD (both modes)          → enabled (parked below the payout
     //                                 threshold, still in Cobuntu's balance,
     //                                 so cleanly refundable like ESCROW)
-    //   PAID (both modes)          → "Paid out — refund from Stripe" pill
+    //   PAID (both modes)          → "Paid out — refund from Stripe" link
     //
     // The mode comes off event.refundPolicy.mode; NULL = 'default'
     // (preserves today's behaviour for every event that hasn't opted in).
@@ -873,93 +975,71 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       if (sale.payoutStatus === "PAID") return "disabled-paid-out";
       return "hidden";
     })();
-    return (
-      <div role="button" tabIndex={0} onClick={onOpen}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        className="group flex items-start sm:items-center gap-3 px-4 sm:px-6 py-3 cursor-pointer hover:bg-zinc-50 transition-colors outline-none focus-visible:bg-zinc-50">
-        <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9 shrink-0" />
-        {/* Center column. On desktop the trailing badges + actions sit
-            inline (sm:flex-row); on mobile they wrap to a second line
-            (flex-col) so the name/subtitle don't fight for width with
-            them. */}
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm font-medium text-zinc-800 truncate">{a.name || a.user?.name || tx("unknown")}</p>
-              {a.type === "guest" && <span className="text-[9px] font-medium text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded">{tx("guest")}</span>}
-            </div>
-            {subtitle.length > 0 && <p className="text-[11px] text-zinc-400 truncate">{subtitle.join(" · ")}</p>}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            {a.tier?.name && (
-              <span className="text-[10px] font-medium text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded shrink-0">{a.tier.name}</span>
-            )}
-            {sale && (
-              <span className="text-[12px] font-medium text-zinc-900 tabular-nums">
-                {SYMBOLS[sale.currency] || sale.currency} {(sale.grossAmount / 100).toFixed(2)}
-              </span>
-            )}
-            {!sale && !isPaid && (
-              <span className="text-[11px] text-zinc-400">{tx("free")}</span>
-            )}
-            {/* "Complimentary" means a paid event with NO payment behind this
-                place. A companion place is paid by whoever bought it, so
-                lacking a match here is not the same as being comped. Also
-                needs the sales list to have loaded (see salesLoaded). */}
-            {!sale && isPaid && !a.companion && salesLoaded && (
-              <span className="text-[10px] font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded shrink-0">{tx("complimentary")}</span>
-            )}
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">{tx("confirmed")}</span>
-            {/* Refund button matrix — see refundButtonState derivation
-                above. The "enabled" state opens RefundSaleModal which
-                handles both standard (ESCROW) and bypass (ELIGIBLE)
-                refunds via the modal's payoutStatus-aware UI. */}
-            {refundButtonState === "enabled" && sale && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onRefund(sale); }}
-                title={sale.payoutStatus === "ESCROW" ? tx("refundTitle") : tx("refundTitlePastWindow")}
-                className="px-2 py-0.5 text-[10px] font-medium rounded border shrink-0 border-zinc-200 text-zinc-700 hover:bg-zinc-50 cursor-pointer"
-              >
-                {tx("refund")}
-              </button>
-            )}
-            {refundButtonState === "disabled-policy" && (
-              <span
-                title={tx("refundWindowClosedTitle")}
-                className="px-2 py-0.5 text-[10px] font-medium rounded border shrink-0 border-zinc-200 text-zinc-500 bg-zinc-50 inline-flex items-center gap-1 cursor-help"
-              >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                {tx("refundWindowClosed")}
-              </span>
-            )}
-            {refundButtonState === "disabled-paid-out" && (
-              <a
-                href="https://dashboard.stripe.com/payments"
-                target="_blank"
-                rel="noopener noreferrer"
-                title={tx("paidOutTitle")}
-                onClick={(e) => e.stopPropagation()}
-                className="px-2 py-0.5 text-[10px] font-medium rounded border shrink-0 border-zinc-200 text-zinc-500 bg-zinc-50 inline-flex items-center gap-1 cursor-pointer hover:bg-zinc-100"
-              >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                  <path d="M7 17 17 7" />
-                  <path d="M7 7h10v10" />
-                </svg>
-                {tx("paidOut")}
-              </a>
-            )}
-          </div>
-        </div>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          className="text-zinc-300 group-hover:text-zinc-500 transition-colors shrink-0 mt-1 sm:mt-0" aria-hidden>
-          <polyline points="9 18 15 12 9 6" />
+
+    // "Complimentary" means a paid event with NO payment behind this place. A
+    // companion place is paid by whoever bought it, so lacking a match here is
+    // not the same as being comped. Also needs the sales list to have loaded
+    // (see salesLoaded).
+    const paid = sale
+      ? money(sale)
+      : !isPaid
+        ? tx("free")
+        : !a.companion && salesLoaded ? tx("complimentary") : null;
+
+    const actions = refundButtonState === "enabled" && sale ? (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRefund(sale); }}
+        title={sale.payoutStatus === "ESCROW" ? tx("refundTitle") : tx("refundTitlePastWindow")}
+        className="inline-flex h-11 items-center border px-3.5 text-[12.5px] font-medium cursor-pointer hover:bg-[rgba(128,128,128,0.06)] md:h-8"
+        style={{ background: PAGE_BG, color: TEXT, borderColor: tone(14), borderRadius: PILL_RADIUS }}
+      >
+        {tx("refund")}
+      </button>
+    ) : refundButtonState === "disabled-policy" ? (
+      <span
+        title={tx("refundWindowClosedTitle")}
+        className="inline-flex items-center gap-1.5 text-[12px] cursor-help"
+        style={{ color: tone(58) }}
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
-      </div>
+        {tx("refundWindowClosed")}
+      </span>
+    ) : refundButtonState === "disabled-paid-out" ? (
+      <a
+        href="https://dashboard.stripe.com/payments"
+        target="_blank"
+        rel="noopener noreferrer"
+        title={tx("paidOutTitle")}
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium underline-offset-2 hover:underline cursor-pointer md:min-h-0"
+        style={{ color: tone(62) }}
+      >
+        {tx("paidOut")}
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+          <path d="M7 17 17 7" />
+          <path d="M7 7h10v10" />
+        </svg>
+      </a>
+    ) : null;
+
+    return (
+      <ListRow
+        avatar={avatarFor(a)}
+        name={a.name || a.user?.name || tx("unknown")}
+        guestLabel={a.type === "guest" ? tx("guest") : undefined}
+        sub={sub}
+        ticket={a.tier?.name}
+        paid={paid}
+        status={<StatusDot tone="green" label={tx("confirmed")} />}
+        actions={actions}
+        onOpen={onOpen}
+        divided={divided}
+      />
     );
   }
 
@@ -968,165 +1048,117 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // path (the would-be attendee can never actually attend), so we lock
   // Approve on past events. Reject stays open — it's the legitimate
   // cleanup path for the pending queue post-event.
-  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast }: { a: any; sale?: SaleRow; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean }) {
-    const subtitle: string[] = [];
-    if (a.user?.usertag || a.usertag) subtitle.push(`@${a.user?.usertag || a.usertag}`);
-    if (a.email) subtitle.push(a.email);
-    // Held-money badge for paid+approval applicants. Under the
-    // Reserve-Before-Decide flow the buyer pre-paid at reservation
-    // time; the funds sit in Cobuntu's platform escrow with
-    // sale.payoutStatus='ESCROW' until the host approves (release) or
-    // rejects (auto-refund net of Stripe's processing fee per T&Cs
-    // §7.6). Surfacing the held amount here tells the host exactly
-    // how much money is on the line for this decision.
-    const heldInEscrow = sale && sale.payoutStatus === "ESCROW" && sale.refundStatus === "NONE";
+  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast, divided }: { a: any; sale?: SaleRow; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean; divided: boolean }) {
+    // Held money for paid+approval applicants. Under the Reserve-Before-
+    // Decide flow the buyer pre-paid at reservation time; the funds sit in
+    // Cobuntu's platform escrow with sale.payoutStatus='ESCROW' until the host
+    // approves (release) or rejects (auto-refund net of Stripe's processing
+    // fee per T&Cs §7.6). Showing the held amount tells the host exactly how
+    // much money is on the line for this decision.
+    const heldInEscrow = !!sale && sale.payoutStatus === "ESCROW" && sale.refundStatus === "NONE";
+    const approveBtn = pill("primary");
+    const rejectBtn = pill("outline");
     return (
-      <div role="button" tabIndex={0} onClick={onOpen}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        className="group flex items-start sm:items-center gap-3 px-4 sm:px-6 py-3 cursor-pointer hover:bg-zinc-50 transition-colors outline-none focus-visible:bg-zinc-50">
-        <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9 shrink-0" />
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm font-medium text-zinc-800 truncate">{a.name || a.user?.name || tx("unknown")}</p>
-              {a.type === "guest" && <span className="text-[9px] font-medium text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded">{tx("guest")}</span>}
-            </div>
-            {subtitle.length > 0 && <p className="text-[11px] text-zinc-400 truncate">{subtitle.join(" · ")}</p>}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            {a.tier?.name && (
-              <span className="text-[10px] font-medium text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded shrink-0">{a.tier.name}</span>
-            )}
-            {heldInEscrow && (
-              <span
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 shrink-0 tabular-nums"
-                title={tx("heldTitle")}
-              >
-                {tx("held", { amount: `${SYMBOLS[sale!.currency] || sale!.currency} ${(sale!.grossAmount / 100).toFixed(2)}` })}
-              </span>
-            )}
-            <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-              <button onClick={onApprove} disabled={loading || isPast}
-                title={isPast ? tx("approveDisabledPast") : undefined}
-                className="px-3 py-1 text-[11px] font-medium bg-emerald-500 text-white rounded-md hover:bg-emerald-600 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                {tx("approve")}
-              </button>
-              <button onClick={onReject} disabled={loading}
-                className="px-3 py-1 text-[11px] font-medium bg-zinc-100 text-zinc-600 rounded-md hover:bg-zinc-200 cursor-pointer transition-colors disabled:opacity-50">
-                {tx("reject")}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ListRow
+        avatar={avatarFor(a)}
+        name={a.name || a.user?.name || tx("unknown")}
+        guestLabel={a.type === "guest" ? tx("guest") : undefined}
+        sub={handleOf(a)}
+        ticket={a.tier?.name}
+        paid={heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
+        paidTitle={heldInEscrow ? tx("heldTitle") : undefined}
+        status={<StatusDot tone="amber" label={tx("pending")} />}
+        actions={
+          <>
+            <button type="button" onClick={onApprove} disabled={loading || isPast}
+              title={isPast ? tx("approveDisabledPast") : undefined}
+              className={`${approveBtn.className} md:h-9 md:px-4 md:text-[12.5px]`} style={approveBtn.style}>
+              {tx("approve")}
+            </button>
+            <button type="button" onClick={onReject} disabled={loading}
+              className={`${rejectBtn.className} md:h-9 md:text-[12.5px]`} style={rejectBtn.style}>
+              {tx("reject")}
+            </button>
+          </>
+        }
+        onOpen={onOpen}
+        divided={divided}
+      />
     );
   }
 
   /**
-   * Compact green badge surfacing the refund state of a sale tied to a
-   * non-active attendance (CANCELLED or REJECTED row). Renders nothing
-   * when there's no sale or the sale wasn't refunded.
+   * The refund state of a sale tied to a non-active attendance (CANCELLED or
+   * REJECTED row), as plain words in the Paid column. Nothing when there is
+   * no sale or the sale wasn't refunded.
    *
-   * The badge intentionally doesn't show an amount because the precise
-   * amount differs by which refund pathway fired:
+   * No amount on purpose: the precise amount differs by which refund pathway
+   * fired:
    *   - Post-conversion refund (Flow 29 today): buyer gets gross back,
    *     host eats the Stripe fee via seller_payout_debits.
    *   - Pre-conversion refund (new Flow 11.5 self-cancel + Flow 14
    *     host reject): buyer gets gross-minus-Stripe-fee, host is not
    *     charged (T&Cs §7.6).
-   * Both look identical from a SaleRow snapshot. Hosts who want the
-   * exact figure can click into the attendee drawer or the sales view;
-   * the badge is the at-a-glance "money was returned" signal.
+   * Both look identical from a SaleRow snapshot. Hosts who want the exact
+   * figure can open the attendee or the sales view; this is the at-a-glance
+   * "money was returned" signal.
    */
-  function RefundBadge({ sale }: { sale?: SaleRow }) {
+  function refundWords(sale?: SaleRow): { text: string; title: string } | null {
     if (!sale) return null;
-    if (sale.refundStatus === "FULL") {
-      return (
-        <span
-          className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0"
-          title={tx("refundedTitle")}
-        >
-          {tx("refunded")}
-        </span>
-      );
-    }
-    if (sale.refundStatus === "PARTIAL") {
-      return (
-        <span
-          className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50/60 text-emerald-700/80 border border-emerald-100 shrink-0"
-          title={tx("partialRefundTitle")}
-        >
-          {tx("partialRefund")}
-        </span>
-      );
-    }
+    if (sale.refundStatus === "FULL") return { text: tx("refunded"), title: tx("refundedTitle") };
+    if (sale.refundStatus === "PARTIAL") return { text: tx("partialRefund"), title: tx("partialRefundTitle") };
     return null;
   }
 
-  function RejectedRow({ a, sale, onOpen }: { a: any; sale?: SaleRow; onOpen: () => void }) {
-    const subtitle: string[] = [];
-    if (a.user?.usertag || a.usertag) subtitle.push(`@${a.user?.usertag || a.usertag}`);
-    if (a.email) subtitle.push(a.email);
+  function RejectedRow({ a, sale, onOpen, divided }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean }) {
+    const refund = refundWords(sale);
     return (
-      <div role="button" tabIndex={0} onClick={onOpen}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        className="group flex items-start sm:items-center gap-3 px-4 sm:px-6 py-3 cursor-pointer hover:bg-zinc-50 transition-colors outline-none focus-visible:bg-zinc-50 opacity-60">
-        <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9 shrink-0" />
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-zinc-800 truncate">{a.name || a.user?.name || tx("unknown")}</p>
-            {subtitle.length > 0 && <p className="text-[11px] text-zinc-400 truncate">{subtitle.join(" · ")}</p>}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            <RefundBadge sale={sale} />
-            <span className="text-[10px] font-medium text-red-400 bg-red-50 px-2 py-0.5 rounded shrink-0">{tx("rejected")}</span>
-          </div>
-        </div>
-      </div>
+      <ListRow
+        avatar={avatarFor(a)}
+        name={a.name || a.user?.name || tx("unknown")}
+        guestLabel={a.type === "guest" ? tx("guest") : undefined}
+        sub={handleOf(a)}
+        ticket={a.tier?.name}
+        paid={refund?.text ?? null}
+        paidTitle={refund?.title}
+        status={<StatusDot tone="red" label={tx("rejected")} />}
+        onOpen={onOpen}
+        divided={divided}
+      />
     );
   }
 
-  function CancelledRow({ a, sale, onOpen }: { a: any; sale?: SaleRow; onOpen: () => void }) {
-    const subtitle: string[] = [];
-    if (a.user?.usertag || a.usertag) subtitle.push(`@${a.user?.usertag || a.usertag}`);
-    if (a.email) subtitle.push(a.email);
-    // Reason chip — distinguishes self-cancel / admin removal / (historical)
-    // 48h payment timeout so hosts can scan exits at a glance without
-    // opening the drawer. PAYMENT_TIMEOUT will be backfilled to NULL in
-    // the matching backend cleanup PR; the label is left here so the 9
-    // historical rows still display readable text until then.
+  function CancelledRow({ a, sale, onOpen, divided }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean }) {
+    // Why they left: self-cancel / admin removal / (historical) 48h payment
+    // timeout, so hosts can scan exits at a glance without opening the
+    // drawer. PAYMENT_TIMEOUT will be backfilled to NULL in the matching
+    // backend cleanup PR; the label stays so historical rows still read.
     const reasonLabels: Record<string, string> = {
       USER_REQUEST: tx("reasonSelfCancelled"),
       ADMIN_REMOVAL: tx("reasonRemovedByHost"),
       PAYMENT_TIMEOUT: tx("reasonPaymentTimedOut"),
     };
     const reason = a.cancellationReason ? reasonLabels[a.cancellationReason] : null;
+    const refund = refundWords(sale);
     return (
-      <div role="button" tabIndex={0} onClick={onOpen}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        className="group flex items-start sm:items-center gap-3 px-4 sm:px-6 py-3 cursor-pointer hover:bg-zinc-50 transition-colors outline-none focus-visible:bg-zinc-50 opacity-60">
-        <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9 shrink-0" />
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-zinc-800 truncate">{a.name || a.user?.name || tx("unknown")}</p>
-            {subtitle.length > 0 && <p className="text-[11px] text-zinc-400 truncate">{subtitle.join(" · ")}</p>}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            {reason && (
-              <span className="text-[10px] font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded shrink-0">{reason}</span>
-            )}
-            <RefundBadge sale={sale} />
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500 border border-zinc-200 shrink-0">{tx("cancelled")}</span>
-          </div>
-        </div>
-      </div>
+      <ListRow
+        avatar={avatarFor(a)}
+        name={a.name || a.user?.name || tx("unknown")}
+        guestLabel={a.type === "guest" ? tx("guest") : undefined}
+        sub={[...handleOf(a), ...(reason ? [reason] : [])]}
+        ticket={a.tier?.name}
+        paid={refund?.text ?? null}
+        paidTitle={refund?.title}
+        status={<StatusDot tone="grey" label={tx("cancelled")} />}
+        onOpen={onOpen}
+        divided={divided}
+      />
     );
   }
 
   /**
-   * Single-line view of a refunded sale. Buyer + refund amount + when +
-   * (optional) reason + a "Credit note" button that opens the Stripe
-   * credit-note PDF in a new tab.
+   * One refunded sale. Buyer + refund amount + when + (optional) reason + a
+   * "Credit note" link that opens the Stripe credit-note PDF in a new tab.
    *
    * Render decisions:
    *   - Identity: prefer the resolved buyer name; fall back to email
@@ -1141,18 +1173,13 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
    *   - Missing credit note: the cascade creates the credit-note
    *     async/fire-and-forget after the refund itself completes, so
    *     there's a window where refund exists but creditNote doesn't.
-   *     In that case render a "Credit note pending" pill instead of a
-   *     broken link.
+   *     In that case say "Credit note pending" instead of a broken link.
    *
-   * Cancellation/refund timing reads off refund.createdAt when
-   * available (the actual Stripe-side refund timestamp) and falls back
-   * to the sale createdAt otherwise.
+   * Timing reads off refund.createdAt when available (the actual Stripe-side
+   * refund timestamp) and falls back to the sale createdAt otherwise.
    */
-  function RefundedRow({ sale }: { sale: SaleRow }) {
+  function RefundedRow({ sale, divided }: { sale: SaleRow; divided: boolean }) {
     const buyerName = sale.buyer?.name || sale.buyerEmail || tx("unknown");
-    const subtitleParts: string[] = [];
-    if (sale.buyer?.usertag) subtitleParts.push(`@${sale.buyer.usertag}`);
-    if (sale.buyerEmail) subtitleParts.push(sale.buyerEmail);
     const refundAmount = sale.refund?.amount ?? sale.grossAmount;
     const refundedAt = sale.refund?.createdAt
       ? new Date(sale.refund.createdAt)
@@ -1164,158 +1191,297 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     });
     const creditNoteUrl = sale.creditNote?.stripeHostedUrl || sale.creditNote?.stripeInvoicePdf || null;
     return (
-      <div className="flex items-start sm:items-center gap-3 px-4 sm:px-6 py-3 opacity-90">
-        <UserAvatar
-          user={{
-            id: sale.buyer?.id || undefined,
-            name: sale.buyer?.name || undefined,
-            usertag: sale.buyer?.usertag || undefined,
-          }}
-          className="w-9 h-9 shrink-0"
-        />
-        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-zinc-800 truncate">{buyerName}</p>
-            {subtitleParts.length > 0 && (
-              <p className="text-[11px] text-zinc-400 truncate">{subtitleParts.join(" · ")}</p>
-            )}
+      <ListRow
+        avatar={
+          <UserAvatar
+            user={{
+              id: sale.buyer?.id || undefined,
+              name: sale.buyer?.name || undefined,
+              usertag: sale.buyer?.usertag || undefined,
+            }}
+            className="w-9 h-9"
+          />
+        }
+        name={buyerName}
+        sub={sale.buyer?.usertag ? [`@${sale.buyer.usertag}`] : []}
+        lines={
+          <>
             {sale.refund?.reason && (
-              <p className="text-[11px] text-zinc-400 truncate mt-0.5">{tx("reason", { reason: sale.refund.reason })}</p>
+              <p className="truncate text-[12px] mt-0.5" style={{ color: tone(58) }}>{tx("reason", { reason: sale.refund.reason })}</p>
             )}
             {sale.refund?.bypassReason && (
-              <p
-                className="text-[11px] text-amber-700 truncate mt-0.5"
-                title={tx("policyOverrideTitle")}
-              >
+              <p className="truncate text-[12px] mt-0.5 text-amber-700" title={tx("policyOverrideTitle")}>
                 {tx("policyOverride", { reason: sale.refund.bypassReason })}
               </p>
             )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            <span className="text-[12px] font-medium text-zinc-900 tabular-nums">
-              {SYMBOLS[sale.currency] || sale.currency} {(refundAmount / 100).toFixed(2)}
-            </span>
-            <span className="text-[10px] font-medium text-zinc-500 tabular-nums">{refundedAtLabel}</span>
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
-              {sale.refundStatus === "PARTIAL" ? tx("partialRefund") : tx("refunded")}
-            </span>
-            {creditNoteUrl ? (
-              <a
-                href={creditNoteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2 py-0.5 text-[10px] font-medium rounded border border-zinc-200 text-zinc-700 hover:bg-zinc-50 cursor-pointer inline-flex items-center gap-1 shrink-0"
-                title={tx("creditNoteTitle")}
-              >
-                {tx("creditNote")}
-                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                  <path d="M7 17 17 7" />
-                  <path d="M7 7h10v10" />
-                </svg>
-              </a>
-            ) : (
-              <span
-                title={tx("creditNotePendingTitle")}
-                className="px-2 py-0.5 text-[10px] font-medium rounded border border-zinc-200 text-zinc-400 bg-zinc-50 cursor-help shrink-0"
-              >
-                {tx("creditNotePending")}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+        // No ticket on a sale: the refund date takes that column.
+        ticket={refundedAtLabel}
+        paid={money(sale, refundAmount)}
+        status={<StatusDot tone="grey" label={sale.refundStatus === "PARTIAL" ? tx("partialRefund") : tx("refunded")} />}
+        actions={creditNoteUrl ? (
+          <a
+            href={creditNoteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={tx("creditNoteTitle")}
+            className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium underline-offset-2 hover:underline cursor-pointer md:min-h-0"
+            style={{ color: TEXT }}
+          >
+            {tx("creditNote")}
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+              <path d="M7 17 17 7" />
+              <path d="M7 7h10v10" />
+            </svg>
+          </a>
+        ) : (
+          <span title={tx("creditNotePendingTitle")} className="text-[12px] cursor-help" style={{ color: tone(50) }}>
+            {tx("creditNotePending")}
+          </span>
+        )}
+        divided={divided}
+      />
     );
   }
 
   // `isPast`: gates Resend. Re-sending an invitation to a past event
   // delivers a link to an ended event — junk path. The row itself
   // stays visible (hosts may still want to see the invitation history).
-  function InvitationRow({ inv, resending, isPast, onResend }: { inv: Invitation; resending: boolean; isPast: boolean; onResend: () => void }) {
+  function InvitationRow({ inv, resending, isPast, onResend, divided }: { inv: Invitation; resending: boolean; isPast: boolean; onResend: () => void; divided: boolean }) {
     return (
-      <div className="flex items-center gap-3 px-4 sm:px-6 py-3">
-        {inv.invitedUser?.profileImage ? (
-          <img src={inv.invitedUser.profileImage} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
+      <ListRow
+        avatar={inv.invitedUser?.profileImage ? (
+          <img src={inv.invitedUser.profileImage} alt="" className="w-9 h-9 rounded-full object-cover" />
         ) : (
-          <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-blue-400"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-          </div>
+          <span className="flex w-9 h-9 items-center justify-center rounded-full" style={{ background: tone(6), color: tone(55) }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </span>
         )}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-zinc-800 truncate">{inv.invitedUser?.name || inv.email}</p>
-          <p className="text-[11px] text-zinc-400 truncate">{inv.invitedUser ? `@${inv.invitedUser.usertag}` : inv.email}</p>
-        </div>
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-100 shrink-0">{tx("pending")}</span>
-        <button onClick={onResend} disabled={resending || isPast}
-          className="p-1.5 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-          title={isPast ? tx("resendDisabledPast") : tx("resendInvitation")}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="23 4 23 10 17 10" />
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-          </svg>
-        </button>
-      </div>
-    );
-  }
-
-  function EmptyState({ isPublished, isPast }: { isPublished: boolean; isPast: boolean }) {
-    return (
-      <SharedEmptyState
-        icon={
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-          </svg>
+        // No account: the address IS the identity, so it is the name and
+        // there is no second line repeating it.
+        name={inv.invitedUser?.name || inv.email}
+        sub={inv.invitedUser?.usertag ? [`@${inv.invitedUser.usertag}`] : []}
+        status={<StatusDot tone="blue" label={tx("pending")} />}
+        trailing={
+          <button type="button" onClick={onResend} disabled={resending || isPast}
+            aria-label={tx("resendInvitation")}
+            title={isPast ? tx("resendDisabledPast") : tx("resendInvitation")}
+            className="flex h-11 w-11 items-center justify-center cursor-pointer hover:bg-[rgba(128,128,128,0.08)] disabled:cursor-not-allowed disabled:opacity-40 md:h-9 md:w-9"
+            style={{ color: tone(60), borderRadius: PILL_RADIUS }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+          </button>
         }
-        title={tx("emptyTitle")}
-        body={isPublished && !isPast ? tx("emptyBody") : undefined}
+        divided={divided}
       />
     );
   }
 }
 
+/*
+ * One grid, two layouts.
+ *
+ * Phone: avatar | name (and "Ticket · Paid" under it) | status, actions on a
+ * row of their own. Desktop (md+): the table, ATTENDEE | TICKET | PAID |
+ * STATUS | chevron, with row actions tucked under Paid and Status.
+ *
+ * The SAME cells move between the two by grid placement, rather than
+ * rendering a phone copy and a desktop copy: two copies would put every
+ * button and amount on the page twice for screen readers and tests.
+ */
+const ROW_GRID =
+  "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
+const HEADER_GRID = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
+
+function ListRow({
+  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided,
+}: {
+  avatar: React.ReactNode;
+  name: string;
+  /** "Guest", shown as muted " · Guest" after the name (not a pill). */
+  guestLabel?: string;
+  /** Desktop second line, joined with " · ". */
+  sub?: string[];
+  /** Extra lines under the name on every viewport (a refund's reason). */
+  lines?: React.ReactNode;
+  ticket?: string | null;
+  paid?: React.ReactNode;
+  paidTitle?: string;
+  status: React.ReactNode;
+  actions?: React.ReactNode;
+  /** Replaces the chevron (an invitation's Resend). */
+  trailing?: React.ReactNode;
+  /** The whole row opens the attendee drawer. */
+  onOpen?: () => void;
+  divided?: boolean;
+}) {
+  const clickable = !!onOpen;
+  return (
+    <div
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={onOpen}
+      onKeyDown={clickable ? (e) => {
+        // Only the row's own key presses: Enter on its Refund button must not
+        // also open the drawer.
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen!(); }
+      } : undefined}
+      className={`group ${ROW_GRID} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
+      style={divided ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}
+    >
+      <div className="col-start-1 row-start-1 row-span-2 self-center md:row-span-1">{avatar}</div>
+
+      <div className="col-start-2 col-span-2 row-start-1 min-w-0 md:col-span-1">
+        <p className="truncate text-[14px] font-semibold" style={{ color: TEXT }}>
+          {name}
+          {guestLabel && <span className="font-medium" style={{ color: tone(52) }}>{" · "}{guestLabel}</span>}
+        </p>
+        {sub && sub.length > 0 && (
+          <p className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>{sub.join(" · ")}</p>
+        )}
+        {lines}
+      </div>
+
+      <div className="col-start-2 row-start-2 min-w-0 truncate text-[12.5px] md:col-start-3 md:row-start-1 md:text-[13.5px]" style={{ color: TEXT }}>
+        {/* Muted on the phone's second line, plain in the desktop column. */}
+        {ticket ? <span className="opacity-60 md:opacity-100">{ticket}</span> : null}
+      </div>
+
+      <div
+        className="col-start-3 row-start-2 min-w-0 truncate text-[12.5px] md:col-start-4 md:row-start-1 md:text-[13.5px]"
+        style={{ color: tone(60) }}
+        title={paidTitle}
+      >
+        {ticket && paid ? <span aria-hidden="true" className="mx-1 md:hidden">·</span> : null}
+        {paid}
+      </div>
+
+      <div className="col-start-4 row-start-1 row-span-2 self-center justify-self-end pl-3 md:col-start-5 md:row-span-1 md:justify-self-start md:pl-0">
+        {status}
+      </div>
+
+      {trailing ? (
+        <div className="col-start-5 row-start-1 row-span-2 self-center pl-1 md:col-start-6 md:row-span-1 md:pl-0" onClick={(e) => e.stopPropagation()}>
+          {trailing}
+        </div>
+      ) : clickable ? (
+        <Chevron className="hidden self-center md:col-start-6 md:row-start-1 md:block" />
+      ) : null}
+
+      {actions && (
+        <div
+          className="col-start-2 col-span-4 row-start-3 mt-2 flex flex-wrap items-center gap-2 md:col-start-4 md:col-span-2 md:row-start-2 md:mt-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Placeholder layout shown while wave-2 fetches (/invitations/stats,
- * /invitations, /pending-attendees, /sales) are in flight. Mirrors the
- * resolved component: section header with action buttons, the tabs row,
- * and four attendee rows. animate-pulse on every shaded block. Kept
- * structure-only so it slots in without re-layout when the real data
- * lands.
+ * The phone's "more" button: Export and Send a gift live here below `sm`,
+ * where the header keeps room for Invite and Add people. Hidden from `sm` up,
+ * where those actions are pills of their own.
+ */
+function MoreMenu({ label, items }: {
+  label: string;
+  items: Array<{ key: string; label: string; onSelect: () => void; disabled?: boolean }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative sm:hidden">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-11 w-11 items-center justify-center border cursor-pointer"
+        style={{ background: PAGE_BG, color: TEXT, borderColor: tone(14), borderRadius: PILL_RADIUS }}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-1.5 min-w-[220px] rounded-xl border py-1 shadow-lg"
+          style={{ background: PAGE_BG, borderColor: HAIRLINE }}
+        >
+          {items.map((it) => (
+            <button
+              key={it.key}
+              type="button"
+              role="menuitem"
+              disabled={it.disabled}
+              onClick={() => { setOpen(false); it.onSelect(); }}
+              className="flex min-h-[44px] w-full items-center px-4 text-left text-[14px] cursor-pointer hover:bg-[rgba(128,128,128,0.06)] disabled:cursor-not-allowed disabled:opacity-40"
+              style={{ color: TEXT }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Placeholder shown while the wave-2 fetches (/invitations, /pending-
+ * attendees, /sales) are in flight. Mirrors the resolved layout: the header
+ * with its buttons, the segmented control, and four rows in the list card.
+ * Structure only, so it swaps for the real thing without a re-layout.
  */
 function AttendeesSectionSkeleton() {
   const tx = useEventT("eventsUi.manageUi.attendeesSection");
+  const block = { background: "rgba(128,128,128,0.1)" };
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden" aria-busy="true" aria-label={tx("loadingAria")}>
-      {/* Header row — "Attendees (n)" + Export / Add / Invite buttons. */}
-      <div className="flex items-center justify-between px-6 pt-6 pb-4">
-        <div className="flex items-center gap-2">
-          <div className="h-5 w-5 rounded-full bg-zinc-100 animate-pulse" />
-          <div className="h-5 w-28 rounded bg-zinc-100 animate-pulse" />
+    <div aria-busy="true" aria-label={tx("loadingAria")}>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <div className="h-5 w-36 rounded animate-pulse" style={block} />
+          <div className="h-3 w-56 rounded animate-pulse" style={block} />
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-9 w-20 rounded-md bg-zinc-100 animate-pulse" />
-          <div className="h-9 w-28 rounded-md bg-zinc-100 animate-pulse" />
-          <div className="h-9 w-16 rounded-md bg-zinc-900/80 animate-pulse" />
+          <div className="h-11 w-24 rounded-full animate-pulse" style={block} />
+          <div className="h-11 w-20 rounded-full animate-pulse" style={block} />
         </div>
       </div>
-      {/* Tabs row. */}
-      <div className="flex items-center gap-2 px-6 pb-3 border-b border-zinc-100">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-7 w-24 rounded-full bg-zinc-100 animate-pulse" />
-        ))}
-      </div>
-      {/* Attendee rows. */}
-      <div className="divide-y divide-zinc-100">
+      <div className="mb-3 h-11 w-64 rounded-full animate-pulse" style={block} />
+      <ManageCard>
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 px-6 py-3">
-            <div className="w-9 h-9 rounded-full bg-zinc-100 animate-pulse" />
+          <div key={i} className="flex items-center gap-3 px-5 py-3" style={i > 0 ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}>
+            <div className="w-9 h-9 rounded-full animate-pulse" style={block} />
             <div className="flex-1 min-w-0 space-y-1.5">
-              <div className="h-3.5 w-40 rounded bg-zinc-100 animate-pulse" />
-              <div className="h-2.5 w-56 rounded bg-zinc-100/70 animate-pulse" />
+              <div className="h-3.5 w-40 rounded animate-pulse" style={block} />
+              <div className="h-2.5 w-24 rounded animate-pulse" style={block} />
             </div>
-            <div className="h-5 w-20 rounded-full bg-zinc-100 animate-pulse" />
-            <div className="h-5 w-24 rounded-full bg-zinc-100 animate-pulse" />
+            <div className="h-3 w-20 rounded animate-pulse" style={block} />
           </div>
         ))}
-      </div>
+      </ManageCard>
     </div>
   );
 }

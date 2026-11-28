@@ -90,7 +90,7 @@ describe("EventActivityTab — first-page render", () => {
             },
         ]);
         renderWithConfig(<EventActivityTab event={event} communityTag="pbn" />);
-        await waitFor(() => expect(screen.getByText(/No activity yet/)).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText(/Nothing has happened yet/)).toBeInTheDocument());
     });
 
     it("non-null nextCursor renders the sentinel (no End-of-activity footer)", async () => {

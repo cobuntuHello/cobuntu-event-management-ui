@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { HostsManagementSection } from "@cobuntu/event-management-ui";
 import { getEventManagementConfig } from "../../config";
 import { apiBase, storefrontListing } from "../helpers";
+import type { ViewKey } from "../sections/SectionsNav";
 
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
     onUpdate?: () => void;
     /** No-op now — the shared section surfaces errors inline. Kept for prop compat. */
     showToast?: (msg: string) => void;
+    /** The tabs this page gives a host, for the host panel's Access list. */
+    hostViews?: readonly ViewKey[];
 }
 
 /**
@@ -29,7 +32,7 @@ interface Props {
  * The page-level layout gates access to hosts + leaders, so canManage
  * is true whenever this component renders.
  */
-export function HostsView({ event, communityTag, eventId }: Props) {
+export function HostsView({ event, communityTag, eventId, hostViews }: Props) {
     const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
 
     useEffect(() => {
@@ -69,6 +72,7 @@ export function HostsView({ event, communityTag, eventId }: Props) {
             communityName={communityName}
             canManage={true}
             currentUserId={currentUserId}
+            hostViews={hostViews}
         />
     );
 }
