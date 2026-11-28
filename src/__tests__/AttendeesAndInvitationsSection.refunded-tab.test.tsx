@@ -84,7 +84,8 @@ describe("AttendeesAndInvitationsSection — Refunded tab", () => {
             />,
         );
         await waitFor(() => {
-            expect(screen.getByText(/Attendees \(0\)/)).toBeInTheDocument();
+            // Loaded: the empty Registered list's placeholder is on screen.
+            expect(screen.getByText("No one has registered yet")).toBeInTheDocument();
         });
         expect(screen.queryByRole("button", { name: /Refunded/ })).not.toBeInTheDocument();
     });

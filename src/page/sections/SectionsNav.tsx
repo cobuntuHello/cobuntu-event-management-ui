@@ -38,10 +38,6 @@ interface Props {
   visibleViews?: readonly ViewKey[];
 }
 
-// Attendees-first ordering: the Attendees tab is the most-trafficked
-// host surface day-to-day (approve, refund, message). Putting it
-// before Hosts mirrors what hosts actually do — they manage the room
-// they're filling, not their co-hosts.
 const SECTIONS: Section[] = [
   { label: "Overview", key: "overview" },
   /*
@@ -74,8 +70,9 @@ const SECTIONS: Section[] = [
    * visibleViews, so that list decides WHETHER a tab shows and this decides
    * WHERE. Order pinned only in the other list is pinned in the wrong place.
    *
-   * Order set by the product owner, 2026-10-23:
-   *   Overview, Details, Pricing, Hosts, Attendees, Agenda, Ledger
+   * Order (product owner; slots in brackets appear only when passed):
+   *   Overview, Details, Pricing, Hosts, Attendees, [Affiliates], [Reviews],
+   *   Agenda, [Ledger], Activity
    *
    * It reads as the life of an event: what it is, what it costs, who runs it,
    * who is coming, what happens on the day, and what it made. The ledger moved
@@ -87,25 +84,24 @@ const SECTIONS: Section[] = [
    */
   { label: "Hosts", key: "hosts" },
   /*
-   * Referrals sits between Hosts and Attendees.
-   *
-   * The strip reads as the life of an event, and these three are its people in
-   * order of how they touch it: Hosts RUN it, Referrals PROMOTE it, Attendees
-   * CAME to it. Same progression the product page uses (Collaborators,
-   * Referrals, Buyers), so an owner who learns one page can read the other.
-   *
-   * A host SLOT, like the ledger: it appears only where the host passes one.
-   * Listed HERE as well as in visibleViews -- the nav renders the
-   * intersection, so a key in one and not the other is silently dropped.
+   * Attendees follows Hosts directly: who runs it, then who is coming. It is
+   * the tab hosts open most (approve, refund, message), so it sits right after
+   * the editing tabs rather than behind the promotion one.
    */
-  { label: "Referrals", key: "referrals" },
   { label: "Attendees", key: "attendees" },
   /*
-   * Reviews comes right after Attendees: the people who came, then what they
-   * said. A host SLOT like the ledger and referrals (the host app owns the
-   * panel), so it appears only where the host passes one. Listed HERE as well
-   * as in visibleViews -- the nav renders the intersection.
+   * Referrals (labelled "Affiliates") comes after Attendees, then Reviews.
+   *
+   * Manage-tabs redesign order: Overview, Details, Pricing, Hosts, Attendees,
+   * Affiliates, Reviews, Agenda, Ledger, Activity. The key stays "referrals"
+   * so saved ?view=referrals links keep working; only the English label
+   * changed.
+   *
+   * Both are host SLOTS, like the ledger: they appear only where the host app
+   * passes a panel. Listed HERE as well as in visibleViews -- the nav renders
+   * the intersection, so a key in one and not the other is silently dropped.
    */
+  { label: "Affiliates", key: "referrals" },
   { label: "Reviews", key: "reviews" },
   /*
    * "listings" is still a valid KEY, but no longer a TAB: Overview carries one

@@ -3,44 +3,43 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
-import { HostChip, type Host } from "./HostChip";
+import type { Host } from "./HostChip";
 import { AddMemberAsHostModal } from "./AddMemberAsHostModal";
-import { ConfirmRemoveHostModal } from "./ConfirmRemoveHostModal";
+import { HostPanel } from "./HostPanel";
 import { PromoteAttendeeModal } from "../PromoteAttendeeModal";
-import { EmptyState } from "@cobuntu/management-ui-shared";
+import { EmptyState, HostsIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
+import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
+import type { ViewKey } from "../../page/sections/SectionsNav";
+import { ManageCard, ColumnHeader, Chevron, pill, tone, TEXT, HAIRLINE_SOFT, ROW_HOVER } from "../manageTable";
 
 /**
  * Single shared host-management surface used by admin + community-app.
  *
- * Header pattern mirrors `AttendeesAndInvitationsSection`:
- *   - Left: "Hosts" title + a short subtitle.
- *   - Right: action buttons inline ("Promote attendee" ghost,
- *     "Add member" primary). Hidden when canManage=false or the
- *     event is past. Hidden Promote button when there are no
- *     eligible attendees.
+ * Header: the standard tab header ("Hosts" + count, one line, actions on the
+ * right): "Promote attendee" (outline, only when someone is eligible) and
+ * "Add host" (primary). Hidden when canManage=false or the event is past.
  *
- * Below: the hosts list as clean rows (no popover, no kebab menu).
- * Each row's single action ("Demote to attendee" / "Remove") opens a
- * ConfirmRemoveHostModal with dynamic, context-aware copy:
- *   - If the target also holds EVENTS_MANAGE_LISTINGS in the event's
- *     linked community, the modal explains the removal is largely
- *     aesthetic (they keep management via the role).
- *   - If the operator is removing themselves, the warning rephrases
- *     in the second person.
+ * Below: the hosts as a table card (HOST / ROLE). EACH ROW IS A BUTTON that
+ * opens the host panel (HostPanel): who they are, Message, View profile, what
+ * a host can do here, and at the bottom "Remove from hosts" (or "Demote to
+ * attendee") behind an in-panel confirm with context-aware copy:
+ *   - If the target also holds EVENTS_MANAGE_LISTINGS in the event's linked
+ *     community, the confirm explains the removal is largely aesthetic (they
+ *     keep management via the role).
+ *   - If the operator is removing themselves, it rephrases in the second
+ *     person.
  *
- * Creator-immutability is enforced both in the UI (locked creator
- * chip on user-owned events) and on the BE (DELETE returns 403
+ * No Remove on the rows any more: a destructive action one tap from a list,
+ * while the row answered nothing a host opens a co-host for, was the wrong
+ * way round.
+ *
+ * Creator-immutability is enforced both in the UI (the owner of a user-owned
+ * event has no Remove in their panel) and on the BE (DELETE returns 403
  * EVENT_CREATOR_IMMUTABLE).
- *
- * 2026-06-18 redesign — addresses:
- *   - "..." kebab menu was the wrong affordance for single-action rows.
- *   - Action buttons were at the BOTTOM of the section, inconsistent
- *     with admin's Attendees tab pattern (Add/Invite live in the header).
- *   - There was no confirmation step — clicks went straight to DELETE.
- *   - The operator had no way to know whether their own removal would
- *     actually take away their access (it usually doesn't, given the
- *     role grants management without requiring a host_row).
  */
+
+/** The tabs every host gets when the host app passes no slots (see visibleViews). */
+const BASE_HOST_VIEWS: readonly ViewKey[] = ["overview", "details", "pricing", "hosts", "attendees", "agenda", "activity"];
 
 export interface HostsManagementSectionProps {
     event: {
@@ -55,13 +54,20 @@ export interface HostsManagementSectionProps {
     communityName?: string;
     /** Whether the current user can mutate (is_host OR EVENTS_MANAGE_LISTINGS). */
     canManage: boolean;
-    /** The signed-in user's id. Used to detect self-removal so the modal warning rephrases. */
+    /** The signed-in user's id. Marks "You", hides Message on yourself, and voices the removal warning. */
     currentUserId?: string;
     /**
      * Optional override for the list of paid attendees eligible to be
      * promoted to host. If omitted, the section fetches its own list.
      */
     eligibleAttendees?: PromoteEligibleAttendee[];
+    /**
+     * The tabs a host gets on this event's manage page (EventManagePage passes
+     * its own visibleViews). The host panel's Access list is built from it, so
+     * it never claims a tab (Ledger, Affiliates, Reviews) the host app does not
+     * render. Omitted: the tabs every host gets with no host-app slots.
+     */
+    hostViews?: readonly ViewKey[];
 }
 
 export interface PromoteEligibleAttendee {
@@ -81,6 +87,15 @@ interface Attendee {
     user?: { id: string; name?: string | null; usertag?: string | null; profileImage?: string | null; email?: string | null };
 }
 
+/*
+ * One grid for both layouts. Phone: avatar | name with the role under it |
+ * chevron. Desktop (md+): HOST | ROLE | chevron, the handle under the name.
+ * The role cell MOVES between the two by placement rather than being drawn
+ * twice.
+ */
+const HOST_GRID = "grid grid-cols-[52px_minmax(0,1fr)_16px] md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
+const HOST_HEADER_GRID = "md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
+
 export function HostsManagementSection({
     event,
     communityTag,
@@ -88,16 +103,24 @@ export function HostsManagementSection({
     canManage,
     currentUserId,
     eligibleAttendees: eligibleAttendeesProp,
+    hostViews = BASE_HOST_VIEWS,
 }: HostsManagementSectionProps) {
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.hostsManagementSection");
+    const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
     const [hosts, setHosts] = useState<Host[]>([]);
     const [attendees, setAttendees] = useState<Attendee[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [addOpen, setAddOpen] = useState(false);
     const [promoteOpen, setPromoteOpen] = useState(false);
-    const [confirmRemove, setConfirmRemove] = useState<Host | null>(null);
+    /*
+     * The host whose panel is open. Held as the object, not looked up by id:
+     * removal drops the row optimistically, and the panel must stay on screen
+     * (showing the error) if the server then refuses.
+     */
+    const [panelHost, setPanelHost] = useState<Host | null>(null);
+    const [removeError, setRemoveError] = useState<string | null>(null);
     const [removeSubmitting, setRemoveSubmitting] = useState(false);
 
     const isUserOwned = event.communityId === null;
@@ -147,7 +170,7 @@ export function HostsManagementSection({
     const hostUserIds = useMemo(() => hosts.map((h) => h.userId), [hosts]);
 
     // Only attendances with a "live" status drive the "Demote to attendee"
-    // affordance. A CANCELLED or REJECTED row is technically still there,
+    // wording. A CANCELLED or REJECTED row is technically still there,
     // but demoting onto it produces no meaningful preserved registration —
     // the host's removal should read as "Remove" in that case. APPROVED
     // and PENDING are the two statuses that mean the person is actually
@@ -184,9 +207,13 @@ export function HostsManagementSection({
             }));
     }, [eligibleAttendeesProp, attendees, hostUserIds]);
 
+    /** The owner of a user-owned event: receives the payments, cannot be removed. */
+    const isOwner = (h: Host) => isUserOwned && h.userId === event.createdByUserId;
+
     async function performRemove(host: Host) {
         setRemoveSubmitting(true);
-        // Optimistic: drop the chip immediately. Restore on error.
+        setRemoveError(null);
+        // Optimistic: drop the row immediately. Restore on error.
         const before = hosts;
         setHosts((curr) => curr.filter((h) => h.id !== host.id));
         try {
@@ -198,103 +225,139 @@ export function HostsManagementSection({
                 setHosts(before);
                 const body = await res.json().catch(() => null);
                 if (res.status === 403 && body?.code === "EVENT_CREATOR_IMMUTABLE") {
-                    setError(tx("creatorImmutable"));
+                    setRemoveError(tx("creatorImmutable"));
                 } else {
-                    setError(body?.error || body?.message || tx("failedToRemoveStatus", { status: res.status }));
+                    setRemoveError(body?.error || body?.message || tx("failedToRemoveStatus", { status: res.status }));
                 }
                 return;
             }
+            setPanelHost(null);
             // Pull fresh — attendances may have flipped (demote keeps the row).
             void refresh();
         } catch (e: any) {
             setHosts(before);
-            setError(e?.message || tx("failedToRemove"));
+            setRemoveError(e?.message || tx("failedToRemove"));
         } finally {
             setRemoveSubmitting(false);
-            setConfirmRemove(null);
         }
     }
 
+    function closePanel() {
+        if (removeSubmitting) return;
+        setPanelHost(null);
+        setRemoveError(null);
+    }
+
     const showActionButtons = canManage && !isPastEvent;
+    const outline = pill("outline");
+    const primary = pill("primary");
 
     return (
         <section>
-            {/* Header — mirrors AttendeesAndInvitationsSection */}
-            <div className="flex flex-col sm:flex-row sm:items-start gap-3 mb-4">
-                <div className="flex-1">
-                    <h2 className="text-[15px] font-semibold text-zinc-900">{tx("title")}</h2>
-                    <p className="text-[12px] text-zinc-400 mt-0.5">
-                        {tx("subtitle")}
-                        {isUserOwned && tx("creatorImmutableNote")}
-                    </p>
-                </div>
-                {showActionButtons && (
-                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <ManageSectionHeader
+                title={tx("title")}
+                count={loading ? null : hosts.length}
+                subtitle={tx("subtitleOpen")}
+                actions={showActionButtons ? (
+                    <>
                         {eligibleAttendees.length > 0 && (
-                            <button
-                                onClick={() => setPromoteOpen(true)}
-                                className="flex-1 sm:flex-none px-4 py-2 text-[13px] font-medium text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-50 cursor-pointer"
-                            >
+                            <button type="button" onClick={() => setPromoteOpen(true)} className={outline.className} style={outline.style}>
                                 {tx("promoteAttendee")}
                             </button>
                         )}
-                        <button
-                            onClick={() => setAddOpen(true)}
-                            className="flex-1 sm:flex-none px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
-                        >
-                            {tx("addMember")}
+                        <button type="button" onClick={() => setAddOpen(true)} className={primary.className} style={primary.style}>
+                            {tx("addHost")}
                         </button>
-                    </div>
-                )}
-            </div>
+                    </>
+                ) : undefined}
+            />
 
             {hosts.length === 0 && !loading ? (
-                /* Dotted empty state stands on its own — no wrapper card, so the
-                   border doesn't nest in a box (uniform with the other tabs). */
+                /* The shared empty card stands on its own: no list card around it. */
                 <EmptyState
-                    icon={
-                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                            <circle cx="9" cy="7" r="4" />
-                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                    }
+                    icon={<HostsIcon />}
                     title={tx("emptyTitle")}
                     body={isUserOwned
                         ? tx("emptyBodyUserOwned")
                         : tx("emptyBodyCommunity")}
                 />
             ) : (
-                <div className="rounded-2xl bg-white shadow-sm ring-1 ring-zinc-100 overflow-hidden">
+                <ManageCard>
                     {loading ? (
-                        <p className="px-6 py-12 text-center text-[12px] text-zinc-400">{tx("loading")}</p>
+                        <p className="px-6 py-12 text-center text-[12.5px]" style={{ color: tone(50) }}>{tx("loading")}</p>
                     ) : (
-                        <ul className="divide-y divide-zinc-100">
-                            {hosts.map((h) => {
-                                const isImmutableCreator =
-                                    isUserOwned && h.userId === event.createdByUserId;
-                                const hasAttendance = attendanceByUserId.has(h.userId);
-                                return (
-                                    <li key={h.id}>
-                                        <HostChip
-                                            host={h}
-                                            isImmutableCreator={isImmutableCreator}
-                                            hasAttendance={hasAttendance}
-                                            canManage={canManage && !isPastEvent}
-                                            onRequestRemove={() => setConfirmRemove(h)}
-                                        />
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                        <>
+                            <ColumnHeader className={HOST_HEADER_GRID}>
+                                <span className="col-span-2">{tx("colHost")}</span>
+                                <span>{tx("colRole")}</span>
+                                <span />
+                            </ColumnHeader>
+                            <ul>
+                                {hosts.map((h, i) => {
+                                    const self = !!currentUserId && h.userId === currentUserId;
+                                    return (
+                                        <li key={h.id} style={i > 0 ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}>
+                                            <button
+                                                type="button"
+                                                aria-haspopup="dialog"
+                                                onClick={() => { setRemoveError(null); setPanelHost(h); }}
+                                                className={`group ${HOST_GRID} min-h-[64px] w-full items-center px-4 py-2.5 text-left cursor-pointer outline-none transition-colors md:px-5 md:py-3.5 ${ROW_HOVER}`}
+                                            >
+                                                <span className="col-start-1 row-start-1 row-span-2 self-center md:row-span-1">
+                                                    <UserAvatar user={h.user} className="w-10 h-10" />
+                                                </span>
+                                                <span className="col-start-2 row-start-1 block min-w-0">
+                                                    <span className="block truncate text-[14px] font-semibold" style={{ color: TEXT }}>
+                                                        {h.user.name || tx("unknown")}
+                                                        {self && <span className="font-medium" style={{ color: tone(52) }}>{" · "}{tx("you")}</span>}
+                                                    </span>
+                                                    {h.user.usertag && (
+                                                        <span className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>@{h.user.usertag}</span>
+                                                    )}
+                                                </span>
+                                                <span className="col-start-2 row-start-2 block truncate text-[12.5px] md:col-start-3 md:row-start-1 md:text-[13.5px]" style={{ color: TEXT }}>
+                                                    <span className="opacity-60 md:opacity-100">{isOwner(h) ? tx("roleOwner") : tx("roleCoHost")}</span>
+                                                </span>
+                                                <Chevron className="col-start-3 row-start-1 row-span-2 self-center md:col-start-4 md:row-span-1" />
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </>
                     )}
-                </div>
+                </ManageCard>
             )}
 
             {error && (
                 <p className="mt-3 text-[12px] text-red-600">{error}</p>
+            )}
+
+            {panelHost && (
+                <HostPanel
+                    host={panelHost}
+                    onClose={closePanel}
+                    isOwner={isOwner(panelHost)}
+                    isSelf={!!currentUserId && panelHost.userId === currentUserId}
+                    hasAttendance={attendanceByUserId.has(panelHost.userId)}
+                    // Today's rules, unchanged: anyone who may manage hosts may
+                    // take one off (themselves included, with the role warning),
+                    // except the owner of a user-owned event, and nobody once the
+                    // event has ended.
+                    canRemove={canManage && !isPastEvent && !isOwner(panelHost)}
+                    onConfirmRemove={() => void performRemove(panelHost)}
+                    removing={removeSubmitting}
+                    error={removeError}
+                    communityName={communityName}
+                    hostViews={hostViews}
+                    // No DM to yourself; no button at all when the host app has no messaging.
+                    onMessage={config.onMessageUser && !(currentUserId && panelHost.userId === currentUserId)
+                        ? () => config.onMessageUser!(panelHost.userId)
+                        : undefined}
+                    profileUrl={panelHost.user.usertag && config.memberProfileUrl
+                        ? config.memberProfileUrl(panelHost.user.usertag)
+                        : null}
+                />
             )}
 
             <AddMemberAsHostModal
@@ -319,23 +382,6 @@ export function HostsManagementSection({
                     void refresh();
                 }}
             />
-
-            {confirmRemove && (
-                <ConfirmRemoveHostModal
-                    open={!!confirmRemove}
-                    submitting={removeSubmitting}
-                    target={{
-                        userId: confirmRemove.userId,
-                        user: confirmRemove.user,
-                        hasAttendance: attendanceByUserId.has(confirmRemove.userId),
-                        hasManageEventsRole: !!confirmRemove.hasManageEventsRole,
-                    }}
-                    isSelf={!!currentUserId && confirmRemove.userId === currentUserId}
-                    communityName={communityName}
-                    onClose={() => { if (!removeSubmitting) setConfirmRemove(null); }}
-                    onConfirm={() => void performRemove(confirmRemove)}
-                />
-            )}
         </section>
     );
 }

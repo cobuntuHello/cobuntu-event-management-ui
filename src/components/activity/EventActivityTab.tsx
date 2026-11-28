@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
-import { EmptyState as SharedEmptyState } from "@cobuntu/management-ui-shared";
+import { EmptyState as SharedEmptyState, ActivityIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import {
     renderActivitySentence,
@@ -159,19 +159,23 @@ export function EventActivityTab({ event, communityTag, pageSize = 25 }: EventAc
         return () => observer.disconnect();
     }, [cursor, exhausted, loading, error, loadPage]);
 
+    // Nothing to list and nothing pending: the shared empty card stands on its
+    // own. Inside the list's card it would draw a card in a card.
+    const isEmpty = entries.length === 0 && !loading && !error;
+
     return (
         <section>
-            <div className="mb-4">
-                <h2 className="text-[15px] font-semibold text-zinc-900">{tx("title")}</h2>
-                <p className="text-[12px] text-zinc-400 mt-0.5">
-                    {tx("subtitle")}
-                </p>
-            </div>
+            <ManageSectionHeader title={tx("title")} subtitle={tx("subtitle")} />
 
-            <div className="rounded-2xl bg-white shadow-sm ring-1 ring-zinc-100 overflow-hidden">
-                {entries.length === 0 && !loading && !error ? (
-                    <EmptyState />
-                ) : (
+            {isEmpty ? (
+                <EmptyState />
+            ) : (
+            <div
+                className="rounded-2xl border overflow-hidden"
+                // Explicit page colour: the community app re-maps bg-white to its grey card.
+                style={{ background: "var(--bg-color, #fff)", borderColor: "color-mix(in srgb, var(--text-color, #18181b) 9%, transparent)" }}
+            >
+                {entries.length > 0 && (
                     <ul className="divide-y divide-zinc-100">
                         {entries.map((entry) => (
                             <ActivityRow
@@ -212,6 +216,7 @@ export function EventActivityTab({ event, communityTag, pageSize = 25 }: EventAc
                     </p>
                 )}
             </div>
+            )}
         </section>
     );
 }
@@ -282,14 +287,9 @@ function EmptyState() {
     const tx = useEventT("eventsUi.manageUi.eventActivityTab");
     return (
         <SharedEmptyState
-            icon={
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                </svg>
-            }
-            title={tx("emptyTitle")}
-            body={tx("emptyBody")}
+            icon={<ActivityIcon />}
+            title={tx("emptyNothingTitle")}
+            body={tx("emptyNothingBody")}
         />
     );
 }

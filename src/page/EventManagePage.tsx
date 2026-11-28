@@ -89,19 +89,22 @@ export function visibleViews(opts: {
    */
   // "listings" absent: Overview carries them. The key still resolves, so an
   // existing ?view=listings link keeps working rather than falling through.
+  /*
+   * Written in the same order as the nav's SECTIONS so the two lists read
+   * alike. SECTIONS is still what ORDERS the strip; this decides WHETHER.
+   */
   const base: ViewKey[] = [
     // "pricing" rides with "details": same audience, same permission. Both
     // MUST be listed here as well as in the nav's SECTIONS array -- see the
     // note there.
     "overview", "details", "pricing",
-    // After Details, always. The nav's SECTIONS array is what orders it.
-    ...(opts.hasLedger ? (["ledger"] as ViewKey[]) : []),
-    // Host slot, same rule as the ledger: listed HERE as well as in SECTIONS.
+    "hosts", "attendees",
+    // Host slots (the host app passes the panel): listed HERE as well as in SECTIONS.
     ...(opts.hasReferrals ? (["referrals"] as ViewKey[]) : []),
-    "attendees",
-    // Host slot like the ledger and referrals: listed HERE as well as in SECTIONS.
     ...(opts.hasReviews ? (["reviews"] as ViewKey[]) : []),
-    "hosts", "agenda",
+    "agenda",
+    // A host slot too; after the people and the plan, money is the outcome.
+    ...(opts.hasLedger ? (["ledger"] as ViewKey[]) : []),
   ];
   return [...base, "activity"];
 }
@@ -241,7 +244,8 @@ export function EventManagePage({
   let content: React.ReactNode;
   switch (active) {
     case "hosts":
-      content = <HostsView event={event} communityTag={communityTag} eventId={eventId} onUpdate={onUpdate} showToast={showToast} />;
+      // The panel's Access list describes the tabs this page actually gives a host.
+      content = <HostsView event={event} communityTag={communityTag} eventId={eventId} onUpdate={onUpdate} showToast={showToast} hostViews={allowed} />;
       break;
     case "agenda":
       content = <AgendaView event={event} communityTag={communityTag} eventId={eventId} showToast={showToast} />;
