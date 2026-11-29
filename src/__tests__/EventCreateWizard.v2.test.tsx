@@ -180,3 +180,59 @@ describe("EventCreateWizard v2: a leader", () => {
     expect(button("Done")).toBeTruthy();
   });
 });
+
+/*
+ * The admin app hosts this same wizard (T-445): everything made there is the
+ * community's, so it pins ownership and leaves out the one-card ownership
+ * step, has no member selling guide, and sends Done back to its events list.
+ */
+describe("EventCreateWizard v2: a host that pins community ownership (admin)", () => {
+  const admin = {
+    canCreateForCommunity: true,
+    ownershipMode: "communityOnly" as const,
+    hideSteps: ["ownership" as const],
+  };
+  const adminHrefs = { ...hrefs, howItWorks: "", done: "/cobuntu/events" };
+
+  it("opens on the event itself, with no ownership step and no How it works", async () => {
+    renderWizard({ ...admin, navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(page()).toBe("details"));
+    expect(screen.queryByText("Who is hosting this?")).toBeNull();
+    expect(screen.queryByText("How it works")).toBeNull();
+    expect(button("Cancel")).toBeTruthy();
+  });
+
+  it("creates the community's event live on access, and Done goes back to the host's list", async () => {
+    const navigate = vi.fn();
+    const { tr } = renderWizard({ ...admin, navigation: { hrefs: adminHrefs, navigate } });
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    const body = (tr.createEvent as any).mock.calls[0][0];
+    expect(body.communityOwnership).toBe(true);
+    expect(body.requestListing).toBe(true);
+    await waitFor(() => expect(screen.getByText("Congratulations, it's live")).toBeTruthy());
+    press("Done");
+    expect(navigate).toHaveBeenCalledWith("/cobuntu/events");
+  });
+
+  it("a draft left on the ownership step reopens on the first step this flow has", async () => {
+    const tr = transport({ getDraft: vi.fn(async () => ({ id: "d1", name: "Long Table Dinner", communityId: "c1", draftStep: "ownership" })) });
+    renderWizard({ ...admin, transport: tr, draftId: "d1", navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(page()).toBe("details"));
+    expect(screen.queryByText("Congratulations, it's live")).toBeNull();
+  });
+
+  it("keeps the step when ownership is a real choice: hiding it would pick for them", async () => {
+    renderWizard({ canCreateForCommunity: true, hideSteps: ["ownership"] });
+    await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+  });
+
+  it("without hideSteps a pinned host keeps its one-card step and How it works", async () => {
+    renderWizard({ canCreateForCommunity: true, ownershipMode: "communityOnly" });
+    await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+    expect(screen.getByText("How it works")).toBeTruthy();
+  });
+});

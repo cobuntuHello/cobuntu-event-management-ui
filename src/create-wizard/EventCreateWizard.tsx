@@ -294,8 +294,24 @@ function WizardInner({
    * this component carries; `at` below compares the v2 ids as strings.
    */
   const v2 = flow === "v2";
-  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere, ownership: effectiveOwnership }) as unknown as CreateStepId[];
+  /*
+   * `hideSteps: ["ownership"]` drops the step in v2, but only while the host
+   * has pinned who owns the item (communityOnly / personalOnly): then the step
+   * is one card with nothing to choose. The admin app is the case: everything
+   * made there is the community's, so "Who is hosting this?" is a screen
+   * without a question. With a real choice the step stays whatever this says,
+   * because hiding it would create the item under a default nobody picked.
+   */
+  const ownershipPinned = communityOnly || ownershipMode === "personalOnly";
+  const skipOwnershipStep = v2 && ownershipPinned && !!hideSteps?.includes("ownership");
+  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere && !skipOwnershipStep, ownership: effectiveOwnership }) as unknown as CreateStepId[];
   const activeSteps = v2 ? v2Steps : flowSteps;
+  /*
+   * Where a fresh wizard starts. Not hardcoded to "ownership": clampStep falls
+   * back to the LAST step for an id the flow does not have, so opening on a
+   * skipped ownership step would land on the confirmation.
+   */
+  const firstStep: CreateStepId = isLeaderHere && !skipOwnershipStep ? "ownership" : "details";
   // v2: nothing is picked on the ownership step until the host picks.
   const [ownershipChosen, setOwnershipChosen] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
@@ -307,7 +323,7 @@ function WizardInner({
    * corrected after paint.
    */
   const [rawStep, setStep] = useState<CreateStepId | null>(null);
-  const openingStep: CreateStepId = hasDrafts && !v2 ? "resume" : (isLeaderHere ? "ownership" : "details");
+  const openingStep: CreateStepId = hasDrafts && !v2 ? "resume" : firstStep;
 
   /*
    * Opening a draft gives the press an immediate answer (the row it marks is
@@ -339,7 +355,7 @@ function WizardInner({
 
   function startSomethingNew() {
     setDismissedResume(true);
-    setStep(isLeaderHere ? "ownership" : "details");
+    setStep(firstStep);
   }
 
   // Changing ownership can delete the step the user is standing on.
@@ -372,6 +388,8 @@ function WizardInner({
   const leaderRef = useRef(isLeaderHere);
   const stepFromUrlRef = useRef(draftStepFromUrl);
   const flowRef = useRef(flow);
+  const skipOwnershipRef = useRef(skipOwnershipStep);
+  skipOwnershipRef.current = skipOwnershipStep;
   draftIdRef.current = draftId;
   leaderRef.current = isLeaderHere;
   stepFromUrlRef.current = draftStepFromUrl;
@@ -414,7 +432,14 @@ function WizardInner({
             withMembersStep: withMemberPricesStep,
           });
           const target = resumeStep(stepFromUrlRef.current ?? row.draftStep ?? null, steps);
-          if (flowRef.current === "v2") setStep(v2StepFromStored(stepFromUrlRef.current ?? row.draftStep ?? null) as CreateStepId);
+          if (flowRef.current === "v2") {
+            // A draft left on "Who is hosting" reopens on the first step this
+            // flow really has: clampStep would send a missing id to the LAST
+            // step, the confirmation, for an event that does not exist yet.
+            const v2Target = v2StepFromStored(stepFromUrlRef.current ?? row.draftStep ?? null);
+            const hasOwnershipStep = leader && !skipOwnershipRef.current;
+            setStep((v2Target === "ownership" && !hasOwnershipStep ? "details" : v2Target) as CreateStepId);
+          }
           else if (target) setStep(target);
         }
       } catch {
@@ -1009,7 +1034,9 @@ function WizardInner({
     if (at === "live" && created) {
       return {
         note: sc("live.footerNote", { community: communityName, kind: "event" }),
-        right: <WizardButton primary onClick={() => finishV2(hrefs.viewEvent(created.slug))}>{sc("live.done")}</WizardButton>,
+        // `hrefs.done` when the host has a home to return to (the admin's
+        // events list); otherwise the page that just went live, as before.
+        right: <WizardButton primary onClick={() => finishV2(hrefs.done ?? hrefs.viewEvent(created.slug))}>{sc("live.done")}</WizardButton>,
       };
     }
     if (at === "package") {
@@ -1063,7 +1090,9 @@ function WizardInner({
         parentLabel={t("events")}
         currentTitle={t("newEvent")}
         maxWidthClass="max-w-2xl"
-        trailing={created ? undefined : <HowItWorksButton href={hrefs.howItWorks} />}
+        // An empty `howItWorks` means the host has no member selling guide to
+        // point at (the admin app: the community runs its own events).
+        trailing={created || !hrefs.howItWorks ? undefined : <HowItWorksButton href={hrefs.howItWorks} />}
         shouldUseHistoryBack={navigation.shouldUseHistoryBack}
       />
       <div className="mx-auto max-w-2xl px-4 pt-6 md:pt-2 pb-24 max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8">
