@@ -776,6 +776,9 @@ function WizardInner({
       ...(v2 && fromForm.eventCapacity !== undefined
         ? { eventCapacity: fromForm.eventCapacity.trim() === "" ? null : Number(fromForm.eventCapacity) }
         : {}),
+      // T-421: the event's own sign-up form (v2). The server copies it onto
+      // every ticket sent without a form of its own. Omitted when it asks nothing.
+      ...(v2 && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,

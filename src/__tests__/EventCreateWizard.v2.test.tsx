@@ -116,6 +116,28 @@ describe("EventCreateWizard v2: a member's own event", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("sends the event's own sign-up form with the create (T-421)", async () => {
+    const form = { fields: [{ id: "diet", type: "SHORT_TEXT", label: "Dietary needs" }], stepLabels: [""] };
+    h.fake = fake({ sharedForm: form });
+    const { tr } = renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    expect((tr.createEvent as any).mock.calls[0][0].sharedForm).toEqual(form);
+  });
+
+  it("sends no event form when it asks nothing", async () => {
+    h.fake = fake({ sharedForm: { fields: [] } });
+    const { tr } = renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    expect((tr.createEvent as any).mock.calls[0][0].sharedForm).toBeUndefined();
+  });
+
   it("lists afterwards under a package the host picked; nothing is preselected", async () => {
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
