@@ -45,6 +45,13 @@ interface EventTimestampsProps {
    */
   tba?: boolean;
   onTbaChange?: (tba: boolean) => void;
+  /**
+   * Creation wizard v2's calendar-page layout (approved 28 Nov 2026): the
+   * start day as a tear-off calendar page (tappable: it opens the start date),
+   * then Starts and Ends each with their date and time, how long it runs, and
+   * the timezone. Same pickers and rules as the default layout.
+   */
+  calendar?: boolean;
 }
 
 // 30-min time slots
@@ -82,7 +89,7 @@ const TIMEZONE_OPTIONS = [
 export function EventTimestamps({
   startDate, endDate, startTime, endTime, timezone,
   onStartDateChange, onEndDateChange, onStartTimeChange, onEndTimeChange, onTimezoneChange,
-  className, disabled = false, errors, flat = false, tba = false, onTbaChange,
+  className, disabled = false, errors, flat = false, tba = false, onTbaChange, calendar = false,
 }: EventTimestampsProps) {
   const [isStartDateOpen, setIsStartDateOpen] = useState(false);
   const [isEndDateOpen, setIsEndDateOpen] = useState(false);
@@ -168,6 +175,167 @@ export function EventTimestamps({
   const filteredTimezones = timezoneSearch
     ? TIMEZONES.filter(tz => tz.label.toLowerCase().includes(timezoneSearch.toLowerCase()) || tz.value.toLowerCase().includes(timezoneSearch.toLowerCase()))
     : TIMEZONES;
+
+  /** The timezone search and list, shared by both layouts. */
+  const timezoneList = () => (
+    <>
+      <div className="p-3 border-b border-zinc-100">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zinc-400" />
+          <input type="text" placeholder={t("searchTimezone")} value={timezoneSearch} onChange={e => setTimezoneSearch(e.target.value)}
+            className="w-full pl-10 pr-3 py-2 bg-transparent border border-zinc-200 rounded-md focus:outline-none focus:border-zinc-400 text-sm" />
+        </div>
+      </div>
+      <div className="p-2">
+        <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wide mb-2">
+          {timezoneSearch ? t("searchResults") : t("allTimezones")}
+        </div>
+        <div className="max-h-60 overflow-y-auto">
+          {filteredTimezones.map(tz => (
+            <Button key={tz.value} variant="ghost"
+              className={cn("w-full justify-start text-left font-normal h-auto p-3", timezone === tz.value && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white")}
+              onClick={() => { onTimezoneChange(tz.value); setIsTimezoneOpen(false); setTimezoneSearch(""); }}>
+              <div className="flex flex-col items-start">
+                <span className="text-sm">{tz.label}</span>
+                <span className={cn("text-xs", timezone === tz.value ? "text-zinc-300" : "text-zinc-400")}>{tz.offset}</span>
+              </div>
+            </Button>
+          ))}
+          {filteredTimezones.length === 0 && (
+            <div className="text-center py-4 text-zinc-400 text-sm">{t("noTimezones")}</div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+
+  if (calendar) {
+    const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-50";
+    const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, #fff)" };
+    const timePill = { background: "#f6f2ee" };
+    const accentIcon = { color: "color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000)" };
+    const runs = durationLabel(startDate, startTime, endDate, endTime, t);
+    const timeList = (options: string[], pick: (v: string) => void) => (
+      <div className="max-h-60 overflow-y-auto">
+        {options.map((opt) => (
+          <Button key={opt} variant="ghost" className="w-full justify-start text-left font-normal h-8" onClick={() => pick(opt)}>{opt}</Button>
+        ))}
+        {options.length === 0 && <div className="p-2 text-sm text-zinc-400 text-center">{t("noTimes")}</div>}
+      </div>
+    );
+    return (
+      <div className={cn("rounded-[20px] border-2 border-b-4 border-[#efe6dd] bg-white px-[18px] pb-3 pt-4", className)}>
+        {!tba && (
+          <div className="flex flex-wrap items-center gap-5">
+            {/* The page opens the start date (anchored to the Starts date pill). */}
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setIsStartDateOpen(true)}
+              aria-label={t("changeStartDate")}
+              className="cw2-cal-page relative w-[124px] shrink-0 cursor-pointer text-left"
+            >
+              <span aria-hidden className="absolute -top-[7px] left-7 z-[2] h-4 w-2.5 rounded-md bg-zinc-700" />
+              <span aria-hidden className="absolute -top-[7px] right-7 z-[2] h-4 w-2.5 rounded-md bg-zinc-700" />
+              <span className="block overflow-hidden rounded-2xl border-2 border-b-[5px] border-[#efe6dd] bg-white">
+                <span className="block py-2 text-center text-[13px] font-bold uppercase tracking-[.14em] text-white" style={{ background: "var(--brand-color, #cc8450)" }}>
+                  {startDate ? format(startDate, "MMM", { locale: dateLocale }) : "–"}
+                </span>
+                <span className="block pb-2.5 pt-1.5 text-center">
+                  <span className="block text-[52px] font-semibold leading-none text-zinc-900" style={{ fontFamily: "var(--heading-font, inherit)" }}>
+                    {startDate ? format(startDate, "d", { locale: dateLocale }) : "?"}
+                  </span>
+                  <span className="mt-1 block text-[13px] font-semibold text-zinc-500">
+                    {startDate ? format(startDate, "EEEE", { locale: dateLocale }) : t("selectDate")}
+                  </span>
+                </span>
+              </span>
+            </button>
+            <div className="flex min-w-[240px] flex-1 flex-col gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="w-12 text-sm text-zinc-600">{t("starts")}</span>
+                <Popover open={isStartDateOpen} onOpenChange={setIsStartDateOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" disabled={disabled} className={cn(pill, errors?.startDate && "ring-1 ring-red-300")} style={datePill}>
+                      <CalendarIcon className="h-4 w-4" style={accentIcon} />{formatDateDisplay(startDate)}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={startDate || undefined}
+                      onSelect={(date) => { onStartDateChange(date || null); setIsStartDateOpen(false); }}
+                      disabled={(date) => date < today} />
+                  </PopoverContent>
+                </Popover>
+                <Popover open={isStartTimeOpen} onOpenChange={setIsStartTimeOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" disabled={disabled} className={pill} style={timePill}>
+                      <ClockFace time={startTime || "15:00"} />{startTime || "15:00"}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-32 p-0">
+                    {timeList(getAvailableTimeOptions(startDate), (v) => { onStartTimeChange(v); setIsStartTimeOpen(false); })}
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="w-12 text-sm text-zinc-600">{t("ends")}</span>
+                <Popover open={isEndDateOpen} onOpenChange={setIsEndDateOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" disabled={disabled} className={cn(pill, errors?.endDate && "ring-1 ring-red-300")} style={datePill}>
+                      <CalendarIcon className="h-4 w-4" style={accentIcon} />{formatDateDisplay(endDate)}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={endDate || undefined}
+                      onSelect={(date) => { onEndDateChange(date || null); setIsEndDateOpen(false); }}
+                      disabled={(date) => date < (startDate || today)} />
+                  </PopoverContent>
+                </Popover>
+                <Popover open={isEndTimeOpen} onOpenChange={setIsEndTimeOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" disabled={disabled} className={pill} style={timePill}>
+                      <ClockFace time={endTime || "16:00"} />{endTime || "16:00"}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-32 p-0">
+                    {timeList(getAvailableTimeOptions(endDate, true), (v) => { onEndTimeChange(v); setIsEndTimeOpen(false); })}
+                  </PopoverContent>
+                </Popover>
+                {runs && <span className="text-[13px] text-zinc-500">{runs}</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="w-12 text-sm text-zinc-600">{t("where")}</span>
+                <Popover open={isTimezoneOpen} onOpenChange={(open) => { setIsTimezoneOpen(open); if (!open) setTimezoneSearch(""); }}>
+                  <PopoverTrigger asChild>
+                    <button type="button" disabled={disabled} className={pill} style={timePill}>
+                      <Globe className="h-4 w-4" style={accentIcon} />{selectedTz.label}
+                      <span className="font-medium text-zinc-500">{selectedTz.offset}</span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 p-0" align="start">
+                    {timezoneList()}
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {(errors?.startDate || errors?.startTime || errors?.endDate || errors?.endTime) && (
+                <p className="text-xs text-red-500">{errors?.startDate || errors?.startTime || errors?.endDate || errors?.endTime}</p>
+              )}
+            </div>
+          </div>
+        )}
+        {onTbaChange && (
+          <div className={cn(!tba && "mt-3.5 border-t-2 border-dashed border-[#f1e8df] pt-3.5")}>
+            <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
+              <span className="text-sm font-semibold text-zinc-800">{t("tbaLabel")}</span>
+              <Switch checked={tba} onCheckedChange={(v) => onTbaChange(!!v)} disabled={disabled} aria-label={t("tbaLabel")} />
+            </label>
+            {tba && <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{t("tbaHint")}</p>}
+          </div>
+        )}
+        <style>{".cw2-cal-page{transform-origin:50% 0;animation:cw2-swing 4s ease-in-out infinite}@keyframes cw2-swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-1deg)}}@media (prefers-reduced-motion:reduce){.cw2-cal-page{animation:none}}"}</style>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("bg-zinc-50/30 rounded-lg px-2 py-2 sm:px-4 sm:py-3", className)}>
@@ -286,33 +454,7 @@ export function EventTimestamps({
             </div>
           </PopoverTrigger>
           <PopoverContent className="w-80 p-0" align="start">
-            <div className="p-3 border-b border-zinc-100">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zinc-400" />
-                <input type="text" placeholder={t("searchTimezone")} value={timezoneSearch} onChange={e => setTimezoneSearch(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 bg-transparent border border-zinc-200 rounded-md focus:outline-none focus:border-zinc-400 text-sm" />
-              </div>
-            </div>
-            <div className="p-2">
-              <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wide mb-2">
-                {timezoneSearch ? t("searchResults") : t("allTimezones")}
-              </div>
-              <div className="max-h-60 overflow-y-auto">
-                {filteredTimezones.map(tz => (
-                  <Button key={tz.value} variant="ghost"
-                    className={cn("w-full justify-start text-left font-normal h-auto p-3", timezone === tz.value && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white")}
-                    onClick={() => { onTimezoneChange(tz.value); setIsTimezoneOpen(false); setTimezoneSearch(""); }}>
-                    <div className="flex flex-col items-start">
-                      <span className="text-sm">{tz.label}</span>
-                      <span className={cn("text-xs", timezone === tz.value ? "text-zinc-300" : "text-zinc-400")}>{tz.offset}</span>
-                    </div>
-                  </Button>
-                ))}
-                {filteredTimezones.length === 0 && (
-                  <div className="text-center py-4 text-zinc-400 text-sm">{t("noTimezones")}</div>
-                )}
-              </div>
-            </div>
+            {timezoneList()}
           </PopoverContent>
         </Popover>
       </div>
@@ -332,4 +474,42 @@ export function EventTimestamps({
       )}
     </div>
   );
+}
+
+/** A small clock face showing the real time, for the calendar layout's time pills. */
+function ClockFace({ time }: { time: string }) {
+  const [h, m] = time.split(":").map(Number);
+  const ha = (((h % 12) + m / 60) * 30 - 90) * (Math.PI / 180);
+  const ma = (m * 6 - 90) * (Math.PI / 180);
+  const color = "color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000)";
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden style={{ flex: "none" }}>
+      <circle cx={12} cy={12} r={9.5} fill="#fff" stroke={color} strokeWidth={2} />
+      <line x1={12} y1={12} x2={12 + 4.6 * Math.cos(ha)} y2={12 + 4.6 * Math.sin(ha)} stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+      <line x1={12} y1={12} x2={12 + 6.8 * Math.cos(ma)} y2={12 + 6.8 * Math.sin(ma)} stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <circle cx={12} cy={12} r={1.4} fill={color} />
+    </svg>
+  );
+}
+
+/** "3 hours", "2 days": how long the event runs, or null when it can't be said. */
+function durationLabel(
+  startDate: Date | null, startTime: string, endDate: Date | null, endTime: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string | null {
+  if (!startDate || !endDate || !startTime || !endTime) return null;
+  const at = (d: Date, hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    const x = new Date(d);
+    x.setHours(h, m, 0, 0);
+    return x.getTime();
+  };
+  const minutes = Math.round((at(endDate, endTime) - at(startDate, startTime)) / 60000);
+  if (!(minutes > 0)) return null;
+  if (minutes < 60) return t("durationMinutes", { count: minutes });
+  if (minutes < 24 * 60) {
+    const hours = Math.round((minutes / 60) * 2) / 2;
+    return Number.isInteger(hours) ? t("durationHours", { count: hours }) : t("durationHoursHalf", { count: Math.floor(hours) });
+  }
+  return t("durationDays", { count: Math.round(minutes / (24 * 60)) });
 }
