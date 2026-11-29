@@ -1215,7 +1215,11 @@ function WizardInner({
               )}
             </div>
           )}
-          <div className={(v2 ? V2_FORM.has(at) : (step === "details" || step === "commerce" || step === "members" || step === "settings")) ? "mt-2" : "hidden"}>
+          {v2 && <style>{V2_FORM_CSS}</style>}
+          <div className={cnJoin(
+            (v2 ? V2_FORM.has(at) : (step === "details" || step === "commerce" || step === "members" || step === "settings")) ? "mt-2" : "hidden",
+            v2 && "cw2-form",
+          )}>
             {draftPending ? (
               <p className="text-sm opacity-60">{t("draftOpening")}</p>
             ) : (
@@ -1633,3 +1637,21 @@ function V2Footer({ note, left, right }: V2FooterProps) {
     </>
   );
 }
+
+function cnJoin(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(" ");
+}
+
+/*
+ * v2's look on the form steps (approved 28 Nov 2026, the "Playful" rows):
+ * the form's rows become chunky cards that lift under the pointer, section
+ * labels take the warm ink. Scoped to .cw2-form so the manage drawer and admin,
+ * which render the same EventForm, are untouched. Buttons keep their design:
+ * nothing here matches a WizardButton or the form's own buttons, only rows.
+ */
+const V2_FORM_CSS = `
+.cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px;box-shadow:none!important;transition:transform .2s cubic-bezier(.3,1.6,.5,1),border-color .2s}
+.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{transform:translateY(-3px);border-color:var(--brand-color,#cc8450)}
+.cw2-form p.uppercase.text-zinc-400{color:#8a6a52;font-weight:700;letter-spacing:.1em}
+@media (prefers-reduced-motion:reduce){.cw2-form *{transition:none!important}}
+`;

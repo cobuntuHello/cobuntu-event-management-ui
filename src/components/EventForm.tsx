@@ -1363,8 +1363,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             disabled={eventImageRules === undefined}
           />
 
-          {/* Schedule — compact, inline */}
-          <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden">
+          {/* Schedule — compact, inline (v2's details step: the calendar page, its own card) */}
+          <div className={page === "details" ? "" : "rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden"}>
             <EventTimestamps
               flat
               startDate={startDate}
@@ -1380,6 +1380,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               errors={formErrors}
               tba={dateTba}
               onTbaChange={setDateTba}
+              calendar={page === "details"}
             />
           </div>
 
