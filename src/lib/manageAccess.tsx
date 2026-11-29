@@ -31,23 +31,58 @@ import React, { createContext, useCallback, useContext } from "react";
  * knows it is showing someone else's event. The alternative default would
  * silently freeze every surface that has not been updated yet.
  */
-const ManageAccessContext = createContext<{ canEdit: boolean }>({ canEdit: true });
+/*
+ * ── Item roles: WHAT they may change ────────────────────────────────────────
+ *
+ * Under item roles (backend docs/features/item-roles.md) everyone on the
+ * event's team opens every tab, and their role decides what they change:
+ * an Editor the page, pricing and agenda; Door and guests the guest list; a
+ * Viewer nothing. The manage payload carries the viewer's
+ * `viewerCapabilities` (the backend's own map), and each surface asks for the
+ * one it writes with `useCan`.
+ *
+ * `capabilities` null = the backend did not say (older API, or a host app
+ * that has not passed it): every capability follows `canEdit`, exactly as
+ * before roles. That is the same deliberate default as canEdit's.
+ */
+export type EventCapability =
+  | "details" | "publish" | "pricing" | "agenda" | "guests" | "checkin" | "gifts"
+  | "affiliates" | "reviews" | "refunds" | "team" | "listings" | "owner";
+
+const ManageAccessContext = createContext<{ canEdit: boolean; capabilities: ReadonlySet<string> | null }>({
+  canEdit: true,
+  capabilities: null,
+});
 
 export function ManageAccessProvider({
   canEdit,
+  capabilities,
   children,
 }: {
   canEdit: boolean;
+  /** The viewer's capabilities on this event (`event.viewerCapabilities`); omit for "follow canEdit". */
+  capabilities?: readonly string[] | null;
   children: React.ReactNode;
 }) {
+  const set = React.useMemo(() => (Array.isArray(capabilities) ? new Set(capabilities) : null), [capabilities]);
   return (
-    <ManageAccessContext.Provider value={{ canEdit }}>{children}</ManageAccessContext.Provider>
+    <ManageAccessContext.Provider value={{ canEdit, capabilities: set }}>{children}</ManageAccessContext.Provider>
   );
 }
 
-/** True when the viewer may change this event. */
+/** True when the viewer may change this event at all (any capability, and not read-only). */
 export function useCanEdit(): boolean {
   return useContext(ManageAccessContext).canEdit;
+}
+
+/**
+ * May the viewer do THIS on the event? Their role decides (item roles), and
+ * read-only (a carrying community, an event that is over) still wins.
+ */
+export function useCan(capability: EventCapability): boolean {
+  const { canEdit, capabilities } = useContext(ManageAccessContext);
+  if (!canEdit) return false;
+  return capabilities === null || capabilities.has(capability);
 }
 
 /**
@@ -61,8 +96,11 @@ export function useCanEdit(): boolean {
  * and — where the receiving component checks for a handler before rendering —
  * disappears rather than sitting there looking clickable.
  */
-export function useEditAction<T extends (...args: any[]) => void>(fn: T): T | undefined {
-  const canEdit = useCanEdit();
+export function useEditAction<T extends (...args: any[]) => void>(fn: T, capability?: EventCapability): T | undefined {
+  const canEditAll = useCanEdit();
+  const canDo = useCan(capability ?? "details");
+  // No capability named: the old meaning, "may edit at all".
+  const canEdit = capability ? canDo : canEditAll;
   const wrapped = useCallback(
     (...args: Parameters<T>) => {
       if (!canEdit) return;

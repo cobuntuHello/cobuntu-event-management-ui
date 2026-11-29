@@ -19,6 +19,7 @@ import {
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { AttendeeDetailDrawer } from "./AttendeeDetailDrawer";
+import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
 
@@ -98,6 +99,14 @@ const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", BRL: 
 export function AttendeesAndInvitationsSection({ event, communityTag, isPublished, isPast, refreshKey = 0, onInviteClick, onAddClick, onGiftClick, eventIdOrSlug, belowRevenueSlot, canPromoteAttendeeToHost, onPromoteAttendeeFromDrawer }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeesSection");
+  /*
+   * Item roles: everyone on the team reads this list; the people side (add,
+   * invite, gift, approve, resend, rename, remove a place) is 'guests' (Owner,
+   * Co-hosts, Door and guests), and a refund is the Owner's alone. With no
+   * capabilities from the server this is exactly the old behaviour.
+   */
+  const canGuests = useCan("guests");
+  const canRefund = useCan("refunds");
   const dateLocale = tx("dateLocale");
   const API = config.apiBaseUrl;
   const authHeaders = config.authHeaders;
@@ -590,7 +599,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const outlineSmUp = pill("outline", { phone: false });
   const primary = pill("primary");
   const canExport = attendeeCount > 0;
-  const showGift = !isPast && !!onGiftClick;
+  const showGift = !isPast && !!onGiftClick && canGuests;
+  // Add and Invite: the people side only (see canGuests).
+  const showAddInvite = !isPast && canGuests;
   const openAdd = onAddClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=add-attendees`));
   const openInvite = onInviteClick || (() => config.navigate(`/${communityTag}/events/${eventId}?view=invite-guests`));
 
@@ -619,7 +630,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           />
         </span>
       )}
-      {!isPast && (
+      {showAddInvite && (
         <button type="button" onClick={openAdd} disabled={!isPublished} className={outline.className} style={outline.style}>
           {tx("add")}
         </button>
@@ -629,7 +640,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           {tx("gift")}
         </button>
       )}
-      {!isPast && (
+      {showAddInvite && (
         <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style}>
           {tx("invite")}
         </button>
@@ -818,7 +829,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
               sale={findSaleForAttendee(a)}
               isPaid={isPaid}
               onOpen={() => setDrawerAttendee(a)}
-              onRefund={(sale) => setRefundSale(sale)}
+              onRefund={canRefund ? (sale) => setRefundSale(sale) : undefined}
             />
           ))}
 
@@ -828,6 +839,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
               sale={findSaleForAttendee(a)}
               loading={loadingAction === a.id}
               isPast={isPast}
+              canAct={canGuests}
               onApprove={() => handleAttendeeAction(a.id, "approve")}
               onReject={() => handleAttendeeAction(a.id, "reject")}
               onOpen={() => setDrawerAttendee(a)} />
@@ -853,7 +865,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
             <InvitationRow key={inv.id} inv={inv} divided={i > 0}
               resending={resending === inv.id}
               isPast={isPast}
-              onResend={() => handleResend(inv.id)} />
+              onResend={canGuests ? () => handleResend(inv.id) : undefined} />
           ))}
         </ManageCard>
       )}
@@ -867,10 +879,10 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
             : false
         }
         onPromoteToHost={onPromoteAttendeeFromDrawer}
-        onRename={renameGuest}
-        onRemove={removeGivenPlace}
+        onRename={canGuests ? renameGuest : undefined}
+        onRemove={canGuests ? removeGivenPlace : undefined}
         // Only a place a host gave, still active, with no money behind it.
-        canRemove={!!drawerAttendee
+        canRemove={canGuests && !!drawerAttendee
           && !!(drawerAttendee.addedBy || drawerAttendee.giftedBy)
           && (drawerAttendee.status || "APPROVED") === "APPROVED"
           && !findSaleForAttendee(drawerAttendee)}
@@ -933,7 +945,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     sale?: SaleRow;
     isPaid: boolean;
     onOpen: () => void;
-    onRefund: (sale: SaleRow) => void;
+    /** Absent: the viewer's role does not refund (item roles: the Owner's alone). */
+    onRefund?: (sale: SaleRow) => void;
     divided: boolean;
   }) {
     // Second line: the handle, plus what tells this place apart when there is
@@ -986,7 +999,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         ? tx("free")
         : !a.companion && salesLoaded ? tx("complimentary") : null;
 
-    const actions = refundButtonState === "enabled" && sale ? (
+    const actions = !onRefund ? null : refundButtonState === "enabled" && sale ? (
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); onRefund(sale); }}
@@ -1048,7 +1061,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // path (the would-be attendee can never actually attend), so we lock
   // Approve on past events. Reject stays open — it's the legitimate
   // cleanup path for the pending queue post-event.
-  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast, divided }: { a: any; sale?: SaleRow; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean; divided: boolean }) {
+  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast, divided, canAct = true }: { a: any; sale?: SaleRow; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean; divided: boolean; /** False: the viewer's role reads requests but does not decide them. */ canAct?: boolean }) {
     // Held money for paid+approval applicants. Under the Reserve-Before-
     // Decide flow the buyer pre-paid at reservation time; the funds sit in
     // Cobuntu's platform escrow with sale.payoutStatus='ESCROW' until the host
@@ -1068,7 +1081,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         paid={heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
         paidTitle={heldInEscrow ? tx("heldTitle") : undefined}
         status={<StatusDot tone="amber" label={tx("pending")} />}
-        actions={
+        actions={!canAct ? undefined :
           <>
             <button type="button" onClick={onApprove} disabled={loading || isPast}
               title={isPast ? tx("approveDisabledPast") : undefined}
@@ -1248,7 +1261,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // `isPast`: gates Resend. Re-sending an invitation to a past event
   // delivers a link to an ended event — junk path. The row itself
   // stays visible (hosts may still want to see the invitation history).
-  function InvitationRow({ inv, resending, isPast, onResend, divided }: { inv: Invitation; resending: boolean; isPast: boolean; onResend: () => void; divided: boolean }) {
+  function InvitationRow({ inv, resending, isPast, onResend, divided }: { inv: Invitation; resending: boolean; isPast: boolean; /** Absent: the viewer's role does not resend. */ onResend?: () => void; divided: boolean }) {
     return (
       <ListRow
         avatar={inv.invitedUser?.profileImage ? (
@@ -1263,7 +1276,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         name={inv.invitedUser?.name || inv.email}
         sub={inv.invitedUser?.usertag ? [`@${inv.invitedUser.usertag}`] : []}
         status={<StatusDot tone="blue" label={tx("pending")} />}
-        trailing={
+        trailing={!onResend ? undefined :
           <button type="button" onClick={onResend} disabled={resending || isPast}
             aria-label={tx("resendInvitation")}
             title={isPast ? tx("resendDisabledPast") : tx("resendInvitation")}

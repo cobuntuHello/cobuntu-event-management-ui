@@ -48,6 +48,13 @@ interface Props {
    * nothing on this event (T-370).
    */
   readOnly?: boolean;
+  /**
+   * Item roles: what the viewer's role on the event lets them do, per card
+   * (Settings and Duplicate 'details', a new group chat 'guests', publishing,
+   * private hire and add-ons 'publish', Delete 'owner'). Absent = allowed,
+   * so a consumer that does not pass it is unchanged.
+   */
+  roleCan?: { settings?: boolean; duplicate?: boolean; createChat?: boolean; publish?: boolean; delete?: boolean };
   onShare: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -86,12 +93,15 @@ export function OverviewActionCards({
   isPublished, isEventPast, isEventLive, hasPaidAttendees,
   canConfigureSettings = true,
   readOnly = false,
+  roleCan = {},
   onShare, onEdit, onDuplicate, onPublish, onUnpublish, onDelete,
   groupChatExists, onGroupChat, onPrivateHire, onEventAddons,
 }: Props) {
   const t = useEventT("eventsUi.manageUi.overviewActionCards");
-  const publishDisabled = readOnly || isEventPast || (isPublished && isEventLive);
-  const deleteDisabled = readOnly || isEventLive || hasPaidAttendees;
+  // Item roles: each card answers to its own capability; absent = allowed.
+  const rc = { settings: true, duplicate: true, createChat: true, publish: true, delete: true, ...roleCan };
+  const publishDisabled = readOnly || !rc.publish || isEventPast || (isPublished && isEventLive);
+  const deleteDisabled = readOnly || !rc.delete || isEventLive || hasPaidAttendees;
 
   const cards: Card[] = [
     {
@@ -112,7 +122,7 @@ export function OverviewActionCards({
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
       iconBg: "bg-zinc-100",
       iconColor: "text-zinc-700",
-      disabled: readOnly,
+      disabled: readOnly || !rc.settings,
       // Open always (unless read-only). The drawer surfaces a past-event note for the
       // settings that no longer change anything for buyers (Access);
       // Visibility and the landing page stay legitimately editable post-event.
@@ -123,6 +133,7 @@ export function OverviewActionCards({
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>,
       iconBg: "bg-violet-50",
       iconColor: "text-violet-500",
+      disabled: !rc.duplicate,
       onClick: onDuplicate,
     },
     {
@@ -131,7 +142,7 @@ export function OverviewActionCards({
       iconBg: groupChatExists ? "bg-emerald-50" : "bg-sky-50",
       iconColor: groupChatExists ? "text-emerald-500" : "text-sky-500",
       // Opening a chat that exists is reading; creating one is not.
-      disabled: readOnly && !groupChatExists,
+      disabled: (readOnly || !rc.createChat) && !groupChatExists,
       onClick: onGroupChat,
     },
     {
@@ -139,7 +150,7 @@ export function OverviewActionCards({
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-5h4v5a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-9"/></svg>,
       iconBg: "bg-amber-50",
       iconColor: "text-amber-600",
-      disabled: readOnly,
+      disabled: readOnly || !rc.publish,
       onClick: onPrivateHire,
     },
     {
@@ -147,7 +158,7 @@ export function OverviewActionCards({
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
       iconBg: "bg-rose-50",
       iconColor: "text-rose-500",
-      disabled: readOnly,
+      disabled: readOnly || !rc.publish,
       onClick: onEventAddons,
     },
     {

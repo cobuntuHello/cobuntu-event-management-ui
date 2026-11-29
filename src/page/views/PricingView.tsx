@@ -15,7 +15,7 @@ import {
 import { DonationsHeading, DonationsSection } from "../../components/PriceEditModal/DonationsSection";
 import type { DonationDraft } from "../../components/PriceEditModal/types";
 import { useEventManagementConfig, useJsonHeaders } from "../../config";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
 
@@ -111,7 +111,7 @@ export function PricingView({
    * listing it -- but every opener is blocked and the Add affordance is gone,
    * rather than opening an editor whose Save would be refused at the API.
    */
-  const canEdit = useCanEdit();
+  const canEdit = useCan("pricing");
   // `t` names a tier inside the list below, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.pricingView");
   const openTier = (key: string) => {

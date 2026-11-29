@@ -7,7 +7,7 @@ import {
 } from "@cobuntu/event-management-ui";
 import { AddAttendeesModal } from "../modals/AddAttendeesModal";
 import { InviteGuestsModal } from "../modals/InviteGuestsModal";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 
 /**
@@ -50,7 +50,9 @@ export function AttendeesView({
     const [modal, setModalState] = useState<"add" | "gift" | "invite" | null>(null);
     // Same reasoning as OverviewView: gate the opener, not each button.
     // Adding or inviting attendees is a write on someone else's event.
-    const canEdit = useCanEdit();
+    const canEdit = useCan("guests");
+    // Making someone a host changes the team: the Owner's and Co-hosts' call.
+    const canChangeTeam = useCan("team");
     const tx = useEventT("eventsUi.manageUi.attendeesView");
     const setModal: typeof setModalState = (v) => {
         if (!canEdit && v !== null) return;
@@ -76,6 +78,7 @@ export function AttendeesView({
         // mirror it here so the drawer's per-attendee action stays
         // consistent with the section-header path.
         if (!isCreator) return false;
+        if (!canChangeTeam) return false;
         if (isPast) return false;
         const status = (attendee?.status || "APPROVED").toUpperCase();
         if (status !== "APPROVED") return false;
