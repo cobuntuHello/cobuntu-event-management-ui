@@ -59,8 +59,10 @@ describe("event capacity while creating (v2)", () => {
     const user = userEvent.setup();
     mockFetch([]);
     const onDraftCommit = vi.fn();
-    renderWithConfig(<PriceEditModal {...props({ onDraftCommit })} />);
-    await screen.findByRole("button", { name: /Standard/ });
+    renderWithConfig(
+      <PriceEditModal {...props({ onDraftCommit, initialDraftTiers: [{ ...blankTier(), name: "Dinner", price: "65" }] })} />,
+    );
+    await screen.findByRole("button", { name: /Dinner/ });
     expect(screen.queryByText("Event capacity (optional)")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(onDraftCommit).toHaveBeenCalled());
