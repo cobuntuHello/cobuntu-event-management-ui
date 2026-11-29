@@ -18,7 +18,7 @@ import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
 import {
   Users, X,
   Check, ChevronRight, ClipboardList, MapPin, FileText, Tag as TagIcon,
-  PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent,
+  PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent, CircleCheck,
 } from "lucide-react";
 import { memberPricingSummary, ticketTakesMemberPricing } from "./memberPricesRow";
 import { buildRowsFromOverrides, buildUpsertBody, type CommunitySegment, type MemberPricingRow } from "./PriceEditModal/member-pricing";
@@ -30,6 +30,10 @@ import type { DraftTier, DonationDraft } from "./PriceEditModal/types";
 import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { blankTier, blankDonation, formSummary, tierFormMode } from "./PriceEditModal/helpers";
 import { DonationsField } from "./PriceEditModal/DonationsField";
+import { EventCapacityWindow } from "./EventCapacityWindow";
+import {
+  NewChip, SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, WizardMotionStyles,
+} from "@cobuntu/management-ui-shared";
 // `StripeRequiredWarning` deliberately not imported — see openTierModal for
 // why configuring a price is the wrong moment to check a payment account.
 // `useStripeStatus` IS imported now (it wasn't before this file's preset
@@ -516,7 +520,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // on what terms, so they go with the tickets; discovery and the access and
   // privacy questions are the access step.
   const showAccessBlock = showSettings || page === "access";
-  const showApproval = showSettings || page === "tickets";
+  // On the v2 tickets step approval is a row of its own (above), not this block.
+  const showApproval = showSettings;
   const showRefunds = showSettings || page === "tickets";
   const showDiscovery = showSettings || page === "access";
   // Form state
@@ -757,6 +762,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   const [isTagsOpen, setIsTagsOpen] = useState(false);
   const [valueLines, setValueLines] = useState<ValueLine[]>(initialData?.valueLines ?? []);
   const [isValueLinesOpen, setIsValueLinesOpen] = useState(false);
+  const [isCapacityOpen, setIsCapacityOpen] = useState(false);
   const [showTierModal, setShowTierModal] = useState(false);
   // Which tier the modal opens on. The tier LIST lives inline in this form now,
   // so the modal jumps straight to the per-tier edit screen.
@@ -1515,7 +1521,249 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             access step. ─── */}
       {/* On md+ aligned with the form column (264px = image width 240 + gap 24).
           On mobile no left padding — section uses full container width. */}
-      {showCommerce && (
+      {/* ─── Tickets & sign-up (creation wizard v2) ───────────────────────────
+          Built to the approved playful board: slim ticket rows, then what holds
+          for the WHOLE event (capacity, the registration form, approval), then
+          the optional extras (member prices, what buyers get, donations). The
+          expanded ticket card with its Capacity / Sign-up form / Status strip,
+          the lavender "business model" banner, the separate Approval block and
+          the "Good to know" tip belonged to the old single page and are not on
+          this step. Every other page keeps the layout below. */}
+      {page === "tickets" && (() => {
+        const paidGateKnown = stripeStatus.known && stripeStatus.connected;
+        const presets: { key: PresetKey; title: string; body: string; icon: React.ReactNode; locked?: boolean; hint?: string }[] = [
+          { key: "free", title: tf("presetFreeTitle"), icon: <Ticket size={20} strokeWidth={1.9} />, body: tf("presetFreeBody") },
+          {
+            key: "paid", title: tf("presetPaidTitle"), icon: <CreditCard size={20} strokeWidth={1.9} />, body: tf("presetPaidBody"),
+            locked: !paidGateKnown,
+            hint: paidGateKnown ? undefined : (stripeStatusOverride?.copy?.paidHint ?? tf("connectStripePayments")),
+          },
+          {
+            key: "donations", title: tf("presetDonationsTitle"), icon: <Heart size={20} strokeWidth={1.9} />, body: tf("presetDonationsBody"),
+            locked: !paidGateKnown,
+            hint: paidGateKnown ? undefined : (stripeStatusOverride?.copy?.donationsHint ?? tf("connectStripeDonations")),
+          },
+        ];
+        const visibleTiers = tiers;
+        const priced = tiers.filter((t) => t.name.trim() && ticketTakesMemberPricing(t));
+        const showMemberRow = showMemberPricing && !memberPricesStep && pricingSegments.length > 0 && priced.length > 0;
+        const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
+        const asks = formSummary(sharedForm);
+        const capacityOutcomeText = (() => {
+          if (eventCapNum == null || !Number.isFinite(eventCapNum)) return tf("capacityOff");
+          const o = capacityOutcome(eventCapNum, tiers.map((t) => (t.capacity && parseInt(t.capacity, 10) > 0 ? parseInt(t.capacity, 10) : null)));
+          return o.kind === "over" ? tcap("outcomeOver", { total: o.total, capacity: o.capacity })
+            : o.kind === "under" ? tcap("outcomeUnder", { total: o.total, capacity: o.capacity })
+            : o.kind === "uncapped" ? tcap("outcomeUncapped", { capacity: o.capacity })
+            : tcap("hintSet");
+        })();
+        return (
+          <div className={`${maxWidthClassName} mt-8 cw2`} data-testid="tickets-step-v2">
+            <WizardMotionStyles />
+
+            {/* T-320: tickets can be prepared on a dateless event, but nothing
+                sells until it has a date. Said HERE, where the host sets prices. */}
+            {dateTba && (
+              <InfoBanner
+                title={tf("tbaTicketsTitle")}
+                body={tf("tbaTicketsBody")}
+                icon={<CalendarClock className="h-[12px] w-[12px]" strokeWidth={2.6} />}
+                className="mb-3"
+              />
+            )}
+
+            {/* Entry: three cards, one tap each. The picked one is DERIVED from
+                the current tiers (selectedPreset), never tracked separately. */}
+            <div className="cw2-rows grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
+              {presets.map((c) => {
+                const isSelected = selectedPreset === c.key;
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => handlePresetClick(c.key)}
+                    aria-pressed={isSelected}
+                    className={`cw2-pick h-full flex flex-col items-start gap-2 text-left cursor-pointer ${c.locked ? "opacity-75" : ""}`}
+                  >
+                    {isSelected && (
+                      <span className="cw2-pickmark" aria-hidden><Check size={16} strokeWidth={3} /></span>
+                    )}
+                    <span className="cw2-bub">{c.icon}</span>
+                    <span className="flex flex-col gap-0.5">
+                      <b className="text-[15px] font-semibold text-zinc-900">{c.title}</b>
+                      <span className="text-[12.5px] leading-snug text-zinc-500">{c.body}</span>
+                    </span>
+                    {c.hint && <span className="text-[11.5px] font-medium text-amber-700">{c.hint}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tickets */}
+            <SectionLabel className="mt-7">{tf("sectionTickets")}</SectionLabel>
+            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
+              {visibleTiers.map((t) => {
+                const cap = parseInt(t.capacity, 10);
+                const hasCap = !!t.capacity && !Number.isNaN(cap) && cap > 0;
+                const published = t.publishedAt !== null && t.publishedAt !== undefined;
+                const limit = eventCapNum != null
+                  ? (hasCap ? tf("spotsOfEvent", { count: Math.min(cap, eventCapNum), total: eventCapNum }) : tf("anyOfEvent", { total: eventCapNum }))
+                  : hasCap ? tf("spots", { count: cap }) : tf("unlimited");
+                const form = tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : null;
+                const blank = (t.price ?? "").trim() === "";
+                return (
+                  <V2TicketRow
+                    key={t.localId}
+                    icon={<Ticket size={19} strokeWidth={1.9} />}
+                    name={t.name || tf("unnamedTier")}
+                    sub={[limit, form, published ? null : tf("draft")].filter(Boolean).join(" · ")}
+                    price={blank ? tf("priceNeeded") : parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}
+                    priceNeeded={blank}
+                    onClick={() => openTierEditor(t.localId)}
+                  />
+                );
+              })}
+              <V2AddButton onClick={addAndEditTier}>{tf("addTicket")}</V2AddButton>
+            </div>
+
+            {/* For the whole event */}
+            <SectionLabel className="mt-8">{tf("sectionWholeEvent")}</SectionLabel>
+            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
+              <V2Row
+                icon={<Users size={19} strokeWidth={1.9} />}
+                tint="indigo"
+                title={tf("capacityRowTitle")}
+                tag={<NewChip>{tf("newChip")}</NewChip>}
+                sub={capacityOutcomeText}
+                value={eventCapNum != null && Number.isFinite(eventCapNum) ? tf("capacityPlaces", { count: eventCapNum }) : undefined}
+                onClick={() => setIsCapacityOpen(true)}
+                testId="event-capacity-row"
+              />
+              <V2Row
+                icon={<ClipboardList size={19} strokeWidth={1.9} />}
+                tint="indigo"
+                title={tf("registrationForm")}
+                tag={<NewChip>{tf("newChip")}</NewChip>}
+                sub={`${asks || tf("registrationFormEmpty")}${own.length > 0 ? ` · ${tf("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}`}
+                onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
+                testId="event-form-row"
+              />
+              <V2ToggleRow
+                icon={<CircleCheck size={19} strokeWidth={1.9} />}
+                tint="plain"
+                title={tf("requireApprovalRow")}
+                sub={requiresApproval ? tf("approvalOn") : tf("approvalOff")}
+                checked={requiresApproval}
+                onToggle={() => setRequiresApproval(!requiresApproval)}
+                testId="approval-row"
+              />
+            </div>
+
+            {/* Optional */}
+            <SectionLabel className="mt-8">{tf("sectionOptional")}</SectionLabel>
+            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
+              {showMemberRow && priced.map((t) => {
+                const summary = memberPricingSummary(t, pricingSegments);
+                const title = priced.length > 1
+                  ? tf("memberPricesFor", { tier: t.name.trim() })
+                  : summary ? tf("memberPrices") : tf("addMemberPrices");
+                return (
+                  <V2Row
+                    key={t.localId}
+                    icon={<BadgePercent size={19} strokeWidth={1.9} />}
+                    tint="amber"
+                    title={title}
+                    sub={summary ?? (memberPricingScope === "seller" ? tf("memberPricesHintSeller") : tf("memberPricesHintV2"))}
+                    onClick={() => openTierEditor(t.localId, true)}
+                  />
+                );
+              })}
+              <V2Row
+                icon={<ListChecks size={19} strokeWidth={1.9} />}
+                tint="green"
+                title={valueLines.length > 0 ? tf("whatBuyersGet") : tf("addWhatBuyersGet")}
+                sub={valueLines.length > 0
+                  ? tf("whatBuyersGetSummary", { count: valueLines.length, total: formatMoney(sumValueLines(valueLines), tiers[0]?.currency || "EUR") })
+                  : tf("addWhatBuyersGetHint")}
+                onClick={() => setIsValueLinesOpen(true)}
+                testId="what-buyers-get-row"
+              />
+              {/* Donations keep their own behaviour (switch + settings window,
+                  and the Stripe check); only the look comes from the board. */}
+              <div className="cw2-don">
+                <DonationsField
+                  donation={donation}
+                  onUpdate={(patch) => {
+                    setPresetDirty(true);
+                    setDonation((d) => ({ ...d, ...patch }));
+                  }}
+                  defaultCurrency={tiers[0]?.currency || "EUR"}
+                  receive={stripeStatus.known ? {
+                    ready: !!stripeStatus.connected,
+                    onConnect: () => {
+                      const url = stripeStatusOverride?.connectUrl ?? (stripeConnectUrl ? stripeConnectUrl(communityTag) : undefined);
+                      if (url) setPendingStripeLeaveUrl(url);
+                    },
+                  } : undefined}
+                />
+              </div>
+            </div>
+
+            <DiscardPrompt
+              open={pendingPresetClick !== null}
+              onCancel={() => setPendingPresetClick(null)}
+              onConfirm={() => {
+                if (pendingPresetClick) applyPreset(pendingPresetClick);
+                setPendingPresetClick(null);
+              }}
+              title={tf("resetPresetTitle")}
+              message={tf("resetPresetMessage")}
+              confirmLabel={tf("reset")}
+            />
+            <ConfirmLeaveModal
+              open={pendingStripeLeaveUrl !== null}
+              onCancel={() => setPendingStripeLeaveUrl(null)}
+              onConfirm={() => {
+                const url = pendingStripeLeaveUrl;
+                setPendingStripeLeaveUrl(null);
+                if (url) window.location.href = url;
+              }}
+              title={stripeStatusOverride?.copy?.title ?? tf("connectStripePayments")}
+              message={stripeStatusOverride?.copy?.message ?? tf("stripeLeaveMessage")}
+              confirmLabel={stripeStatusOverride?.copy?.confirm ?? tf("continueToStripe")}
+              cancelLabel={tf("notNow")}
+            />
+          </div>
+        );
+      })()}
+
+      {isCapacityOpen && (
+        <EventCapacityWindow
+          value={eventCapacity}
+          taken={0}
+          tickets={tiers.filter((t) => t.name.trim()).map((t) => ({
+            name: t.name.trim(),
+            capacity: t.capacity.trim() === "" ? null : parseInt(t.capacity, 10),
+          }))}
+          onSave={(next) => {
+            setEventCapacity(next);
+            // No contradictions: lowering the event below a ticket's own limit
+            // brings that ticket down to match.
+            const n = parseInt(next, 10);
+            if (Number.isFinite(n) && n > 0) {
+              setTiers((ts) => ts.map((t) => {
+                const own = parseInt(t.capacity, 10);
+                return t.capacity.trim() !== "" && Number.isFinite(own) && own > n ? { ...t, capacity: String(n) } : t;
+              }));
+            }
+            setPresetDirty(true);
+            setIsCapacityOpen(false);
+          }}
+          onClose={() => setIsCapacityOpen(false)}
+        />
+      )}
+
+      {showCommerce && page !== "tickets" && (
       <div className={`${maxWidthClassName} mt-8`}>
         {/*
           Ticket tiers, unwrapped.
@@ -1691,10 +1939,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("signupForm")}</p>
-                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5">{page === "tickets"
-                          // v2 (T-421): which form this ticket asks.
-                          ? (tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : tf("notSet"))
-                          : formCount > 0 ? tf("questions", { count: formCount }) : tf("notSet")}</p>
+                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5">{formCount > 0 ? tf("questions", { count: formCount }) : tf("notSet")}</p>
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("status")}</p>
@@ -1728,27 +1973,6 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               </p>
             )}
 
-            {/* ── Registration form ── (T-421, v2 tickets step): the event's own
-                sign-up form, asked by every ticket without one of its own. */}
-            {page === "tickets" && (() => {
-              const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
-              const asks = formSummary(sharedForm);
-              return (
-                <button type="button" onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
-                  className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer"
-                  data-testid="event-form-row">
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-indigo-100 text-indigo-700 shrink-0"><ClipboardList className="h-4 w-4" /></span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium text-zinc-800">{tf("registrationForm")}</span>
-                    <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
-                      {asks || tf("registrationFormEmpty")}
-                      {own.length > 0 ? ` · ${tf("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-                </button>
-              );
-            })()}
 
             {/* ── Member prices ── on the step itself (2026-11-10: sellers
                 never found member pricing at the bottom of each ticket's
