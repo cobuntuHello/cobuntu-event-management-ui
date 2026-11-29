@@ -21,7 +21,7 @@ const render = (page: "details" | "tickets" | "access" | "all") =>
 describe("EventForm v2 slices", () => {
   it("tickets: approval is here, the access and privacy questions are not", async () => {
     render("tickets");
-    await waitFor(() => expect(screen.getByText("Require Approval")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Require approval")).toBeTruthy());
     expect(screen.queryByText("Who can see the guest list")).toBeNull();
     expect(screen.queryByText("Who can see the location")).toBeNull();
     expect(screen.queryByText("What this adds up to")).toBeNull();
@@ -32,7 +32,7 @@ describe("EventForm v2 slices", () => {
     await waitFor(() => expect(screen.getByText("Who can see the guest list")).toBeTruthy());
     expect(screen.getByText("Who can see the location")).toBeTruthy();
     expect(screen.getByText("What this adds up to")).toBeTruthy();
-    expect(screen.queryByText("Require Approval")).toBeNull();
+    expect(screen.queryByText("Require approval")).toBeNull();
   });
 
   it("access: a listed public event adds up to open to everyone", async () => {
