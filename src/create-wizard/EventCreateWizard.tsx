@@ -678,11 +678,15 @@ function WizardInner({
    * own visibility is hidden, so its values are untouched defaults).
    */
   function buildBody(d: EventFormData): Record<string, unknown> {
-    // v2 asks who can see / register inside the form's access slice; v1 on
-    // its own access step (ListingAccessStep), kept in this component.
-    const fromForm = d as EventFormData & { viewAccess?: TierAccessValue; buyAccess?: TierAccessValue };
-    const va = v2 ? fromForm.viewAccess ?? viewAccess : viewAccess;
-    const ba = v2 ? fromForm.buyAccess ?? buyAccess : buyAccess;
+    // v2 asks who can see / register inside the form's access slice, which
+    // emits them RESOLVED (accessibility, viewability, tier ids); v1 on its
+    // own access step (ListingAccessStep), kept in this component's state.
+    const fromForm = d as EventFormData & {
+      accessibility?: string; viewability?: string; viewTierIds?: string[]; buyTierIds?: string[]; eventCapacity?: string;
+    };
+    const va = viewAccess;
+    const ba = buyAccess;
+    const formOwnsAccess = v2 && effectiveOwnership === "community" && !!fromForm.accessibility;
     /*
      * "Date to be announced" (T-320): no dates at all, omitted rather than
      * null (create stores an absent date as null). The timezone still goes:
@@ -716,12 +720,12 @@ function WizardInner({
       // The full location set; when present it is the server's source of truth.
       locations: (d as EventFormData & { locations?: unknown[] }).locations,
       // A personal event sends PUBLIC: these are community-scoped and clamped server-side.
-      accessibility: effectiveOwnership === "community" ? fromTierAccessValue(ba).visibility : "PUBLIC",
-      viewability: effectiveOwnership === "community" ? fromTierAccessValue(va).visibility : "PUBLIC",
+      accessibility: formOwnsAccess ? fromForm.accessibility : effectiveOwnership === "community" ? fromTierAccessValue(ba).visibility : "PUBLIC",
+      viewability: formOwnsAccess ? fromForm.viewability : effectiveOwnership === "community" ? fromTierAccessValue(va).visibility : "PUBLIC",
       // Tier grants, only for a community-owned event (dropped server-side otherwise).
       ...(effectiveOwnership === "community" ? {
-        viewTierIds: fromTierAccessValue(va).tierIds,
-        buyTierIds: fromTierAccessValue(ba).tierIds,
+        viewTierIds: formOwnsAccess ? fromForm.viewTierIds ?? [] : fromTierAccessValue(va).tierIds,
+        buyTierIds: formOwnsAccess ? fromForm.buyTierIds ?? [] : fromTierAccessValue(ba).tierIds,
       } : {}),
       requiresApproval: d.requiresApproval || false,
       // Discovery gate (T-288). `?? true` and not `|| true`: a host who turned
@@ -743,6 +747,10 @@ function WizardInner({
       // added while creating were lost on save (found 2026-11-10). Omitted
       // when empty, like the form's own emit.
       ...(d.valueLines && d.valueLines.length > 0 ? { valueLines: d.valueLines } : {}),
+      // T-440: the event's places, set on the tickets step (v2). "" clears.
+      ...(v2 && fromForm.eventCapacity !== undefined
+        ? { eventCapacity: fromForm.eventCapacity.trim() === "" ? null : Number(fromForm.eventCapacity) }
+        : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,

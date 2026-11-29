@@ -25,6 +25,30 @@ export interface EventCapacitySectionProps {
   ticketCapacities: Array<number | null>;
 }
 
+/**
+ * What the event's places and the tickets' own limits add up to (creation
+ * wizard v2, approved 28 Nov 2026: same rule, the screen stops
+ * contradictions). Whichever fills first stops sales; this says which.
+ *
+ *   over       the tickets add up to more than the event: it fills at its own N
+ *   uncapped   a ticket has no limit of its own, so the event's N decides
+ *   under      the tickets add up to less: the event's N is never reached
+ *   exact      they add up to exactly the event's N
+ */
+export type CapacityOutcome =
+  | { kind: "over"; total: number; capacity: number }
+  | { kind: "uncapped"; capacity: number }
+  | { kind: "under"; total: number; capacity: number }
+  | { kind: "exact"; capacity: number };
+
+export function capacityOutcome(capacity: number, ticketCapacities: Array<number | null>): CapacityOutcome {
+  if (ticketCapacities.length === 0 || ticketCapacities.some((c) => c == null)) return { kind: "uncapped", capacity };
+  const total = (ticketCapacities as number[]).reduce((n, c) => n + c, 0);
+  if (total > capacity) return { kind: "over", total, capacity };
+  if (total < capacity) return { kind: "under", total, capacity };
+  return { kind: "exact", capacity };
+}
+
 export function EventCapacitySection({ value, onChange, taken, ticketCapacities }: EventCapacitySectionProps) {
   const tx = useEventT("eventsUi.manageUi.eventCapacitySection");
   const capacity = value.trim() === "" ? null : parseInt(value, 10);
@@ -35,7 +59,13 @@ export function EventCapacitySection({ value, onChange, taken, ticketCapacities 
   const total = capped ? (ticketCapacities as number[]).reduce((n, c) => n + c, 0) : null;
 
   let hint: string;
-  if (set) hint = tx("hintSet");
+  if (set) {
+    const o = capacityOutcome(capacity as number, ticketCapacities);
+    hint = o.kind === "over" ? tx("outcomeOver", { total: o.total, capacity: o.capacity })
+      : o.kind === "under" ? tx("outcomeUnder", { total: o.total, capacity: o.capacity })
+      : o.kind === "uncapped" ? tx("outcomeUncapped", { capacity: o.capacity })
+      : tx("hintSet");
+  }
   else if (total == null) hint = tx("hintNotSetUnlimited");
   else if (ticketCapacities.length > 1) hint = tx("hintNotSetSum", { total, parts: (ticketCapacities as number[]).join(" + ") });
   else hint = tx("hintNotSetTotal", { total });

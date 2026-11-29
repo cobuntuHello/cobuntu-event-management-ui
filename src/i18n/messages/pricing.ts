@@ -328,7 +328,11 @@ export const PRICING_MESSAGES_EN = {
         "hintSet": "Every ticket sells from these places in any mix, and sales stop when they are gone. Each ticket's own capacity still applies.",
         "hintNotSetSum": "Not set, so the event holds what its tickets add up to: {total, plural, one {# place} other {# places}} ({parts}). Set a number when tickets share the same places, like a dinner with or without wine.",
         "hintNotSetTotal": "Not set, so the event holds what its ticket allows: {total, plural, one {# place} other {# places}}. Set a number when tickets share the same places, like a dinner with or without wine.",
-        "hintNotSetUnlimited": "Not set, and a ticket has no limit, so the event has none either. Set a number when tickets share the same places, like a dinner with or without wine."
+        "hintNotSetUnlimited": "Not set, and a ticket has no limit, so the event has none either. Set a number when tickets share the same places, like a dinner with or without wine.",
+        "outcomeOver": "Your tickets add up to {total}. Sales stop when {capacity} are sold, whichever ticket they are.",
+        "outcomeUnder": "Your tickets add up to {total}, so the event's {capacity} is never reached.",
+        "outcomeUncapped": "A ticket has no limit of its own, so sales stop at the event's {capacity}.",
+        "capacityCeiling": "Up to the event's {capacity} places"
       },
       "priceEditModal": {
         "failedToLoad": "Failed to load",

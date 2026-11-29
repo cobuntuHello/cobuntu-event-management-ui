@@ -82,6 +82,8 @@ export const FORM_MESSAGES_EN = {
         priceNeeded: "Price needed",
         capacity: "Capacity",
         spots: "{count} spots",
+        spotsOfEvent: "Up to {count} of the event's {total}",
+        anyOfEvent: "Any of the event's {total}",
         unlimited: "Unlimited",
         signupForm: "Sign-up form",
         questions: "{count, plural, one {# question} other {# questions}}",

@@ -169,6 +169,7 @@ export function TierEditView({
           <Stepper
             value={t.capacity}
             onChange={(next) => onUpdate({ capacity: next })}
+            max={sharedRoom?.capacity}
             placeholder={tx("unlimited")}
             min={locked ? t.salesCount : 0}
             ariaLabel={tx("capacity")}
