@@ -22,6 +22,7 @@ import { AttendeeDetailDrawer } from "./AttendeeDetailDrawer";
 import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
+import { formatShortDate } from "../../page/helpers";
 
 interface Props {
   event: any;
@@ -932,6 +933,16 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return tag ? [`@${tag}`] : [];
   }
 
+  /*
+   * "Registered 12 Nov 2026": when the person got their place. The server
+   * sends registeredAt to hosts only, so a public viewer (or an older
+   * backend) gets nothing here and the row reads as before.
+   */
+  function registeredOf(a: any): string[] {
+    const date = formatShortDate(a.registeredAt);
+    return date ? [tx("registeredOn", { date })] : [];
+  }
+
   function money(sale: SaleRow, cents: number = sale.grossAmount): string {
     return `${SYMBOLS[sale.currency] || sale.currency} ${(cents / 100).toFixed(2)}`;
   }
@@ -963,6 +974,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     // How a host-made place arrived (add-vs-gift.md): added, or a gift (opened or not).
     const howArrived = arrivalLabel(a);
     if (howArrived) sub.push(howArrived);
+    sub.push(...registeredOf(a));
     // Refund button matrix (post feat/configurable-event-refund-policy):
     //
     //   mode='default'  + ESCROW   → enabled (today's behaviour)
@@ -1076,7 +1088,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         avatar={avatarFor(a)}
         name={a.name || a.user?.name || tx("unknown")}
         guestLabel={a.type === "guest" ? tx("guest") : undefined}
-        sub={handleOf(a)}
+        sub={[...handleOf(a), ...registeredOf(a)]}
         ticket={a.tier?.name}
         paid={heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
         paidTitle={heldInEscrow ? tx("heldTitle") : undefined}
@@ -1130,7 +1142,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         avatar={avatarFor(a)}
         name={a.name || a.user?.name || tx("unknown")}
         guestLabel={a.type === "guest" ? tx("guest") : undefined}
-        sub={handleOf(a)}
+        sub={[...handleOf(a), ...registeredOf(a)]}
         ticket={a.tier?.name}
         paid={refund?.text ?? null}
         paidTitle={refund?.title}
@@ -1158,7 +1170,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         avatar={avatarFor(a)}
         name={a.name || a.user?.name || tx("unknown")}
         guestLabel={a.type === "guest" ? tx("guest") : undefined}
-        sub={[...handleOf(a), ...(reason ? [reason] : [])]}
+        sub={[...handleOf(a), ...(reason ? [reason] : []), ...registeredOf(a)]}
         ticket={a.tier?.name}
         paid={refund?.text ?? null}
         paidTitle={refund?.title}

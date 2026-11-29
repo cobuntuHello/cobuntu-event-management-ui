@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
+import { formatShortDate } from "../../page/helpers";
 
 type FormField = {
   id: string;
@@ -27,6 +28,8 @@ type Attendee = {
   internalNote?: string | null;
   formAnswers?: { fields: FormField[]; answer: Record<string, unknown> } | null;
   createdAt?: string;
+  /** When they got their place; sent to hosts only. */
+  registeredAt?: string | null;
   /** Host view only: who added / gifted this place (add-vs-gift.md). */
   addedBy?: unknown;
   giftedBy?: unknown;
@@ -236,12 +239,12 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
                   <span className="text-sm font-medium text-zinc-900">{attendee.tier.name}</span>
                 </InfoRow>
               )}
-              {attendee.createdAt && (
+              {/* registeredAt is the host-view date (bought, added, gifted or
+                  signed up); createdAt keeps the line for an older payload. */}
+              {(attendee.registeredAt || attendee.createdAt) && (
                 <InfoRow label={tx("registered")}>
                   <span className="text-sm text-zinc-700">
-                    {new Date(attendee.createdAt).toLocaleDateString(tx("dateLocale"), {
-                      day: "numeric", month: "short", year: "numeric",
-                    })}
+                    {formatShortDate(attendee.registeredAt || attendee.createdAt)}
                   </span>
                 </InfoRow>
               )}
