@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
-import { useUpdateEvent } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
 
 interface Props {
   event: any;
@@ -14,9 +14,10 @@ interface Props {
 }
 
 export function NameEditModal({ event, communityTag, onClose, onSaved, showToast }: Props) {
-  const updateEvent = useUpdateEvent();
   const t = useEventT("eventsUi.manageUi.nameEditModal");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
+  const tn = useEventT("eventsUi.manageUi.notifyAttendees");
+  const flow = useSaveWithNotify(communityTag, event.id);
   const [name, setName] = useState(event.name || "");
   const [saving, setSaving] = useState(false);
 
@@ -24,14 +25,39 @@ export function NameEditModal({ event, communityTag, onClose, onSaved, showToast
     if (!name.trim()) return;
     setSaving(true);
     try {
-      await updateEvent(communityTag, event.id, { name: name.trim() });
-      showToast(t("nameUpdated"));
+      // Asks "tell your attendees?" first when people are registered.
+      const outcome = await flow.save({ name: name.trim() });
+      if (outcome === "saved") {
+        showToast(t("nameUpdated"));
+        onSaved();
+      }
+    } catch (e: any) {
+      showToast(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirm(notify: boolean) {
+    const count = flow.pending?.preview.recipients.total ?? 0;
+    setSaving(true);
+    try {
+      await flow.confirm(notify);
+      showToast(notify ? tn("savedAndEmailing", { count }) : t("nameUpdated"));
       onSaved();
     } catch (e: any) {
       showToast(e.message);
     } finally {
       setSaving(false);
     }
+  }
+
+  if (flow.pending) {
+    return (
+      <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
+        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
+      </ModalShell>
+    );
   }
 
   return (
