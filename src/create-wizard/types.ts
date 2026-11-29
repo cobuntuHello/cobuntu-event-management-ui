@@ -73,6 +73,8 @@ export interface EventWizardTag {
 export type SaveDraftResult = { ok: true } | { ok: false; status: number };
 
 /** The create call's answer. */
+export type RequestListingResult = { ok: true } | { ok: false; status?: number; message?: string };
+
 export type CreateEventResult =
   | { ok: true; event: { id: string; slug?: string | null; [key: string]: unknown } }
   | {
@@ -117,6 +119,13 @@ export interface EventCreateWizardTransport {
   createTag(name: string): Promise<EventWizardTag>;
   /** POST the create body (see buildCreateEventBody) and report the result. */
   createEvent(body: Record<string, unknown>): Promise<CreateEventResult>;
+  /**
+   * Creation wizard v2 (flow="v2"): ask the community to list an event that
+   * already exists, under the package the host picked. The app posts it to
+   * POST /api/event-listings/request { eventId, communityTag, packageId }.
+   * Required for flow="v2" with a personal event; unused by v1.
+   */
+  requestListing?(body: { eventId: string; communityTag: string; packageId: string | null }): Promise<RequestListingResult>;
   /** PUT donation settings on the new event. Best effort: a throw only warns. */
   saveDonations(eventId: string, payload: Record<string, unknown>): Promise<void>;
   /**
@@ -167,6 +176,8 @@ export interface EventCreateWizardHrefs {
   manageEvent: (slugOrId: string) => string;
   /** The listing review thread for a pending listing. */
   reviewListing: (slugOrId: string) => string;
+  /** Cobuntu Premium, for the package step's upsell (flow="v2"). Omit to hide it. */
+  premium?: string;
 }
 
 /** What onDone receives once the event exists. */
@@ -423,4 +434,11 @@ export interface EventCreateWizardProps {
   draftStepFromUrl?: string | null;
   /** Mirror the step onto ?step= while continuing a draft. Default true. */
   syncStepToUrl?: boolean;
+  /**
+   * Creation wizard v2 (T-445): the event is created on the access step and
+   * then listed (created -> package -> sent), or is live at once when the
+   * community owns it. "v1" (the default) is the flow every host had before,
+   * kept until each host moves over. v2 does not run `extraSteps`.
+   */
+  flow?: "v1" | "v2";
 }
