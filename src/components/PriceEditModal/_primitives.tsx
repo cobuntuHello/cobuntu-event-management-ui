@@ -236,25 +236,30 @@ function FadeMount({ children }: { children: React.ReactNode }) {
  * fields (`capacity`); empty renders the placeholder (used for "Unlimited").
  * Decrement floors at `min` (default 0) — pass the already-sold count for a
  * locked tier so a cap can never land below what buyers already hold.
+ * `max` is the ceiling: a ticket's places stop at the event's places
+ * (creation wizard v2: the screen stops contradictions), typed or stepped.
  */
 export function Stepper({
   value,
   onChange,
   placeholder,
   min = 0,
+  max,
   ariaLabel,
 }: {
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
   min?: number;
+  max?: number;
   ariaLabel?: string;
 }) {
   const t = useEventT("eventsUi.manageUi.pricingPrimitives");
+  const ceil = (n: number) => (max != null ? Math.min(max, n) : n);
   const bump = (dir: number) => {
     const current = parseInt(value, 10);
     const base = Number.isFinite(current) ? current : min;
-    onChange(String(Math.max(min, base + dir)));
+    onChange(String(ceil(Math.max(min, base + dir))));
   };
   const pill =
     "flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 active:scale-90 cursor-pointer";
@@ -265,7 +270,10 @@ export function Stepper({
         placeholder={placeholder}
         inputMode="numeric"
         aria-label={ariaLabel}
-        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ""))}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/[^0-9]/g, "");
+          onChange(digits === "" ? "" : String(ceil(parseInt(digits, 10))));
+        }}
         className="w-24 text-center text-[13px] border border-zinc-200 rounded-lg px-2 py-2 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-200"
       />
       <button type="button" className={pill} onClick={() => bump(-1)} aria-label={t("decrease")}>

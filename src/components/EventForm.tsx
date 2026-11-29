@@ -17,17 +17,18 @@ import { markdownToPlainText } from "../lib/htmlToPlainText";
 import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
 import {
   Users, X,
-  Check, ChevronRight, MapPin, FileText, Tag as TagIcon,
+  Check, ChevronRight, ClipboardList, MapPin, FileText, Tag as TagIcon,
   PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent,
 } from "lucide-react";
 import { memberPricingSummary, ticketTakesMemberPricing } from "./memberPricesRow";
 import { buildRowsFromOverrides, buildUpsertBody, type CommunitySegment, type MemberPricingRow } from "./PriceEditModal/member-pricing";
 import { MemberPricesStep, memberPriceRowError, MEMBER_PRICES_NS, type MemberPricesSegmentsStatus } from "./MemberPricesStep";
+import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
 import { PriceEditModal } from "./PriceEditModal";
 import type { MemberPricingScope } from "./MemberPricingSection";
 import type { DraftTier, DonationDraft } from "./PriceEditModal/types";
 import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
-import { blankTier, blankDonation } from "./PriceEditModal/helpers";
+import { blankTier, blankDonation, formSummary, tierFormMode } from "./PriceEditModal/helpers";
 import { DonationsField } from "./PriceEditModal/DonationsField";
 // `StripeRequiredWarning` deliberately not imported — see openTierModal for
 // why configuring a price is the wrong moment to check a payment account.
@@ -44,6 +45,7 @@ import { InfoBanner, DismissibleTipBanner } from "../create-wizard/banners";
 import { useEventT } from "../create-wizard/i18n";
 import {
   AccessAxisControl,
+  AccessSummaryCard,
   toTierAccessValue,
   fromTierAccessValue,
   ceilingFor,
@@ -107,6 +109,8 @@ export interface TierItem {
    * backend writes it with the tier. Undefined for a tier with no form.
    */
   draftForm?: { fields: any[]; stepLabels?: string[] } | null;
+  /** What the ticket asks (T-421): the event's form or its own. See DraftTier.formMode. */
+  formMode?: "event" | "own";
   /**
    * Community member (tier) pricing staged in the tier modal before the event
    * exists. Same reason as draftForm: this interface is a field allowlist in
@@ -276,6 +280,17 @@ export interface EventFormData {
    * column defaults to true, which is today's behaviour.
    */
   listed?: boolean;
+  /**
+   * The event's places (T-422), when the create wizard sets them on its
+   * tickets step (v2, T-440). "" = none. Edited inside the ticket editor.
+   */
+  eventCapacity?: string;
+  /**
+   * The event's own sign-up form (T-421), set on the v2 tickets step: asked by
+   * every ticket that has none of its own, tickets added later too. null = no
+   * questions. Only on the v2 slices; the manage page saves it directly.
+   */
+  sharedForm?: { fields: any[]; stepLabels?: string[] } | null;
   /** The host's refund policy. null = Standard (platform default window);
    *  { mode:'default', customBuyerWindowDays:0 } = no self-service refunds. */
   refundPolicy?: RefundPolicyValue;
@@ -414,7 +429,14 @@ interface EventFormProps {
    * (visibility) is unaffected — it stays gated by `hideVisibility` and, in the
    * wizard, lives on its own access step.
    */
-  page?: "listing" | "commerce" | "settings" | "members" | "all";
+  /**
+   * Creation wizard v2 (T-445) cuts the form into three steps instead:
+   * "details" (today's listing slice), "tickets" (commerce plus the approval
+   * and refund rows) and "access" (who can see it, who can register, what that
+   * adds up to, guest list and location). The older values stay for the
+   * wizard until it moves over, and "all" for the manage drawer and admin.
+   */
+  page?: "listing" | "commerce" | "settings" | "members" | "details" | "tickets" | "access" | "all";
   /**
    * The create wizard has a "Member prices" step of its own (the shared
    * resolveCreateSteps' `withMembersStep`). On: `page="members"` renders it,
@@ -486,9 +508,17 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // Require-Approval toggle, and the refund policy later). Explicit membership so
   // a new page can never fall into a block it does not own.
   const tf = useEventT("eventsUi.manageUi.eventForm");
-  const showListing = page === "all" || page === "listing";
-  const showCommerce = page === "all" || page === "commerce";
+  const tcap = useEventT("eventsUi.manageUi.eventCapacitySection");
+  const showListing = page === "all" || page === "listing" || page === "details";
+  const showCommerce = page === "all" || page === "commerce" || page === "tickets";
   const showSettings = page === "all" || page === "settings";
+  // v2 splits the settings slice: approval and refunds decide who gets in and
+  // on what terms, so they go with the tickets; discovery and the access and
+  // privacy questions are the access step.
+  const showAccessBlock = showSettings || page === "access";
+  const showApproval = showSettings || page === "tickets";
+  const showRefunds = showSettings || page === "tickets";
+  const showDiscovery = showSettings || page === "access";
   // Form state
   const [name, setName] = useState(initialData?.name || "");
   const [description, setDescription] = useState(initialData?.description || "");
@@ -609,6 +639,20 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // as false, and `false || true` is true. The backend column defaults to
   // true, so an absent value genuinely means listed (T-288).
   const [listed, setListed] = useState(initialData?.listed ?? true);
+  // The event's places (T-422/T-440), on v2's tickets step only. "" = none.
+  const [eventCapacity, setEventCapacity] = useState<string>(initialData?.eventCapacity ?? "");
+  /*
+   * The v2 wizard's slices (details, tickets, access) share one mounted form,
+   * and its last emit is what the wizard creates from. Values set on one slice
+   * must ride every emit, or a change on a later slice drops them: the event's
+   * places set on tickets were lost the moment the host touched the access
+   * step (found 29 Nov 2026 with T-421).
+   */
+  const v2Slices = page === "details" || page === "tickets" || page === "access";
+  // The event's own sign-up form (T-421). Edited inside the ticket editor.
+  const [sharedForm, setSharedForm] = useState<{ fields: any[]; stepLabels?: string[] } | null>(initialData?.sharedForm ?? null);
+  const [eventFormOpen, setEventFormOpen] = useState(false);
+  const eventCapNum = page === "tickets" && eventCapacity.trim() !== "" ? parseInt(eventCapacity, 10) : null;
   /*
    * Refund policy, seeded from initialData so an untouched edit re-emits what the
    * event already had. null = Standard (platform default); { customBuyerWindowDays: 0 }
@@ -739,6 +783,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
       // already added, rather than an empty builder that silently replaces
       // them on the next commit.
       draftForm: t.draftForm ?? null,
+      ...(t.formMode ? { formMode: t.formMode } : {}),
       // Same for member pricing — reopening the modal must show the overrides
       // the host already configured (the seeding effect builds rows from this).
       draftMemberPricing: t.draftMemberPricing ?? null,
@@ -817,7 +862,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   const [segmentsReload, setSegmentsReload] = useState(0);
   const fetchedSegmentsKey = useRef<string | null>(null);
   const wantsSegments = !!showMemberPricing && !!communityTag
-    && (page === "all" || page === "commerce" || page === "members");
+    && (page === "all" || page === "commerce" || page === "members" || page === "tickets");
   const segmentsKey = `${communityTag}|${memberPricingScope}|${segmentsReload}`;
   useEffect(() => {
     if (!wantsSegments || fetchedSegmentsKey.current === segmentsKey) return;
@@ -944,12 +989,15 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   /** Shared by every path that closes the modal — commit or not. */
   function closeTierModal() {
     setShowTierModal(false);
+    setEventFormOpen(false);
     setPendingNewTier(null);
     setEditTierLocalId(undefined);
     setFocusMemberPricing(false);
   }
 
-  function handleTiersCommit({ tiers: drafts }: { tiers: DraftTier[]; donation: DonationDraft }) {
+  function handleTiersCommit({ tiers: drafts, eventCapacity: nextCapacity, sharedForm: nextSharedForm }: { tiers: DraftTier[]; donation: DonationDraft; eventCapacity?: string; sharedForm?: { fields: any[]; stepLabels?: string[] } | null }) {
+    if (nextCapacity !== undefined) setEventCapacity(nextCapacity);
+    if (nextSharedForm !== undefined) setSharedForm(nextSharedForm);
     // Manual edit through the tier modal, not a preset click — this is
     // exactly the path presetDirty exists to catch. Presets apply via
     // setTiers/setDonation directly (never through this function), so this
@@ -968,6 +1016,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
         // Carried explicitly: this mapping is a field allowlist, so anything
         // not named here is dropped silently on every modal close.
         draftForm: d.draftForm ?? null,
+        formMode: d.formMode,
         // The folded member pricing (Save writes it onto the draft) — carried
         // so it reaches EventFormData.tiers and the create payload.
         draftMemberPricing: d.draftMemberPricing ?? null,
@@ -1099,6 +1148,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
       viewTierIds: viewResolved.tierIds,
       buyTierIds: buyResolved.tierIds,
       requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, tiers: submittableTiers, tags,
+      // v2's slices only; everywhere else the endpoints own them (T-422, T-421).
+      ...(v2Slices ? { eventCapacity, sharedForm } : {}),
       // Only when set: an untouched create must not send an empty list.
       ...(valueLines.length > 0 ? { valueLines } : {}),
       categoryId, subCategoryId,
@@ -1114,7 +1165,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
-      categoryId, subCategoryId, donation, valueLines, memberPricingError]); // eslint-disable-line react-hooks/exhaustive-deps
+      categoryId, subCategoryId, donation, valueLines, memberPricingError, eventCapacity, sharedForm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * ── Preset gate + derived highlight ───────────────────────────────────
@@ -1335,8 +1386,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             disabled={eventImageRules === undefined}
           />
 
-          {/* Schedule — compact, inline */}
-          <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden">
+          {/* Schedule — compact, inline (v2's details step: the calendar page, its own card) */}
+          <div className={page === "details" ? "" : "rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden"}>
             <EventTimestamps
               flat
               startDate={startDate}
@@ -1352,6 +1403,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               errors={formErrors}
               tba={dateTba}
               onTbaChange={setDateTba}
+              calendar={page === "details"}
             />
           </div>
 
@@ -1633,11 +1685,16 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                     <div className="flex flex-wrap border-t border-zinc-100">
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("capacity")}</p>
-                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{hasCap ? tf("spots", { count: cap }) : tf("unlimited")}</p>
+                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{eventCapNum != null
+                          ? (hasCap ? tf("spotsOfEvent", { count: Math.min(cap, eventCapNum), total: eventCapNum }) : tf("anyOfEvent", { total: eventCapNum }))
+                          : hasCap ? tf("spots", { count: cap }) : tf("unlimited")}</p>
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("signupForm")}</p>
-                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5">{formCount > 0 ? tf("questions", { count: formCount }) : tf("notSet")}</p>
+                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5">{page === "tickets"
+                          // v2 (T-421): which form this ticket asks.
+                          ? (tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : tf("notSet"))
+                          : formCount > 0 ? tf("questions", { count: formCount }) : tf("notSet")}</p>
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("status")}</p>
@@ -1656,6 +1713,42 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {tf("addTicketTier")}
             </button>
+
+            {/* v2: what the event's places and the tickets' limits add up to,
+                in one line (whichever fills first stops sales). */}
+            {eventCapNum != null && Number.isFinite(eventCapNum) && (
+              <p className="mt-2 px-1 text-[12px] leading-relaxed text-zinc-600" data-testid="event-capacity-outcome">
+                {(() => {
+                  const o = capacityOutcome(eventCapNum, tiers.map((t) => (t.capacity && parseInt(t.capacity, 10) > 0 ? parseInt(t.capacity, 10) : null)));
+                  return o.kind === "over" ? tcap("outcomeOver", { total: o.total, capacity: o.capacity })
+                    : o.kind === "under" ? tcap("outcomeUnder", { total: o.total, capacity: o.capacity })
+                    : o.kind === "uncapped" ? tcap("outcomeUncapped", { capacity: o.capacity })
+                    : tcap("hintSet");
+                })()}
+              </p>
+            )}
+
+            {/* ── Registration form ── (T-421, v2 tickets step): the event's own
+                sign-up form, asked by every ticket without one of its own. */}
+            {page === "tickets" && (() => {
+              const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
+              const asks = formSummary(sharedForm);
+              return (
+                <button type="button" onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
+                  className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer"
+                  data-testid="event-form-row">
+                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-indigo-100 text-indigo-700 shrink-0"><ClipboardList className="h-4 w-4" /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-zinc-800">{tf("registrationForm")}</span>
+                    <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
+                      {asks || tf("registrationFormEmpty")}
+                      {own.length > 0 ? ` · ${tf("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
+                </button>
+              );
+            })()}
 
             {/* ── Member prices ── on the step itself (2026-11-10: sellers
                 never found member pricing at the bottom of each ticket's
@@ -1773,7 +1866,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           stays tickets + donations only. They live on "Policies & access" with the
           Approval + Refund block below (all gated on showSettings; the "all" page
           shows everything). */}
-      {showSettings && (
+      {showAccessBlock && (
       <div className={`${maxWidthClassName} mt-8`}>
 
       {/* Orientation banner, same treatment as the basics/pricing steps'
@@ -2059,8 +2152,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           NOT community-scoped (outside COMMUNITY_SCOPED_EVENT_FIELDS), so a
           member hosting their own event may set it. The refund policy joins this
           block later. On "all" it renders after Community access above. */}
-      {showSettings && (
+      {(showSettings || page === "tickets" || page === "access") && (
       <div className={`${maxWidthClassName} mt-8`}>
+        {showApproval && (<>
         <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-2">{tf("approval")}</p>
         <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 divide-y divide-zinc-100">
           <div
@@ -2094,7 +2188,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               onClick={e => e.stopPropagation()} />
           </div>
         </div>
+        </>)}
 
+        {showDiscovery && (<>
         {/* ─── Discovery (T-288) ───────────────────────────────────────────
             A SEPARATE SECTION FROM COMMUNITY ACCESS ABOVE, on purpose. Access
             asks who may see and who may register; this asks whether the event
@@ -2168,6 +2264,17 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             </div>
           )}
         </div>
+        {/* Creation wizard v2: what the two access answers add up to, drawn
+            as two paths (members, everyone else). The access step only; the
+            manage drawer keeps its one-line consequence above. */}
+        {page === "access" && (
+          <AccessSummaryCard
+            kind="event"
+            see={!listed ? "link" : (!hideVisibility && viewAccess.mode !== "public" ? "members" : "everyone")}
+            act={!hideVisibility && buyAccess.mode !== "public" ? "members" : "anyone"}
+          />
+        )}
+        </>)}
 
         {/* Refunds.
 
@@ -2183,7 +2290,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               manage page's refund modal uses (RefundPolicyField). Standard =
               platform default window; None = buyers contact the host. */}
         {/* Only when something can be paid: a free event has nothing to refund. */}
-        {formTiersHavePaid(tiers) && (
+        {showRefunds && formTiersHavePaid(tiers) && (
         <div className="mt-6">
           <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-2">{tf("refunds")}</p>
           {houseRefundBands && houseRefundBands.length > 0 ? (
@@ -2271,6 +2378,10 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           initialDraftTiers={tiersToDrafts(pendingNewTier ? [...tiers, pendingNewTier] : tiers)}
           openTierLocalId={editTierLocalId}
           focusMemberPricing={focusMemberPricing}
+          // v2's tickets step sets the event's places (T-440) and the event's
+          // own sign-up form (T-421) while creating.
+          {...(page === "tickets" ? { initialDraftEventCapacity: eventCapacity, initialDraftSharedForm: sharedForm } : {})}
+          openEventForm={eventFormOpen}
           onDraftCommit={handleTiersCommit}
         />
       )}

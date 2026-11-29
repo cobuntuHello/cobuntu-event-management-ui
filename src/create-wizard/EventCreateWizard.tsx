@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import {
   resolveSubmitActions,
   type SubmitAction,
@@ -12,7 +12,11 @@ import {
   ListingAccessStep,
   fromTierAccessValue, PackagePicker, type TierAccessValue,
   PortalContainerProvider, memberFeeFor,
+  resolveCreateStepsV2, previousStepV2, createStepOf, stepCounterV2, type CreateStepV2,
+  CreatedStep, LiveStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
+  useSharedT,
 } from "@cobuntu/management-ui-shared";
+import { Calendar, Check, Lock, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { EventManagementConfigProvider } from "../config";
 import { draftTiersToCreatePayload, donationDraftToPayload } from "../components/PriceEditModal/helpers";
@@ -201,12 +205,13 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 function WizardInner({
   community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false,
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
-  syncStepToUrl = true, onLocalResume, sellerPremium,
+  syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1",
 }: InnerProps) {
   const { tag: communityTag, id: communityId, name: communityName, memberFeeModel, memberRequireApproval, platformFeeRate } = community;
   const hrefs = navigation.hrefs;
   const navigate = navigation.navigate ?? browserNavigate;
   const t = useWizardT("eventsUi.createEventClient");
+  const sc = useSharedT("shared.managementUi.createV2");
 
   /*
    * Who is hosting. A leader chooses; a member has no choice to make (the
@@ -281,6 +286,35 @@ function WizardInner({
     if (i === anchor) for (const id of floating) flowSteps.push(id as CreateStepId);
   });
   if (anchor < 0) for (const id of floating) flowSteps.push(id as CreateStepId);
+  /*
+   * Creation wizard v2 (T-445): its own step list. Ownership (leaders) stays a
+   * step; the event is created on the access step; then created -> package ->
+   * sent, or live when the community owns it. No extra steps, no resume step
+   * (drafts are a banner on details). Cast into the v1 id type the rest of
+   * this component carries; `at` below compares the v2 ids as strings.
+   */
+  const v2 = flow === "v2";
+  /*
+   * `hideSteps: ["ownership"]` drops the step in v2, but only while the host
+   * has pinned who owns the item (communityOnly / personalOnly): then the step
+   * is one card with nothing to choose. The admin app is the case: everything
+   * made there is the community's, so "Who is hosting this?" is a screen
+   * without a question. With a real choice the step stays whatever this says,
+   * because hiding it would create the item under a default nobody picked.
+   */
+  const ownershipPinned = communityOnly || ownershipMode === "personalOnly";
+  const skipOwnershipStep = v2 && ownershipPinned && !!hideSteps?.includes("ownership");
+  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere && !skipOwnershipStep, ownership: effectiveOwnership }) as unknown as CreateStepId[];
+  const activeSteps = v2 ? v2Steps : flowSteps;
+  /*
+   * Where a fresh wizard starts. Not hardcoded to "ownership": clampStep falls
+   * back to the LAST step for an id the flow does not have, so opening on a
+   * skipped ownership step would land on the confirmation.
+   */
+  const firstStep: CreateStepId = isLeaderHere && !skipOwnershipStep ? "ownership" : "details";
+  // v2: nothing is picked on the ownership step until the host picks.
+  const [ownershipChosen, setOwnershipChosen] = useState(false);
+  const [draftsOpen, setDraftsOpen] = useState(false);
   for (const id of pinned.get("end") ?? []) flowSteps.push(id as CreateStepId);
 
   /*
@@ -289,7 +323,7 @@ function WizardInner({
    * corrected after paint.
    */
   const [rawStep, setStep] = useState<CreateStepId | null>(null);
-  const openingStep: CreateStepId = hasDrafts ? "resume" : (isLeaderHere ? "ownership" : "details");
+  const openingStep: CreateStepId = hasDrafts && !v2 ? "resume" : firstStep;
 
   /*
    * Opening a draft gives the press an immediate answer (the row it marks is
@@ -321,12 +355,13 @@ function WizardInner({
 
   function startSomethingNew() {
     setDismissedResume(true);
-    setStep(isLeaderHere ? "ownership" : "details");
+    setStep(firstStep);
   }
 
   // Changing ownership can delete the step the user is standing on.
-  const step = clampStep(flowSteps, rawStep ?? openingStep);
-  const onFinalStep = isFinalStep(flowSteps, step);
+  const step = clampStep(activeSteps, rawStep ?? openingStep);
+  const at = step as string;
+  const onFinalStep = isFinalStep(activeSteps, step);
   const currentExtra = extraSteps.find((s) => s.id === step);
 
   /* ── Continuing a draft ── */
@@ -352,6 +387,9 @@ function WizardInner({
   const draftIdRef = useRef(draftId);
   const leaderRef = useRef(isLeaderHere);
   const stepFromUrlRef = useRef(draftStepFromUrl);
+  const flowRef = useRef(flow);
+  const skipOwnershipRef = useRef(skipOwnershipStep);
+  skipOwnershipRef.current = skipOwnershipStep;
   draftIdRef.current = draftId;
   leaderRef.current = isLeaderHere;
   stepFromUrlRef.current = draftStepFromUrl;
@@ -394,7 +432,15 @@ function WizardInner({
             withMembersStep: withMemberPricesStep,
           });
           const target = resumeStep(stepFromUrlRef.current ?? row.draftStep ?? null, steps);
-          if (target) setStep(target);
+          if (flowRef.current === "v2") {
+            // A draft left on "Who is hosting" reopens on the first step this
+            // flow really has: clampStep would send a missing id to the LAST
+            // step, the confirmation, for an event that does not exist yet.
+            const v2Target = v2StepFromStored(stepFromUrlRef.current ?? row.draftStep ?? null);
+            const hasOwnershipStep = leader && !skipOwnershipRef.current;
+            setStep((v2Target === "ownership" && !hasOwnershipStep ? "details" : v2Target) as CreateStepId);
+          }
+          else if (target) setStep(target);
         }
       } catch {
         // A row that cannot be read is treated like no row at all.
@@ -430,7 +476,7 @@ function WizardInner({
     setStep(target);
   }
 
-  const [created, setCreated] = useState<{ slug: string; name: string; outcome: CreateOutcome } | null>(null);
+  const [created, setCreated] = useState<{ id: string; slug: string; name: string; outcome: CreateOutcome } | null>(null);
   /*
    * The event itself always creates fine even when the donations PUT that
    * follows it fails (see handleSubmit) — it is a best-effort sidecar call,
@@ -441,7 +487,7 @@ function WizardInner({
    */
   const [donationsSaveFailed, setDonationsSaveFailed] = useState(false);
   // The confirmation is the last step, appended once it exists.
-  const steps = created ? [...flowSteps, "done" as const] : flowSteps;
+  const steps = v2 ? activeSteps : created ? [...flowSteps, "done" as const] : flowSteps;
   const railCurrent = created ? ("done" as const) : step;
 
   // The row this wizard writes to, minted here; the endpoint upserts on it.
@@ -508,7 +554,7 @@ function WizardInner({
   // refused at submit; drop it once the list is known so the picker asks again.
   useEffect(() => {
     if (!packageId || packages.length === 0) return;
-    if (!packages.some((p) => p.id === packageId)) setPackageId(packages.length === 1 ? packages[0].id : null);
+    if (!packages.some((p) => p.id === packageId)) setPackageId(packages.length === 1 && !v2 ? packages[0].id : null);
   }, [packages, packageId]);
 
   // Listing REQUIRES an arrangement when there is one to pick.
@@ -560,7 +606,8 @@ function WizardInner({
         const arr = Array.isArray(list) ? list : [];
         setPackages(arr);
         // One arrangement is not a choice: select it.
-        if (arr.length === 1) setPackageId(arr[0].id);
+        // v2: never preselected, even when there is one (the user, 28 Nov).
+        if (arr.length === 1 && !v2) setPackageId(arr[0].id);
       } catch {
         if (!cancelled) setPackages([]);
       }
@@ -656,6 +703,15 @@ function WizardInner({
    * own visibility is hidden, so its values are untouched defaults).
    */
   function buildBody(d: EventFormData): Record<string, unknown> {
+    // v2 asks who can see / register inside the form's access slice, which
+    // emits them RESOLVED (accessibility, viewability, tier ids); v1 on its
+    // own access step (ListingAccessStep), kept in this component's state.
+    const fromForm = d as EventFormData & {
+      accessibility?: string; viewability?: string; viewTierIds?: string[]; buyTierIds?: string[]; eventCapacity?: string;
+    };
+    const va = viewAccess;
+    const ba = buyAccess;
+    const formOwnsAccess = v2 && effectiveOwnership === "community" && !!fromForm.accessibility;
     /*
      * "Date to be announced" (T-320): no dates at all, omitted rather than
      * null (create stores an absent date as null). The timezone still goes:
@@ -689,12 +745,12 @@ function WizardInner({
       // The full location set; when present it is the server's source of truth.
       locations: (d as EventFormData & { locations?: unknown[] }).locations,
       // A personal event sends PUBLIC: these are community-scoped and clamped server-side.
-      accessibility: effectiveOwnership === "community" ? fromTierAccessValue(buyAccess).visibility : "PUBLIC",
-      viewability: effectiveOwnership === "community" ? fromTierAccessValue(viewAccess).visibility : "PUBLIC",
+      accessibility: formOwnsAccess ? fromForm.accessibility : effectiveOwnership === "community" ? fromTierAccessValue(ba).visibility : "PUBLIC",
+      viewability: formOwnsAccess ? fromForm.viewability : effectiveOwnership === "community" ? fromTierAccessValue(va).visibility : "PUBLIC",
       // Tier grants, only for a community-owned event (dropped server-side otherwise).
       ...(effectiveOwnership === "community" ? {
-        viewTierIds: fromTierAccessValue(viewAccess).tierIds,
-        buyTierIds: fromTierAccessValue(buyAccess).tierIds,
+        viewTierIds: formOwnsAccess ? fromForm.viewTierIds ?? [] : fromTierAccessValue(va).tierIds,
+        buyTierIds: formOwnsAccess ? fromForm.buyTierIds ?? [] : fromTierAccessValue(ba).tierIds,
       } : {}),
       requiresApproval: d.requiresApproval || false,
       // Discovery gate (T-288). `?? true` and not `|| true`: a host who turned
@@ -716,6 +772,13 @@ function WizardInner({
       // added while creating were lost on save (found 2026-11-10). Omitted
       // when empty, like the form's own emit.
       ...(d.valueLines && d.valueLines.length > 0 ? { valueLines: d.valueLines } : {}),
+      // T-440: the event's places, set on the tickets step (v2). "" clears.
+      ...(v2 && fromForm.eventCapacity !== undefined
+        ? { eventCapacity: fromForm.eventCapacity.trim() === "" ? null : Number(fromForm.eventCapacity) }
+        : {}),
+      // T-421: the event's own sign-up form (v2). The server copies it onto
+      // every ticket sent without a form of its own. Omitted when it asks nothing.
+      ...(v2 && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,
@@ -782,7 +845,9 @@ function WizardInner({
 
   // Returns TRUE when it consumed the press (the breadcrumb walks steps first).
   function goBack(): boolean {
-    const target = previousStep(steps, step);
+    const target = v2
+      ? (previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2) as unknown as CreateStepId | null)
+      : previousStep(steps, step);
     if (!target) return false;
     setError("");
     goToStep(target);
@@ -903,8 +968,13 @@ function WizardInner({
         requestedListing: effectiveOwnership === "personal" ? false : undefined,
       });
       const name = (formDataRef.current?.name || "").trim();
-      setCreated({ slug: target, name, outcome });
+      setCreated({ id: event.id, slug: target, name, outcome });
       setCreating(false);
+      // v2: the flow goes on. onDone fires when the host leaves it (finishV2).
+      if (v2) {
+        goToStep((effectiveOwnership === "community" ? "live" : "created") as CreateStepId);
+        return;
+      }
       navigation.onDone?.({
         event: { id: event.id, slug: target, name },
         outcome,
@@ -916,6 +986,89 @@ function WizardInner({
       setError(err instanceof Error ? err.message : t("failedToCreateEvent"));
       setCreating(false);
     }
+  }
+
+  /** v2: create on the access step, with no listing for a personal event. */
+  const v2CreateAction: SubmitAction = {
+    ...(submitActions.find((a) => a.primary) ?? submitActions[0]!),
+    publish: true,
+    requestListing: effectiveOwnership === "community",
+  };
+
+  /** v2: leaving the flow (Not now, Done, View, Manage). onDone fires here, not at create. */
+  function finishV2(dest: string) {
+    if (created) {
+      navigation.onDone?.({
+        event: { id: created.id, slug: created.slug, name: created.name },
+        outcome: created.outcome,
+        action: v2CreateAction.kind,
+        ownership: effectiveOwnership,
+        extraValues,
+      });
+    }
+    navigate(dest);
+  }
+
+  /** v2 step 5: ask the community to list the event that now exists. */
+  async function requestListingV2() {
+    if (!created || !transport.requestListing) return;
+    setCreating(true);
+    setError("");
+    try {
+      const r = await transport.requestListing({ eventId: created.id, communityTag, packageId });
+      setCreating(false);
+      if (!r.ok) { setError(r.message || t("v2ListingFailed")); return; }
+      goToStep("sent" as CreateStepId);
+    } catch {
+      setCreating(false);
+      setError(t("v2ListingFailed"));
+    }
+  }
+
+  function v2FooterProps(): V2FooterProps {
+    if (at === "sent") return { note: sc("sent.footerNote") };
+    if (at === "created" && created) {
+      return {
+        note: sc("created.footerNote"),
+        left: <WizardButton onClick={() => finishV2(hrefs.manageEvent(created.slug))}>{sc("created.notNow")}</WizardButton>,
+        right: <WizardButton primary onClick={() => goToStep("package" as CreateStepId)}>{sc("created.continue")}</WizardButton>,
+      };
+    }
+    if (at === "live" && created) {
+      return {
+        note: sc("live.footerNote", { community: communityName, kind: "event" }),
+        // `hrefs.done` when the host has a home to return to (the admin's
+        // events list); otherwise the page that just went live, as before.
+        right: <WizardButton primary onClick={() => finishV2(hrefs.done ?? hrefs.viewEvent(created.slug))}>{sc("live.done")}</WizardButton>,
+      };
+    }
+    if (at === "package") {
+      const picked = packages.find((p) => p.id === packageId);
+      // Nothing preselected: Request listing waits for an active pick, unless
+      // the community has published no packages (the leaders propose terms).
+      const ready = packages.length === 0 || canRequest(packageId, packages);
+      return {
+        note: picked ? sc("package.selectedFooter", { package: picked.name, rate: picked.rate }) : packages.length ? sc("package.pickToContinue") : "",
+        left: <WizardButton onClick={() => goToStep("created" as CreateStepId)} disabled={creating}>{sc("package.back")}</WizardButton>,
+        right: (
+          <WizardButton primary onClick={requestListingV2} disabled={creating || !ready || !transport.requestListing}>
+            {sc("package.requestListing")}
+          </WizardButton>
+        ),
+      };
+    }
+    const createsHere = createStepOf(activeSteps as unknown as CreateStepV2[]) === at;
+    const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
+    const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
+    return {
+      note: t(at === "access" ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
+      left: hasBack
+        ? <WizardButton onClick={goBack} disabled={creating}>{t("back")}</WizardButton>
+        : <WizardButton onClick={cancel} disabled={creating}>{t("cancel")}</WizardButton>,
+      right: createsHere
+        ? <WizardButton primary onClick={() => handleSubmit(v2CreateAction)} disabled={creating}>{creating ? t("creating") : t("v2CreateEvent")}</WizardButton>
+        : <WizardButton primary onClick={goNext} disabled={creating || pickPending}>{t("next")}</WizardButton>,
+    };
   }
 
   const header = currentExtra && !created
@@ -940,14 +1093,26 @@ function WizardInner({
         parentLabel={t("events")}
         currentTitle={t("newEvent")}
         maxWidthClass="max-w-2xl"
-        trailing={created ? undefined : <HowItWorksButton href={hrefs.howItWorks} />}
+        // An empty `howItWorks` means the host has no member selling guide to
+        // point at (the admin app: the community runs its own events).
+        trailing={created || !hrefs.howItWorks ? undefined : <HowItWorksButton href={hrefs.howItWorks} />}
         shouldUseHistoryBack={navigation.shouldUseHistoryBack}
       />
       <div className="mx-auto max-w-2xl px-4 pt-6 md:pt-2 pb-24 max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8">
       {/* Not drawn for a single-step flow. */}
-      <CreateStepRail steps={steps} current={railCurrent} kind="event" extraLabels={extraLabels} onStepClick={created ? undefined : goToStep} />
+      {v2 ? (
+        <StepProgressV2
+          n={stepCounterV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2).n}
+          total={activeSteps.length}
+          title={t(v2Short(at))}
+          next={v2NextOf(activeSteps, step) ? t("v2Next", { step: t(v2Short(v2NextOf(activeSteps, step) as string)) }) : null}
+          icon={v2Icon(at)}
+        />
+      ) : (
+        <CreateStepRail steps={steps} current={railCurrent} kind="event" extraLabels={extraLabels} onStepClick={created ? undefined : goToStep} />
+      )}
 
-      {!created && (
+      {(!created || v2) && (
         <>
 
       {/* Not for communityOnly: its three points ("It's yours", your payouts,
@@ -965,6 +1130,21 @@ function WizardInner({
           .themed-event-form. See theme.ts. */}
       <style>{THEME_ADAPTER_CSS}</style>
 
+      {v2 ? (
+        V2_TITLED.has(at) && (
+          <div className="mb-6">
+            <StepTitleV2
+              icon={v2Icon(at, 28)}
+              title={at === "ownership" ? t("stepOwnershipTitle") : t(v2Short(at))}
+              sub={
+                at === "ownership" ? (communityOnly ? t("stepOwnershipSubtitleCommunityOnly", { community: communityName }) : t("v2OwnershipSub"))
+                  : at === "package" ? t("v2PackageSub", { community: communityName, name: created?.name ?? "" })
+                  : t(V2_SUB[at] ?? "v2DetailsSub")
+              }
+            />
+          </div>
+        )
+      ) : (
       <header className="mb-6">
         <h1 className="text-xl font-semibold">
           {header.title}
@@ -973,6 +1153,7 @@ function WizardInner({
           {header.subtitle}
         </p>
       </header>
+      )}
 
       {/*
         §11.4: the member-Stripe heads-up, only once the event goes paid (or
@@ -1016,8 +1197,8 @@ function WizardInner({
 
           <StepPane active={step === "ownership"} direction={direction}>
               <OwnershipToggle
-                value={ownership}
-                onChange={setOwnership}
+                value={v2 && !ownershipChosen ? (undefined as unknown as typeof ownership) : ownership}
+                onChange={(next) => { setOwnership(next); setOwnershipChosen(true); }}
                 communityName={communityName}
                 communityIconUrl={community.iconUrl}
                 communityStripeConnected={community.payments ? !!community.payments.connected : undefined}
@@ -1038,14 +1219,48 @@ function WizardInner({
           {/* Details + pricing + policies share ONE mounted EventForm; `page`
               flips the half that renders. A plain div, hidden when inactive,
               NOT a StepPane: unmounting would discard the form's own state. */}
-          <div className={step === "details" || step === "commerce" || step === "members" || step === "settings" ? "mt-2" : "hidden"}>
+          {v2 && at === "details" && hasDrafts && (
+            <div className="mb-5">
+              <button
+                type="button"
+                onClick={() => setDraftsOpen((o) => !o)}
+                className="flex w-full items-center gap-3.5 rounded-[18px] border-2 border-b-4 px-4 py-3 text-left"
+                style={{ background: "color-mix(in srgb, var(--brand-color, #cc8450) 8%, #fff)", borderColor: "color-mix(in srgb, var(--brand-color, #cc8450) 30%, #fff)" }}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <b className="text-sm font-semibold">{t("v2DraftsBanner", { count: drafts.length })}</b>
+                  <span className="text-xs opacity-70">{t("v2DraftsBannerSub")}</span>
+                </span>
+                <span className="text-[13px] font-semibold">{draftsOpen ? t("v2DraftsHide") : t("v2DraftsContinue")}</span>
+              </button>
+              {draftsOpen && (
+                <div className="mt-3">
+                  <ResumeDraftStep
+                    drafts={drafts}
+                    onResume={resumeDraft}
+                    onDiscard={discardDraft}
+                    resumingId={resuming ? resumingId : null}
+                    communityName={communityName}
+                    disabled={creating}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          {v2 && <style>{V2_FORM_CSS}</style>}
+          <div className={cnJoin(
+            (v2 ? V2_FORM.has(at) : (step === "details" || step === "commerce" || step === "members" || step === "settings")) ? "mt-2" : "hidden",
+            v2 && "cw2-form",
+          )}>
             {draftPending ? (
               <p className="text-sm opacity-60">{t("draftOpening")}</p>
             ) : (
               <EventForm
                 /* Re-mounted when the draft lands: the form seeds from initialData once. */
                 key={draftRow?.id ?? "fresh"}
-                page={step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
+                page={v2
+                  ? (V2_FORM.has(at) ? (at as "details" | "tickets" | "access") : "details")
+                  : step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
                 membershipTiers={membershipTiers}
                 communityTag={communityTag}
                 categories={categories}
@@ -1059,7 +1274,7 @@ function WizardInner({
                   );
                 }}
                 showErrors={showErrors}
-                hideVisibility
+                hideVisibility={!v2 || effectiveOwnership !== "community"}
                 /* Per-tier member pricing. A community-owned event: the
                    leaders' prices. A host's own event submitted here: their
                    discount for this community's members (its public tiers),
@@ -1143,7 +1358,7 @@ function WizardInner({
         </div>
       </StepPane>
 
-          <StepPane active={step === "access"} direction={direction}>
+          <StepPane active={step === "access" && !v2} direction={direction}>
             <ListingAccessStep
               kind="event"
               viewAccess={viewAccess}
@@ -1167,9 +1382,63 @@ function WizardInner({
               })}
             </StepPane>
           ))}
+
+          {v2 && created && at === "created" && (
+            <CreatedStep
+              kind="event"
+              name={created.name}
+              preview={<EventPreview d={formDataRef.current} />}
+              onViewPage={() => finishV2(hrefs.viewEvent(created.slug))}
+              onManage={() => finishV2(hrefs.manageEvent(created.slug))}
+            />
+          )}
+          {v2 && created && at === "live" && (
+            <LiveStep
+              kind="event"
+              name={created.name}
+              communityName={communityName}
+              preview={<EventPreview d={formDataRef.current} />}
+              link={absoluteUrl(hrefs.viewEvent(created.slug))}
+              onViewPage={() => finishV2(hrefs.viewEvent(created.slug))}
+              onManage={() => finishV2(hrefs.manageEvent(created.slug))}
+              onShare={() => shareLink(absoluteUrl(hrefs.viewEvent(created.slug)), created.name)}
+            />
+          )}
+          {v2 && created && at === "package" && (
+            packages.length > 0 ? (
+              <PackageStep
+                kind="event"
+                itemName={created.name}
+                communityName={communityName}
+                packages={packages.map((p) => ({ id: p.id, name: p.name, rate: p.rate, description: p.description }))}
+                tiers={pricedTiers(formDataRef.current)}
+                value={packageId}
+                onChange={setPackageId}
+                fee={memberFeeFor(formDataRef.current?.tiers?.[0]?.currency, { premium: sellerPremium === true })}
+                {...(hrefs.premium ? { onSeePremium: () => navigate(hrefs.premium!) } : {})}
+              />
+            ) : (
+              <p className="mt-6 text-sm opacity-70">{t("v2NoPackages", { community: communityName })}</p>
+            )
+          )}
+          {v2 && created && at === "sent" && (
+            <RequestSentStep
+              kind="event"
+              name={created.name}
+              communityName={communityName}
+              packageName={packages.find((p) => p.id === packageId)?.name ?? communityName}
+              packageRate={packages.find((p) => p.id === packageId)?.rate ?? 0}
+              packageSub={created.name}
+              onManage={() => finishV2(hrefs.manageEvent(created.slug))}
+              onManageListing={() => finishV2(hrefs.reviewListing(created.slug))}
+            />
+          )}
       </div>
 
+      {v2 && <V2Footer {...v2FooterProps()} />}
+
       {/* Desktop footer: note + right-aligned actions, pinned to the bottom. */}
+      {!v2 && (
       <div className="csb-scroll-shell hidden md:block fixed bottom-0 right-0 left-0 md:left-[var(--app-sidebar-w,0px)] z-40 border-t border-current/10" style={{ background: "color-mix(in srgb, var(--bg-color) 92%, transparent)", backdropFilter: "blur(10px)" }}>
         <div className="mx-auto flex max-w-[var(--container-max-width,80rem)] items-center justify-between gap-4 px-8 py-3">
           {/* `min-w-0`: the prose yields when the bar runs out of room. */}
@@ -1208,8 +1477,10 @@ function WizardInner({
           </div>
         </div>
       </div>
+      )}
 
       {/* Mobile sticky bar: one row, same order, equal shares. */}
+      {!v2 && (
       <div
         className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-current/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
         style={{ background: "color-mix(in srgb, var(--bg-color) 92%, transparent)", backdropFilter: "blur(10px)" }}
@@ -1247,11 +1518,12 @@ function WizardInner({
           ))}
         </div>
       </div>
+      )}
 
         </>
       )}
 
-      {created && (
+      {created && !v2 && (
         <>
           {donationsSaveFailed && (
             <FormNoticeBanner
@@ -1280,3 +1552,138 @@ function WizardInner({
     </>
   );
 }
+
+// ─── Creation wizard v2 helpers (T-445) ─────────────────────────────────
+
+/** v1 draft steps (and v2's own) to where a v2 draft reopens. */
+function v2StepFromStored(stored: string | null): string {
+  switch (stored) {
+    case "ownership": return "ownership";
+    case "commerce": case "members": case "tickets": return "tickets";
+    case "settings": case "access": case "listing": return "access";
+    default: return "details";
+  }
+}
+
+const V2_SHORT: Record<string, string> = {
+  ownership: "v2ShortOwnership", details: "v2ShortDetails", tickets: "v2ShortTickets", access: "v2ShortAccess",
+  created: "v2ShortCreated", live: "v2ShortLive", package: "v2ShortPackage", sent: "v2ShortSent",
+};
+function v2Short(step: string): string {
+  return V2_SHORT[step] ?? "v2ShortDetails";
+}
+const V2_SUB: Record<string, string> = { details: "v2DetailsSub", tickets: "v2TicketsSub", access: "v2AccessSub" };
+/** Steps that get the tilted-badge title (the after-create steps have their own hero). */
+const V2_TITLED = new Set(["ownership", "details", "tickets", "access", "package"]);
+/** Steps that show the event form. */
+const V2_FORM = new Set(["details", "tickets", "access"]);
+
+function v2Icon(step: string, size = 16) {
+  const Icon = step === "ownership" ? Users : step === "tickets" ? Ticket : step === "access" ? Lock
+    : step === "package" ? Store : step === "sent" ? Send : step === "created" || step === "live" ? Check : Calendar;
+  return <Icon size={size} strokeWidth={2.2} />;
+}
+
+function v2NextOf(steps: readonly string[], step: string): string | null {
+  const i = steps.indexOf(step);
+  return i >= 0 && i < steps.length - 1 ? steps[i + 1]! : null;
+}
+
+/** The event the way guests will see it, from what the host just filled in. */
+function EventPreview({ d }: { d: EventFormData | null }) {
+  if (!d) return null;
+  const when = !d.dateTba && d.startDate ? new Date(d.startDate) : null;
+  const where = d.physicalLocation?.trim();
+  return (
+    <div className="flex gap-4 rounded-2xl bg-white p-4 shadow-sm">
+      {d.bannerUrl ? <img src={d.bannerUrl} alt="" className="h-[150px] w-[150px] flex-none rounded-xl object-cover" /> : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
+        <span className="text-2xl font-semibold leading-tight text-zinc-900" style={{ fontFamily: "var(--heading-font, inherit)" }}>{d.name}</span>
+        {when && (
+          <span className="text-sm font-semibold text-zinc-900">
+            {when.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+            <span className="block text-xs font-normal text-zinc-500">{d.startTime}–{d.endTime}</span>
+          </span>
+        )}
+        {where && <span className="text-sm text-zinc-700">{where}</span>}
+      </div>
+    </div>
+  );
+}
+
+function absoluteUrl(path: string): string {
+  try {
+    return typeof window === "undefined" ? path : new URL(path, window.location.origin).toString();
+  } catch {
+    return path;
+  }
+}
+
+function shareLink(url: string, title: string) {
+  if (typeof navigator === "undefined") return;
+  if (navigator.share) void navigator.share({ url, title }).catch(() => undefined);
+  else void navigator.clipboard?.writeText(url).catch(() => undefined);
+}
+
+/** The form's tiers (major units, as typed) for the package step's comparison. */
+function pricedTiers(d: EventFormData | null) {
+  return (d?.tiers ?? []).map((tier, i) => {
+    const currency = ((tier as { currency?: string }).currency || "EUR").toUpperCase();
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    return {
+      id: String(i),
+      name: tier.name,
+      priceMinor: Math.round((parseFloat(tier.price) || 0) * 10 ** digits),
+      currency,
+    };
+  });
+}
+
+interface V2FooterProps {
+  note: ReactNode;
+  left?: ReactNode;
+  right?: ReactNode;
+}
+
+/** v2's footer: the same pinned bar as v1, with the step's own actions. */
+function V2Footer({ note, left, right }: V2FooterProps) {
+  return (
+    <>
+      <div className="csb-scroll-shell hidden md:block fixed bottom-0 right-0 left-0 md:left-[var(--app-sidebar-w,0px)] z-40 border-t border-current/10" style={{ background: "color-mix(in srgb, var(--bg-color) 92%, transparent)", backdropFilter: "blur(10px)" }}>
+        <div className="mx-auto flex max-w-[var(--container-max-width,80rem)] items-center justify-between gap-4 px-8 py-3">
+          <p className="min-w-0 text-[12.5px] opacity-60">{note}</p>
+          <div className="flex shrink-0 items-center gap-2.5">{left}{right}</div>
+        </div>
+      </div>
+      {(left || right) && (
+        <div
+          className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-current/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          style={{ background: "color-mix(in srgb, var(--bg-color) 92%, transparent)", backdropFilter: "blur(10px)" }}
+        >
+          <div className="flex items-stretch gap-2">
+            {left && <div className="flex-1 min-w-0">{left}</div>}
+            {right && <div className="flex-1 min-w-0">{right}</div>}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function cnJoin(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(" ");
+}
+
+/*
+ * v2's look on the form steps (approved 28 Nov 2026, the "Playful" rows):
+ * the form's rows become chunky cards that lift under the pointer, section
+ * labels take the warm ink. Scoped to .cw2-form so the manage drawer and admin,
+ * which render the same EventForm, are untouched. Buttons keep their design:
+ * nothing here matches a WizardButton or the form's own buttons, only rows.
+ */
+const V2_FORM_CSS = `
+.cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px;box-shadow:none!important;transition:transform .2s cubic-bezier(.3,1.6,.5,1),border-color .2s}
+.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{transform:translateY(-3px);border-color:var(--brand-color,#cc8450)}
+.cw2-form p.uppercase.text-zinc-400{color:#8a6a52;font-weight:700;letter-spacing:.1em}
+@media (prefers-reduced-motion:reduce){.cw2-form *{transition:none!important}}
+`;

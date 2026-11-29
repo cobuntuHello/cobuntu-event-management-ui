@@ -73,6 +73,8 @@ export interface EventWizardTag {
 export type SaveDraftResult = { ok: true } | { ok: false; status: number };
 
 /** The create call's answer. */
+export type RequestListingResult = { ok: true } | { ok: false; status?: number; message?: string };
+
 export type CreateEventResult =
   | { ok: true; event: { id: string; slug?: string | null; [key: string]: unknown } }
   | {
@@ -117,6 +119,13 @@ export interface EventCreateWizardTransport {
   createTag(name: string): Promise<EventWizardTag>;
   /** POST the create body (see buildCreateEventBody) and report the result. */
   createEvent(body: Record<string, unknown>): Promise<CreateEventResult>;
+  /**
+   * Creation wizard v2 (flow="v2"): ask the community to list an event that
+   * already exists, under the package the host picked. The app posts it to
+   * POST /api/event-listings/request { eventId, communityTag, packageId }.
+   * Required for flow="v2" with a personal event; unused by v1.
+   */
+  requestListing?(body: { eventId: string; communityTag: string; packageId: string | null }): Promise<RequestListingResult>;
   /** PUT donation settings on the new event. Best effort: a throw only warns. */
   saveDonations(eventId: string, payload: Record<string, unknown>): Promise<void>;
   /**
@@ -155,7 +164,7 @@ export interface EventCreateWizardHrefs {
    * explains but offers no link.
    */
   connectCommunityStripe?: string;
-  /** "How it works" (selling in this community). */
+  /** "How it works" (selling in this community). Empty hides the button. */
   howItWorks: string;
   /** The selling guide linked from the first-time explainer. */
   sellingGuide: string;
@@ -167,6 +176,15 @@ export interface EventCreateWizardHrefs {
   manageEvent: (slugOrId: string) => string;
   /** The listing review thread for a pending listing. */
   reviewListing: (slugOrId: string) => string;
+  /** Cobuntu Premium, for the package step's upsell (flow="v2"). Omit to hide it. */
+  premium?: string;
+  /**
+   * Where Done goes on the "it's live" step (flow="v2", community-owned).
+   * Omitted, it opens the event page. The admin app passes its events list:
+   * the public page is one of the step's own buttons, and Done there means
+   * "back to my back office".
+   */
+  done?: string;
 }
 
 /** What onDone receives once the event exists. */
@@ -379,6 +397,11 @@ export interface EventCreateWizardProps {
    * "details" can never be hidden (it is the event), and the host's own
    * `extraSteps` are not built-in steps. Read on every render, so it may change
    * while the wizard is mounted (a choice made before it, for instance).
+   *
+   * flow="v2" honours only "ownership", and only while `ownershipMode` pins
+   * the owner ("communityOnly" or "personalOnly"): the step is then one card
+   * with nothing to choose. The admin app passes it, since everything made
+   * there is the community's. With a real choice the step stays.
    */
   hideSteps?: CreateStepId[];
   /**
@@ -423,4 +446,11 @@ export interface EventCreateWizardProps {
   draftStepFromUrl?: string | null;
   /** Mirror the step onto ?step= while continuing a draft. Default true. */
   syncStepToUrl?: boolean;
+  /**
+   * Creation wizard v2 (T-445): the event is created on the access step and
+   * then listed (created -> package -> sent), or is live at once when the
+   * community owns it. "v1" (the default) is the flow every host had before,
+   * kept until each host moves over. v2 does not run `extraSteps`.
+   */
+  flow?: "v1" | "v2";
 }

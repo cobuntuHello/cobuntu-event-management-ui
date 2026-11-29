@@ -317,7 +317,23 @@ export const PRICING_MESSAGES_EN = {
         "publishedHint": "Buyers can see and choose this tier.",
         "draftHint": "Hidden from buyers. Only you can see it.",
         "draftModeNote": "This choice is saved with the event — nothing goes live until you create it.",
-        "liveNote": "Changes here take effect immediately."
+        "liveNote": "Changes here take effect immediately.",
+        "signupForm": "Sign-up form",
+        "signupFormHelp": "What this ticket asks when someone signs up. The event's form is asked by every ticket that has none of its own.",
+        "ticketAsks": "This ticket asks",
+        "eventsForm": "The event's form",
+        "ownForm": "Its own form",
+        "questions": "Questions",
+        "noQuestions": "No questions yet"
+      },
+      "sharedFormSection": {
+        "row": "Registration form",
+        "rowEmpty": "No questions yet",
+        "rowOwn": "{count, plural, one {{tickets} has its own} other {{tickets} have their own}}",
+        "askedBy": "Asked by {tickets} and tickets you add later.",
+        "askedByLater": "Asked by the tickets you add.",
+        "hasOwn": "{count, plural, one {{tickets} has its own form.} other {{tickets} have their own form.}}",
+        "and": "and"
       },
       "eventCapacitySection": {
         "label": "Event capacity (optional)",
@@ -328,9 +344,16 @@ export const PRICING_MESSAGES_EN = {
         "hintSet": "Every ticket sells from these places in any mix, and sales stop when they are gone. Each ticket's own capacity still applies.",
         "hintNotSetSum": "Not set, so the event holds what its tickets add up to: {total, plural, one {# place} other {# places}} ({parts}). Set a number when tickets share the same places, like a dinner with or without wine.",
         "hintNotSetTotal": "Not set, so the event holds what its ticket allows: {total, plural, one {# place} other {# places}}. Set a number when tickets share the same places, like a dinner with or without wine.",
-        "hintNotSetUnlimited": "Not set, and a ticket has no limit, so the event has none either. Set a number when tickets share the same places, like a dinner with or without wine."
+        "hintNotSetUnlimited": "Not set, and a ticket has no limit, so the event has none either. Set a number when tickets share the same places, like a dinner with or without wine.",
+        "outcomeOver": "Your tickets add up to {total}. Sales stop when {capacity} are sold, whichever ticket they are.",
+        "outcomeUnder": "Your tickets add up to {total}, so the event's {capacity} is never reached.",
+        "outcomeUncapped": "A ticket has no limit of its own, so sales stop at the event's {capacity}.",
+        "capacityCeiling": "Up to the event's {capacity} places"
       },
       "priceEditModal": {
+        "eventFormTitle": "Registration form",
+        "eventFormSubtitle": "We'll ask guests these questions when they register.",
+        "formModeFailed": "Could not change this ticket's form. Try again.",
         "failedToLoad": "Failed to load",
         "failedToUpdatePublish": "Failed to update publish state",
         "tierPublished": "Tier published",
@@ -413,7 +436,12 @@ export const PRICING_MESSAGES_EN = {
         "draft": "Draft",
         "addTicketType": "Add ticket type",
         "saving": "Saving...",
-        "saveDonations": "Save donations"
+        "saveDonations": "Save donations",
+        "eventsForm": "Event form",
+        "ownForm": "Its own form",
+        "registrationForm": "Registration form",
+        "registrationFormEmpty": "No questions yet. Every ticket asks it.",
+        "registrationFormOwn": "{count, plural, one {{tickets} has its own} other {{tickets} have their own}}"
       }
     }
   }

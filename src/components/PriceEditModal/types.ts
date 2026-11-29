@@ -85,6 +85,21 @@ export interface DraftTier {
    */
   draftForm?: { fields: any[]; stepLabels?: string[] } | null;
   /**
+   * What this ticket asks at sign-up (T-421): "event" = the event's form
+   * (every ticket asks it, tickets added later too), "own" = a form of its
+   * own that replaces the event's for this ticket only.
+   *
+   * Undefined on a ticket from before the event form existed: read it
+   * through tierFormMode(), which calls a staged draftForm the ticket's own.
+   */
+  formMode?: "event" | "own";
+  /**
+   * A SAVED ticket's form as the server has it (manage only), so its row can
+   * say what it asks ("Name, Email, Dietary needs"). draftForm stays the
+   * create flow's staged copy.
+   */
+  savedForm?: { fields: any[]; stepLabels?: string[] } | null;
+  /**
    * Draft-mode member (tier) pricing, held locally until the tier exists.
    *
    * Mirrors draftForm exactly. Community-owned per-segment price overrides
