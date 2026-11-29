@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LocationEditModal } from "../components/LocationEditModal";
-import { renderWithConfig, mockFetch } from "./test-utils";
+import { renderWithConfig, mockFetch, putCalls } from "./test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -44,7 +44,7 @@ describe("LocationEditModal", () => {
 
     // Phase 2: the modal sends locations[] (the source of truth), not the flat
     // fields — so editing never drops the event's other locations.
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    const body = JSON.parse((putCalls(fetchMock)[0][1] as RequestInit).body as string);
     expect(Object.keys(body)).toEqual(["locations"]);
     expect(body.locations).toEqual([
       { kind: "PHYSICAL", address: "123 Main St", latitude: null, longitude: null, url: null, isPrimary: true, sortOrder: 0 },
@@ -75,8 +75,8 @@ describe("LocationEditModal", () => {
 
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1));
+    const body = JSON.parse((putCalls(fetchMock)[0][1] as RequestInit).body as string);
     expect(body).toEqual({ locations: [] });
   });
 
@@ -105,8 +105,8 @@ describe("LocationEditModal", () => {
 
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1));
+    const body = JSON.parse((putCalls(fetchMock)[0][1] as RequestInit).body as string);
     // Coordinates now ride on the physical location row.
     const physical = body.locations.find((l: any) => l.kind === "PHYSICAL");
     expect(physical.latitude).toBe(38.7223);

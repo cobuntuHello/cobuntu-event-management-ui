@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { EventTimestamps } from "../ui/event-timestamps";
-import { useUpdateEvent } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
 
 /**
  * Event times are stored UTC with the intended wall-clock timezone alongside
@@ -120,8 +120,9 @@ interface Props {
 }
 
 export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showToast }: Props) {
-  const updateEvent = useUpdateEvent();
   const t = useEventT("eventsUi.manageUi.dateTimeEditModal");
+  const tn = useEventT("eventsUi.manageUi.notifyAttendees");
+  const flow = useSaveWithNotify(communityTag, event.id);
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
   const tz = event.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -151,14 +152,40 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
             startDate: dateTimeToUTC(startDate!, startTime, timezone),
             endDate: dateTimeToUTC(endDate!, endTime, timezone),
           };
-      await updateEvent(communityTag, event.id, { ...schedule, timezone });
-      showToast(t("updated"));
+      // Asks "tell your attendees?" first when people are registered: a new
+      // date or time is exactly what they need to hear about.
+      const outcome = await flow.save({ ...schedule, timezone });
+      if (outcome === "saved") {
+        showToast(t("updated"));
+        onSaved();
+      }
+    } catch (err: any) {
+      showToast(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirm(notify: boolean) {
+    const count = flow.pending?.preview.recipients.total ?? 0;
+    setSaving(true);
+    try {
+      await flow.confirm(notify);
+      showToast(notify ? tn("savedAndEmailing", { count }) : t("updated"));
       onSaved();
     } catch (err: any) {
       showToast(err.message);
     } finally {
       setSaving(false);
     }
+  }
+
+  if (flow.pending) {
+    return (
+      <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
+        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
+      </ModalShell>
+    );
   }
 
   return (
