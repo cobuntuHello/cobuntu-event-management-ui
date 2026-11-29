@@ -26,7 +26,7 @@ import {
 } from "@cobuntu/event-management-ui";
 import { getEventStatus, apiBase, authHeaders } from "../helpers";
 import { useEventManagementConfig } from "../../config";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan, useCanEdit } from "../../lib/manageAccess";
 import { OverviewActionCards } from "./OverviewActionCards";
 import type { RenderShareQr } from "../../components/ShareModal";
 
@@ -72,15 +72,39 @@ interface Props {
 export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr }: Props) {
   const router = useRouter();
   const canEdit = useCanEdit();
+  /*
+   * Item roles: each action answers to its own capability (the backend's
+   * gates): Settings and Duplicate 'details', a new group chat 'guests',
+   * publishing, private hire and add-ons 'publish', Delete 'owner'. Share
+   * changes nothing and is always open.
+   */
+  const canDetails = useCan("details");
+  const canPublish = useCan("publish");
+  const canGuests = useCan("guests");
+  const canDelete = useCan("owner");
   const [modal, setModalState] = useState<ActionModal>(null);
   const [drawerOpen, setDrawerOpenState] = useState(false);
 
+  const allowedModal = (v: ActionModal): boolean => {
+    switch (v) {
+      case null:
+      case "share": return true;
+      case "duplicate": return canDetails;
+      case "groupChat": return canGuests;
+      case "delete": return canDelete;
+      case "publish":
+      case "unpublish":
+      case "privateHire":
+      case "eventAddons": return canPublish;
+      default: return canEdit;
+    }
+  };
   const setModal = (v: ActionModal) => {
-    if (!canEdit && v !== null && v !== "share" && v !== "duplicate") return;
+    if (!allowedModal(v)) return;
     setModalState(v);
   };
   const setDrawerOpen = (v: boolean) => {
-    if (!canEdit && v) return;
+    if (!canDetails && v) return;
     setDrawerOpenState(v);
   };
 
@@ -134,6 +158,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
       <OverviewActionCards
         canConfigureSettings
         readOnly={!canEdit}
+        roleCan={{ settings: canDetails, duplicate: canDetails, createChat: canGuests, publish: canPublish, delete: canDelete }}
         isPublished={isPublished}
         isEventPast={!!status.isPast}
         isEventLive={!!status.isLive}

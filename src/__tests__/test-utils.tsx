@@ -31,6 +31,17 @@ export function renderWithConfig(
  * URL+method. Unrecognized requests reject loudly so tests don't pass
  * by accident.
  */
+/**
+ * The PUT requests a fetch mock received, in order. The field editors ask for
+ * an "event updated" email preview (a POST) before they save, so the save is
+ * no longer necessarily the first request.
+ */
+export function putCalls(fn: ReturnType<typeof vi.fn>): Array<[string, RequestInit | undefined]> {
+  return (fn.mock.calls as Array<[string, RequestInit | undefined]>).filter(
+    ([, init]) => (init?.method || "GET").toUpperCase() === "PUT",
+  );
+}
+
 export function mockFetch(routes: Array<{
   method?: string;
   url: string | RegExp;

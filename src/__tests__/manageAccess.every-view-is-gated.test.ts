@@ -103,9 +103,11 @@ describe("read-only coverage across the manage views", () => {
       );
     }
 
+    // useCan("<capability>") is the item-roles form of the same gate: it asks
+    // the viewer's role AND still answers no when the page is read-only.
     expect(
-      /useCanEdit\s*\(/.test(src),
-      `${file} can write but never calls useCanEdit(). A carrying community's leader `
+      /useCanEdit\s*\(|useCan\s*\(\s*"/.test(src),
+      `${file} can write but never calls useCanEdit() or useCan("…"). A carrying community's leader `
       + `would be able to change a host's event from this view. Gate the opener, or `
       + `add the file to READ_ONLY_BY_NATURE with the reason.`,
     ).toBe(true);

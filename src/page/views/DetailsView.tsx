@@ -25,7 +25,7 @@ import { EventImagesDialog } from "../../components/EventImagesDialog";
 import { EventCard } from "../sections/EventCard";
 import { DescriptionSection } from "../sections/DescriptionSection";
 import { DonationsSummaryCard } from "../../components/DonationsSummaryCard";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 // feat/manage-event-restructure / attendees-unified: the
 // AttendeesAndInvitationsSection moved to the new Attendees tab.
@@ -77,11 +77,14 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
    * somebody in a dialog they can no longer dismiss would be a worse bug than
    * the one this fixes.
    */
-  const canEdit = useCanEdit();
+  // Item roles: the fields are 'details', the price is 'pricing' (Owner,
+  // Co-host and Editor hold both; Door and Viewer neither).
+  const canEdit = useCan("details");
+  const canPrice = useCan("pricing");
   const setModal: typeof setModalState = (v) => {
     // Every modal here edits a field, so all stay shut when read-only (T-370).
     // Share and duplicate moved to the actions bar above the tabs.
-    if (!canEdit && v !== null) return;
+    if (v === "price" ? !canPrice : !canEdit && v !== null) return;
     setModalState(v);
   };
   const setBannerCropOpen: typeof setBannerCropOpenState = (v) => {

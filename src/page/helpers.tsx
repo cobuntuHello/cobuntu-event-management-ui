@@ -80,6 +80,27 @@ export function formatEventDate(dateStr: string | null) {
   return new Date(dateStr).toLocaleDateString(eventDateLocale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
+/**
+ * A day with its year, in the host's language: "12 Nov 2026", "12 nov 2026".
+ * The same day-month-year look as a product's buyer rows. Built from parts
+ * because pt-PT's own short form is all digits ("12/11/2026"). A locale whose
+ * short month is itself a number (Japanese "11月") keeps its native form.
+ * Empty for a missing or unreadable date.
+ */
+export function formatShortDate(dateStr: string | null | undefined) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const locale = eventDateLocale();
+  const month = new Intl.DateTimeFormat(locale, { month: "short" }).format(d).replace(/\.$/, "");
+  if (/\d/.test(month)) {
+    return d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  }
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric" }).format(d);
+  const year = new Intl.DateTimeFormat(locale, { year: "numeric" }).format(d);
+  return `${day} ${month} ${year}`;
+}
+
 /** The locale's own clock: "12:30 PM" in English, "12:30" in Portuguese. */
 export function formatEventTime(dateStr: string | null) {
   if (!dateStr) return "";

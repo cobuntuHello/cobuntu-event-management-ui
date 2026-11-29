@@ -5,7 +5,7 @@ import { Megaphone, Mail, MessageCircle, X, Send, ChevronLeft, ChevronRight } fr
 import { getEventManagementConfig, useEventManagementConfig } from "../../config";
 import { EmptyState } from "@cobuntu/management-ui-shared";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { apiBase } from "../helpers";
 import { useEventT, getEventT } from "../../create-wizard/i18n";
 
@@ -85,7 +85,7 @@ export function UpdatesView({ communityTag, eventId, showToast }: Props) {
    * the same reason AgendaView was -- it opens its composer directly rather
    * than through the shared modal state.
    */
-  const canEdit = useCanEdit();
+  const canEdit = useCan("guests");
   const setComposeOpen: typeof setComposeOpenState = (v) => {
     if (!canEdit && v !== false) return;
     setComposeOpenState(v);

@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { PersonPickerModal, userIdsOf, type Recipient } from "@cobuntu/management-ui-shared";
+import { roleKey, roleOptions, type AssignableEventRole } from "./eventRoles";
 
 /**
  * Add a community member as a host of an event.
@@ -51,6 +53,12 @@ export interface AddMemberAsHostModalProps {
     open: boolean;
     onClose: () => void;
     onAdded: (member: Member) => void;
+    /**
+     * Item roles: step two picks what they can do (Co-host, Editor, Door and
+     * guests, Viewer) and the role goes with the add. Off on an older API,
+     * which only knows Co-hosts.
+     */
+    withRoles?: boolean;
 }
 
 export function AddMemberAsHostModal({
@@ -60,10 +68,16 @@ export function AddMemberAsHostModal({
     open,
     onClose,
     onAdded,
+    withRoles = false,
 }: AddMemberAsHostModalProps) {
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.addMemberAsHostModal");
+    const tr = useEventT("eventsUi.manageUi.itemRoles");
     const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
+    // Co-host first: what "add a host" meant before roles, so it is the default.
+    const [role, setRole] = useState<AssignableEventRole>("CO_HOST");
+    // The modal stays mounted between opens: start each add from Co-host again.
+    useEffect(() => { if (open) setRole("CO_HOST"); }, [open]);
 
     async function addHost(recipients: Recipient[]) {
         /* Single-pick, so the list holds exactly one — a host is added one at
@@ -76,7 +90,7 @@ export function AddMemberAsHostModal({
         const res = await fetch(`${config.apiBaseUrl}/api/events/${eventId}/hosts`, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...config.authHeaders() },
-            body: JSON.stringify({ userId }),
+            body: JSON.stringify(withRoles ? { userId, role } : { userId }),
         });
         if (res.ok) return;
 
@@ -117,7 +131,7 @@ export function AddMemberAsHostModal({
                 unknown: tx("unknown"),
                 consequencesTitle: tx("consequencesTitle"),
                 stepOne: tx("stepOne"),
-                stepTwo: tx("stepTwo"),
+                stepTwo: withRoles ? tx("stepRole") : tx("stepTwo"),
                 back: tx("back"),
                 cancel: tx("cancel"),
                 confirm: tx("confirm"),
@@ -133,14 +147,23 @@ export function AddMemberAsHostModal({
                 clearAll: tx("clearAll"),
                 remove: (name: string) => tx("remove", { name }),
             }}
-            stepTwo={{
-                kind: "consequences",
-                items: [
-                    tx("consequence1"),
-                    tx("consequence2"),
-                    tx("consequence3"),
-                ],
-            }}
+            stepTwo={withRoles
+                ? {
+                    kind: "choice",
+                    label: tr("whatCanTheyDo"),
+                    options: roleOptions(tr, "card"),
+                    value: role,
+                    onChange: (v) => setRole(v as AssignableEventRole),
+                    confirmLabel: tr(roleKey("addAs", role)),
+                }
+                : {
+                    kind: "consequences",
+                    items: [
+                        tx("consequence1"),
+                        tx("consequence2"),
+                        tx("consequence3"),
+                    ],
+                }}
             multiple={false}
             onConfirm={addHost}
             /* The prop's own contract is one Member, and it stays that way:

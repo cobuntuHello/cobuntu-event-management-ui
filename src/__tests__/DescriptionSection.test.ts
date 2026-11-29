@@ -90,7 +90,8 @@ describe("permissions and read-only", () => {
         // A carrying community's leader can see a host's event and must not
         // rewrite it. One gate, so the two surfaces cannot disagree.
         expect(section).toContain('from "../../lib/manageAccess"');
-        expect(section).toContain("const canEdit = useCanEdit();");
+        // Item roles: the description is the event's details.
+        expect(section).toContain('const canEdit = useCan("details");');
     });
 
     it("saves nothing and shows no status when the viewer cannot edit", () => {

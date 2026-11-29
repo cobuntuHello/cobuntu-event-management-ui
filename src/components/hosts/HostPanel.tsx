@@ -8,6 +8,8 @@ import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import type { ViewKey } from "../../page/sections/SectionsNav";
 import { BRAND, PAGE_BG, TEXT, HAIRLINE, HAIRLINE_SOFT, pill, tone } from "../manageTable";
 import type { Host } from "./HostChip";
+import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption } from "@cobuntu/management-ui-shared";
+import { capabilityLists, roleKey, type AssignableEventRole, type EventItemRole } from "./eventRoles";
 
 /**
  * One host, opened: who they are, how to reach them, what they can do here,
@@ -54,14 +56,27 @@ export interface HostPanelProps {
   onMessage?: () => void;
   /** Their public profile. Absent: no View profile link. */
   profileUrl?: string | null;
+  /**
+   * Item roles. Their role on this event; absent on an older API, where the
+   * panel shows the old "Full access" block.
+   */
+  itemRole?: EventItemRole;
+  /** The four roles, worded for an event. */
+  roleOptions?: ItemRoleOption[];
+  /** Change their role. Absent: the role shows, read-only (only the Owner and Co-hosts change roles). */
+  onChangeRole?: (role: AssignableEventRole) => void;
+  /** The "What each role can do" help page. */
+  helpUrl?: string | null;
 }
 
 export function HostPanel({
   host, onClose, isOwner, isSelf, hasAttendance, canRemove, onConfirmRemove,
   removing, error, communityName, hostViews, onMessage, profileUrl,
+  itemRole, roleOptions, onChangeRole, helpUrl,
 }: HostPanelProps) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.hostPanel");
+  const tr = useEventT("eventsUi.manageUi.itemRoles");
   const tc = useEventT("eventsUi.manageUi.confirmRemoveHostModal");
   const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
   const titleId = useId();
@@ -119,7 +134,25 @@ export function HostPanel({
 
   const name = host.user.name || tx("unknown");
   const usertag = host.user.usertag;
-  const roleLine = isOwner ? tx("ownerLine") : tx("coHostLine");
+  const roleLine = isOwner
+    ? tx("ownerLine")
+    : itemRole ? tr("roleOnEvent", { role: tr(roleKey("role", itemRole)) }) : tx("coHostLine");
+
+  /*
+   * Item roles: what their role changes, limited to the tabs this page gives
+   * (a capability whose tab the host app does not render is not claimed, the
+   * same rule as the old Access list below).
+   */
+  const TAB_OF: Record<string, ViewKey | null> = {
+    details: "details", pricing: "pricing", agenda: "agenda", reviews: "reviews",
+    guests: "attendees", gifts: "attendees", affiliates: "referrals", team: "hosts",
+    publish: null, refunds: null,
+  };
+  const onPage = (cap: string) => {
+    const v = TAB_OF[cap];
+    return v === null || v === undefined || hostViews.includes(v);
+  };
+  const roleLists = itemRole && !isOwner ? capabilityLists(tr, itemRole, onPage) : null;
 
   /*
    * What a host can do HERE, from the tabs this page actually gives a host.
@@ -231,6 +264,39 @@ export function HostPanel({
             </div>
           )}
 
+          {itemRole ? (
+            <div className="flex flex-col gap-4">
+              {isOwner ? (
+                <p className="text-[13px] leading-relaxed" style={{ color: tone(64) }}>{tr("ownerEverything")}</p>
+              ) : (
+                <>
+                  {roleOptions && (
+                    <ItemRoleRadioList
+                      label={tr("roleLabel")}
+                      options={roleOptions}
+                      value={itemRole}
+                      disabled={!onChangeRole || removing}
+                      onChange={(v) => onChangeRole?.(v as AssignableEventRole)}
+                    />
+                  )}
+                  {roleLists && (
+                    <ItemRoleCapabilityList
+                      title={tr("canTitle")}
+                      can={roleLists.can}
+                      cannot={roleLists.cannot}
+                      cannotLabel={tr("cannotLabel")}
+                      note={tr("seesEverything")}
+                    />
+                  )}
+                </>
+              )}
+              {helpUrl && (
+                <a href={helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: BRAND }}>
+                  {tr("whatEachRoleDoes")}
+                </a>
+              )}
+            </div>
+          ) : (
           <section aria-label={tx("fullAccess")} className="overflow-hidden rounded-2xl border" style={{ borderColor: HAIRLINE }}>
             <div className="flex items-center gap-3 px-4 py-3.5" style={{ borderBottom: `1px solid ${HAIRLINE_SOFT}` }}>
               <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: brandTint, color: BRAND }}>
@@ -250,6 +316,7 @@ export function HostPanel({
               ))}
             </ul>
           </section>
+          )}
 
           {error && <p role="alert" className="text-[12.5px] text-red-600">{error}</p>}
 

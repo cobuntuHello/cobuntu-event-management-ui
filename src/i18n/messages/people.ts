@@ -73,6 +73,8 @@ export const PEOPLE_MESSAGES_EN = {
         complimentary: "Complimentary",
         // A companion place: an extra ticket somebody bought for another person.
         boughtBy: "Bought by {buyer}",
+        // When the person got their place (bought, added, gifted or signed up). Host view only.
+        registeredOn: "Registered {date}",
         confirmed: "Confirmed",
         refundTitle: "Refund this attendee",
         refundTitlePastWindow: "Refund this attendee (past standard window)",
@@ -374,15 +376,79 @@ export const PEOPLE_MESSAGES_EN = {
         cancel: "Cancel",
         removing: "Removing…",
       },
+      /*
+       * Item roles (backend docs/features/item-roles.md): the event's team.
+       * The creator is the Owner; everyone else holds one of four roles.
+       * Shared by the hosts list, a host's panel and Add a host.
+       */
+      itemRoles: {
+        roleOwner: "Owner",
+        roleCoHost: "Co-host",
+        roleEditor: "Editor",
+        rolePeople: "Door and guests",
+        roleViewer: "Viewer",
+        // Under the role in the hosts list.
+        subOwner: "Created it",
+        subCoHost: "Everything",
+        subEditor: "The event page",
+        subPeople: "The guest list",
+        subViewer: "Follows along",
+        // The role list in a host's panel.
+        bodyCoHost: "Everything on this event, except payouts, refunds and deleting it.",
+        bodyEditor: "The event page: details, pricing, agenda, and review replies.",
+        bodyPeople: "The guest list: add, invite, approve, check in, gifts.",
+        bodyViewer: "Reads every tab, the ledger included. Changes nothing.",
+        // The same, shorter, on the cards in Add a host.
+        cardCoHost: "Everything but payouts.",
+        cardEditor: "The event page and reviews.",
+        cardPeople: "The guest list and check-in.",
+        cardViewer: "Reads everything, changes nothing.",
+        // What a role can change, in the panel.
+        capDetails: "Details and photos",
+        capPricing: "Pricing and tickets",
+        capAgenda: "Agenda",
+        capReviews: "Reply to reviews",
+        capGuests: "Guests and invites",
+        capGifts: "Gifts",
+        capAffiliates: "Affiliate links",
+        capPublish: "Publishing and visibility",
+        capTeam: "Hosts and roles",
+        capRefunds: "Refunds",
+        roleLabel: "Role",
+        canTitle: "What this role can change",
+        cannotLabel: "Not included:",
+        seesEverything: "Sees every tab, the ledger included. The role only decides what they can change.",
+        ownerEverything: "Everything, including the payouts, refunds and deleting the event. The owner's role can't be changed.",
+        // "Editor on this event", under the name in a host's panel.
+        roleOnEvent: "{role} on this event",
+        whatEachRoleDoes: "What each role can do",
+        // After a role change, with Undo.
+        toastNowCoHost: "{name} is now a Co-host",
+        toastNowEditor: "{name} is now an Editor",
+        toastNowPeople: "{name} now runs Door and guests",
+        toastNowViewer: "{name} is now a Viewer",
+        undo: "Undo",
+        dismiss: "Dismiss",
+        changeFailed: "Couldn't change the role. Try again.",
+        ownerImmutable: "The owner's role can't be changed.",
+        // Add a host: the role step and its button.
+        whatCanTheyDo: "What can they do here?",
+        addAsCoHost: "Add as Co-host",
+        addAsEditor: "Add as Editor",
+        addAsPeople: "Add as Door and guests",
+        addAsViewer: "Add as Viewer",
+      },
       addMemberAsHostModal: {
         errChoose: "Choose a person first.",
         errAlreadyHost: "This person is already a host.",
         errNoPermission: "You don't have permission to add hosts on this event.",
         errNotFound: "That account no longer exists.",
         errFailed: "Failed ({status})",
-        title: "Add a co-host",
+        title: "Add a host",
+        // The role step's breadcrumb, once a person is picked.
+        stepRole: "Role",
         searchSubtitle: "Members of this community are listed. Search to find anyone else with a Cobuntu account.",
-        pickedSubtitle: "They'll appear in the hosts list and can manage the event.",
+        pickedSubtitle: "Pick what they can do here. You can change it later.",
         searchPlaceholder: "Search by name or @usertag",
         emptyHint: "No members to show.",
         searching: "Searching…",
@@ -414,6 +480,8 @@ export const PEOPLE_MESSAGES_EN = {
         failedToRemove: "Failed to remove host",
         title: "Hosts",
         subtitleOpen: "People who can manage this event. Open someone to see what they can do.",
+        // For the Owner and Co-hosts, who can change roles.
+        subtitleChange: "People who can manage this event. Open someone to change what they can do.",
         promoteAttendee: "Promote attendee",
         addHost: "Add host",
         // Column header of the list (desktop), and the role words in it.
@@ -425,7 +493,7 @@ export const PEOPLE_MESSAGES_EN = {
         you: "You",
         emptyTitle: "No hosts assigned",
         emptyBodyUserOwned: "This event needs a creator-host.",
-        emptyBodyCommunity: "Anyone with the manage-events role can still manage it.",
+        emptyBodyCommunity: "Whoever creates an event is its Owner and adds the rest of the team.",
         loading: "Loading hosts…",
       },
       // The panel a host row opens (side panel on desktop, bottom sheet on a phone).
@@ -468,6 +536,7 @@ export const PEOPLE_MESSAGES_EN = {
         hostPromoted: "{actor} promoted {target} from attendee to host",
         hostRemoved: "{actor} removed {target} as a host",
         hostDemoted: "{actor} demoted {target} from host back to attendee",
+        hostRoleChanged: "{actor} changed {target}'s role",
         hostsUpdated: "{actor} updated hosts",
         eventCreated: "{actor} created the event",
         eventUpdatedFields: "{actor} updated the event{fields}",

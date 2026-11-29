@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NameEditModal } from "../components/NameEditModal";
-import { renderWithConfig, mockFetch } from "./test-utils";
+import { renderWithConfig, mockFetch, putCalls } from "./test-utils";
 
 const event = { id: "evt-1", name: "Old name" };
 const baseProps = (overrides: any = {}) => ({
@@ -35,8 +35,8 @@ describe("NameEditModal", () => {
 
     await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [, init] = fetchMock.mock.calls[0];
+    expect(putCalls(fetchMock)).toHaveLength(1);
+    const [, init] = putCalls(fetchMock)[0];
     expect(JSON.parse(init?.body as string)).toEqual({ name: "New name" });
     expect(props.showToast).toHaveBeenCalledWith("Name updated");
   });
