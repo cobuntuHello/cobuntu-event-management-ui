@@ -224,8 +224,10 @@ describe("PricingView donations", () => {
     renderView();
     fireEvent.click(screen.getByText("toggle-donations"));
     fireEvent.click(screen.getByText("Save donations"));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const [url, init] = fetchMock.mock.calls[0];
+    // The view also reads the event's own sign-up form on mount (T-421), so
+    // find the donations write rather than assuming it is the first request.
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([, i]: any) => i?.method === "PUT")).toBe(true));
+    const [url, init] = fetchMock.mock.calls.find(([, i]: any) => i?.method === "PUT")!;
     expect(String(url)).toContain("/events/evt-1/donations");
     expect(init.method).toBe("PUT");
     vi.unstubAllGlobals();

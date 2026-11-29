@@ -463,7 +463,9 @@ export function draftTiersToCreatePayload(drafts: DraftTier[]): Record<string, u
       // Registration form staged before the event exists — written with the
       // tier in the same transaction. Omitted rather than sent empty: an
       // empty form would gate registration behind a form with no questions.
-      if (t.draftForm && t.draftForm.fields?.length) body.form = t.draftForm;
+      // Only a form of the ticket's OWN (T-421): a ticket on the event's form
+      // gets it from the create body's `sharedForm`, server-side.
+      if (tierFormMode(t) === "own" && t.draftForm && t.draftForm.fields?.length) body.form = t.draftForm;
 
       // Member (tier) pricing staged before the event exists — same rationale
       // as the form above: only the create payload can carry per-segment
@@ -474,4 +476,30 @@ export function draftTiersToCreatePayload(drafts: DraftTier[]): Record<string, u
 
       return body;
     });
+}
+
+/** A sign-up form as the builder stores it. */
+export type SignupForm = { fields: any[]; stepLabels?: string[] };
+
+/**
+ * What a ticket asks (T-421). An explicit choice wins; a ticket from before
+ * the event form existed asks its own form when it has one staged, and the
+ * event's otherwise (so a v1 draft with per-ticket forms keeps them).
+ */
+export function tierFormMode(t: Pick<DraftTier, "formMode" | "draftForm">): "event" | "own" {
+  if (t.formMode) return t.formMode;
+  return t.draftForm?.fields?.length ? "own" : "event";
+}
+
+/** "Name, Email, Dietary needs": the questions a form asks, for a row's summary. */
+export function formSummary(form: SignupForm | null | undefined): string {
+  return (form?.fields ?? [])
+    .filter((f) => f && f.type !== "SEPARATOR" && typeof f.label === "string" && f.label.trim())
+    .map((f) => f.label.trim())
+    .join(", ");
+}
+
+/** A form with at least one question, or null: an empty form asks nothing. */
+export function nonEmptyForm(form: SignupForm | null | undefined): SignupForm | null {
+  return form && Array.isArray(form.fields) && form.fields.length > 0 ? form : null;
 }

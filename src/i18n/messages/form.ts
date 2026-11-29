@@ -88,6 +88,12 @@ export const FORM_MESSAGES_EN = {
         signupForm: "Sign-up form",
         questions: "{count, plural, one {# question} other {# questions}}",
         notSet: "Not set",
+        // T-421: which form a ticket asks, and the event's own form row.
+        eventsForm: "Event form",
+        ownForm: "Its own form",
+        registrationForm: "Registration form",
+        registrationFormEmpty: "No questions yet. Every ticket asks it.",
+        registrationFormOwn: "{count, plural, one {{tickets} has its own} other {{tickets} have their own}}",
         status: "Status",
         published: "Published",
         draft: "Draft",

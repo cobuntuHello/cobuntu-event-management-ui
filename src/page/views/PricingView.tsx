@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronRight, ClipboardList } from "lucide-react";
+import { formSummary, type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
 import { theme, muted } from "../../shared/theme";
@@ -91,6 +92,9 @@ function Fact({ k, v, color }: { k: string; v: string; color?: string }) {
   );
 }
 
+/** The editor opened on the event's own sign-up form (T-421). */
+const EVENT_FORM = "__event_form__";
+
 export function PricingView({
   event,
   communityTag,
@@ -99,7 +103,7 @@ export function PricingView({
   showToast,
   sellerMemberPricing,
 }: PricingViewProps) {
-  /** Which tier's editor is open: a tier id, "__new__", or null. */
+  /** Which tier's editor is open: a tier id, "__new__", EVENT_FORM, or null. */
   const [editingTier, setEditingTier] = useState<string | null>(null);
 
   /*
@@ -177,6 +181,28 @@ export function PricingView({
 
   const tiers: any[] = Array.isArray(event?.tiers) ? event.tiers : [];
 
+  /*
+   * The event's own sign-up form (T-421): what it asks and which tickets have
+   * their own. Read again whenever the editor closes, since that is where it
+   * changes. null = not offered (an older core, or a reader who is not a
+   * host): the cards then say only whether a form is linked, as before.
+   */
+  const { authHeaders } = useEventManagementConfig();
+  const [shared, setShared] = useState<{ formData: SignupForm | null; ownFormTierIds: string[] } | null>(null);
+  useEffect(() => {
+    if (!canEdit || editingTier !== null || !eventId) return;
+    let cancelled = false;
+    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/shared-form`, { headers: authHeaders() })
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data || typeof data !== "object" || !("formData" in data)) return;
+        setShared({ formData: data.formData ?? null, ownFormTierIds: Array.isArray(data.ownFormTierIds) ? data.ownFormTierIds : [] });
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, editingTier, eventId, communityTag, apiBaseUrl]);
+
   const close = () => setEditingTier(null);
   const saved = () => {
     setEditingTier(null);
@@ -238,7 +264,11 @@ export function PricingView({
                   </div>
                   <div className="flex flex-wrap border-t border-zinc-100">
                     <Fact k={tx("capacity")} v={cap != null ? tx("spots", { count: cap }) : tx("unlimited")} />
-                    <Fact k={tx("signUpForm")} v={hasForm ? tx("linked") : tx("notSet")} />
+                    <Fact k={tx("signUpForm")} v={
+                      shared && shared.ownFormTierIds.includes(t.id) ? tx("ownForm")
+                        : shared?.formData ? tx("eventsForm")
+                          : hasForm ? tx("linked") : tx("notSet")
+                    } />
                     <Fact
                       k={tx("status")}
                       v={published ? tx("published") : tx("draft")}
@@ -279,6 +309,29 @@ export function PricingView({
           </svg>
           {tx("addTicketType")}
         </button>
+
+        {/* The event's own sign-up form (T-421), for the whole event. */}
+        {shared && (() => {
+          const own = tiers.filter((t: any) => shared.ownFormTierIds.includes(t.id)).map((t: any) => String(t.name ?? "").trim()).filter(Boolean);
+          return (
+            <button
+              type="button"
+              onClick={() => openTier(EVENT_FORM)}
+              className="mt-3 group w-full flex items-center gap-3 rounded-xl bg-zinc-50 border border-zinc-100 px-4 py-3 text-left cursor-pointer hover:bg-zinc-100 hover:border-zinc-200 transition-all duration-150"
+              data-testid="event-form-row"
+            >
+              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-200 text-zinc-600 shrink-0"><ClipboardList className="h-4 w-4" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold text-zinc-800">{tx("registrationForm")}</span>
+                <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
+                  {formSummary(shared.formData) || tx("registrationFormEmpty")}
+                  {own.length > 0 ? ` · ${tx("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
+            </button>
+          );
+        })()}
         </>
         )}
       </div>
@@ -345,8 +398,9 @@ export function PricingView({
           /* Straight to the tier's editor, skipping the modal's own list —
              the list is this page now. "__new__" appends a blank tier and
              opens it, which is what the wizard's Add does. */
-          openTierLocalId={editingTier === "__new__" ? undefined : editingTier}
+          openTierLocalId={editingTier === "__new__" || editingTier === EVENT_FORM ? undefined : editingTier}
           openNewTier={editingTier === "__new__"}
+          openEventForm={editingTier === EVENT_FORM}
           /* Member pricing: a community-owned event (the leaders' prices),
              or the host's own event with an open submission here (their
              discount for this community's members, see sellerMemberPricing).
