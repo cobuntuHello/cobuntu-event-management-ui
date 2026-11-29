@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DateTimeEditModal } from "../components/DateTimeEditModal";
-import { renderWithConfig, mockFetch } from "./test-utils";
+import { renderWithConfig, mockFetch, putCalls } from "./test-utils";
 
 const event = {
   id: "evt-1",
@@ -39,8 +39,8 @@ describe("DateTimeEditModal", () => {
     await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
     expect(props.showToast).toHaveBeenCalledWith("Date updated");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(putCalls(fetchMock)).toHaveLength(1);
+    const body = JSON.parse((putCalls(fetchMock)[0][1] as RequestInit).body as string);
     expect(body).toHaveProperty("startDate");
     expect(body).toHaveProperty("endDate");
     expect(body).toHaveProperty("timezone");
@@ -93,8 +93,8 @@ describe("DateTimeEditModal — timezone correctness", () => {
     const user = userEvent.setup();
     renderWithConfig(<DateTimeEditModal {...(props as any)} />);
     await user.click(screen.getByRole("button", { name: /^save$/i }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    return JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1));
+    return JSON.parse((putCalls(fetchMock)[0][1] as RequestInit).body as string);
   }
 
   it("round-trips an untouched event to the SAME instant it started at", async () => {
