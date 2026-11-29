@@ -375,6 +375,13 @@ export interface EventCreateWizardProps {
    */
   hideSteps?: CreateStepId[];
   /**
+   * TEJÁ 0.109.5: the event-wide rows on the pricing step. The event's own
+   * sign-up form, asked by every ticket that has none of its own (T-421), and
+   * the event's capacity shared by every ticket (T-422/T-440), both sent with
+   * the create. Off by default, so the wizard is exactly 0.109.4's.
+   */
+  eventWideRows?: boolean;
+  /**
    * Grey out Next while the host step on screen is invalid, instead of
    * letting it be pressed and answering with an error.
    *

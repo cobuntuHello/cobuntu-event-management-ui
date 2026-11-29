@@ -202,7 +202,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 };
 
 function WizardInner({
-  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false,
+  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false, eventWideRows = false,
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
   syncStepToUrl = true, onLocalResume,
 }: InnerProps) {
@@ -692,6 +692,15 @@ function WizardInner({
       // added while creating were lost on save (found 2026-11-10). Omitted
       // when empty, like the form's own emit.
       ...(d.valueLines && d.valueLines.length > 0 ? { valueLines: d.valueLines } : {}),
+      // EVENT-WIDE ROWS (TEJÁ 0.109.5, backport of T-440/T-421): the event's
+      // places and its own sign-up form, set on the pricing step when the host
+      // app turns `eventWideRows` on. "" clears the places. The form is
+      // omitted when it asks nothing; the server copies it onto every ticket
+      // sent without a form of its own.
+      ...(eventWideRows && d.eventCapacity !== undefined
+        ? { eventCapacity: d.eventCapacity.trim() === "" ? null : Number(d.eventCapacity) }
+        : {}),
+      ...(eventWideRows && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,
@@ -1007,6 +1016,7 @@ function WizardInner({
                 /* Re-mounted when the draft lands: the form seeds from initialData once. */
                 key={draftRow?.id ?? "fresh"}
                 page={step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
+                eventWideRows={eventWideRows}
                 membershipTiers={membershipTiers}
                 communityTag={communityTag}
                 categories={categories}

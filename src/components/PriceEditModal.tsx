@@ -38,10 +38,14 @@ import {
   fromSmallestUnit,
   isTierLocked,
   loadDonationFromEvent,
+  nonEmptyForm,
+  tierFormMode,
   toDisplay,
   validateDonation,
   validateTier,
+  type SignupForm,
 } from "./PriceEditModal/helpers";
+import { EventFormRow, EventFormView, eventFormCoverage } from "./PriceEditModal/EventFormSection";
 import { SortableTierRow } from "./PriceEditModal/TierRow";
 import { Switch, StepFade } from "./PriceEditModal/_primitives";
 import { type StepId } from "./PriceEditModal/steps";
@@ -153,9 +157,30 @@ export interface PriceEditModalProps {
   initialDraftTiers?: DraftTier[];
   /** Initial donation (from parent's form state). draftMode only. */
   initialDraftDonation?: DonationDraft;
+  /**
+   * draftMode only: the event's places as the create wizard holds them (v2,
+   * T-440). Present ("" = none) shows the Event capacity section while
+   * creating and returns the value through onDraftCommit; absent keeps the
+   * section hidden, as v1's wizard never sends it.
+   */
+  initialDraftEventCapacity?: string;
+  /**
+   * draftMode only: the event's sign-up form as the create wizard holds it
+   * (T-421; null = no questions yet). Present turns the event form on while
+   * creating: the "Registration form" row, and each ticket's "This ticket
+   * asks" choice. Returned through onDraftCommit. Absent keeps every form
+   * per ticket, as v1's wizard has it.
+   */
+  initialDraftSharedForm?: SignupForm | null;
   /** Called on Save in draftMode. Parent persists the result in its
    *  own form state. Modal then closes via onSaved. */
-  onDraftCommit?: (payload: { tiers: DraftTier[]; donation: DonationDraft }) => void;
+  onDraftCommit?: (payload: { tiers: DraftTier[]; donation: DonationDraft; eventCapacity?: string; sharedForm?: SignupForm | null }) => void;
+  /**
+   * Open straight on the event's sign-up form (T-421), from the form's
+   * "Registration form" row. Backing out closes the modal, as with
+   * `openTierLocalId`.
+   */
+  openEventForm?: boolean;
   /**
    * Open the modal straight on a tier's EDIT screen (Level 2), skipping the
    * list — the tier list now lives inline in the form. Pass the tapped tier's
@@ -199,10 +224,13 @@ export function PriceEditModal({
   draftMode,
   initialDraftTiers,
   initialDraftDonation,
+  initialDraftEventCapacity,
+  initialDraftSharedForm,
   onDraftCommit,
   openTierLocalId,
   openNewTier,
   focusMemberPricing,
+  openEventForm,
 }: PriceEditModalProps) {
   // `t` names a tier draft throughout this file, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.priceEditModal");
@@ -245,8 +273,26 @@ export function PriceEditModal({
   // Event capacity (T-422): the places all tickets share. null = not offered
   // here (create wizard, or the read failed): the card is hidden and nothing
   // is saved. `value` is as typed, "" = not set; `taken` is the floor.
-  const [eventCap, setEventCap] = useState<{ value: string; taken: number } | null>(null);
+  const [eventCap, setEventCap] = useState<{ value: string; taken: number } | null>(
+    // Creating (T-440, backported for TEJÁ 0.109.5): the wizard holds the
+    // event's places and passes them in; absent keeps the section hidden.
+    draftMode && initialDraftEventCapacity !== undefined ? { value: initialDraftEventCapacity, taken: 0 } : null,
+  );
   const [eventCapDirty, setEventCapDirty] = useState(false);
+
+  /*
+   * The event's own sign-up form (T-421): every ticket asks it unless it has
+   * its own. `eventFormOn` says whether that exists here: while creating, when
+   * the wizard passes its value; on a saved event, once its endpoint answers.
+   * A core without the endpoint 404s it, and the editor then stays per ticket
+   * exactly as before (the "Registration form" row of each ticket).
+   */
+  const [eventForm, setEventForm] = useState<SignupForm | null>(draftMode ? nonEmptyForm(initialDraftSharedForm) : null);
+  const [eventFormOn, setEventFormOn] = useState<boolean>(!!draftMode && initialDraftSharedForm !== undefined);
+  const [eventFormView, setEventFormView] = useState(false);
+  const sharedFormUrl = !draftMode && event?.id
+    ? `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/shared-form`
+    : null;
 
   // Three-level navigation state. Each non-null value escalates the
   // modal body to a "takeover" view:
@@ -264,7 +310,7 @@ export function PriceEditModal({
   // (edit screen) once drafts have loaded, once. `openedDirect` also tells the
   // Level-2 back action to CLOSE the modal (the list lives in the form) rather
   // than pop to the in-modal list.
-  const openedDirect = !!openTierLocalId || !!openNewTier;
+  const openedDirect = !!openTierLocalId || !!openNewTier || !!openEventForm;
   const jumpedRef = useRef(false);
   useEffect(() => {
     if (openTierLocalId && !loading && !jumpedRef.current) {
@@ -272,6 +318,14 @@ export function PriceEditModal({
       setActiveTier(openTierLocalId);
     }
   }, [openTierLocalId, loading]);
+
+  // Same jump, for the event's own form.
+  useEffect(() => {
+    if (openEventForm && !loading && eventFormOn && !jumpedRef.current) {
+      jumpedRef.current = true;
+      setEventFormView(true);
+    }
+  }, [openEventForm, loading, eventFormOn]);
 
   // Same jump, for a tier that does not exist yet. Guarded by the SAME
   // jumpedRef as above so the two can never both fire, and so a re-render
@@ -365,7 +419,7 @@ export function PriceEditModal({
     }
     (async () => {
       try {
-        const [tierRes, vatRes, capRes] = await Promise.all([
+        const [tierRes, vatRes, capRes, sharedRes] = await Promise.all([
           fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers`, { headers: authHeaders() }),
           // Seller VAT (backend docs/features/seller-vat.md). A failure only
           // hides the VAT section; it never blocks editing tiers.
@@ -374,7 +428,17 @@ export function PriceEditModal({
           // Event capacity: a failure only hides its card, like VAT.
           fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/capacity`, { headers: authHeaders() })
             .catch(() => null),
+          // The event's own form (T-421). A failure (or an older core) keeps
+          // every form per ticket, as before.
+          fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/shared-form`, { headers: authHeaders() })
+            .catch(() => null),
         ]);
+        const shared: { formData: SignupForm | null; ownFormTierIds?: string[] } | null =
+          sharedRes && sharedRes.ok ? await sharedRes.json().catch(() => null) : null;
+        if (shared && typeof shared === "object" && "formData" in shared) {
+          setEventFormOn(true);
+          setEventForm(nonEmptyForm(shared.formData));
+        }
         const tiers: Tier[] = tierRes.ok ? await tierRes.json() : [];
         const vat: VatOptions | null = vatRes && vatRes.ok ? await vatRes.json().catch(() => null) : null;
         setVatOptions(vat);
@@ -410,6 +474,10 @@ export function PriceEditModal({
               capacity: t.capacity != null ? String(t.capacity) : "",
               hasForm: fields.length > 0,
               formFieldCount: fields.length,
+              // T-421: a copy of the event's form, or a form of its own.
+              // A ticket with no form at all asks the event's (none yet).
+              formMode: formChecks[i]?.followsShared === true || fields.length === 0 ? "event" : "own",
+              savedForm: fields.length > 0 ? { fields, stepLabels: formChecks[i]?.formData?.stepLabels || [] } : null,
               salesCount: typeof t.salesCount === "number" ? t.salesCount : 0,
               priceMode: t.priceMode === "pwyw" ? "pwyw" : "fixed",
               pwywMin: t.pwywMinAmount != null ? fromSmallestUnit(t.pwywMinAmount, t.products.currency) : "",
@@ -838,7 +906,15 @@ export function PriceEditModal({
             .map((r) => buildUpsertBody(r, d.currency));
           return { ...d, draftMemberPricing: memberPricing.length ? memberPricing : null };
         });
-        onDraftCommit?.({ tiers: foldedDrafts, donation });
+        if (eventCap && eventCap.value.trim() !== "" && !(Number(eventCap.value) >= 1)) {
+          throw new Error(tx("eventCapacityInvalid"));
+        }
+        onDraftCommit?.({
+          tiers: foldedDrafts,
+          donation,
+          ...(initialDraftEventCapacity !== undefined && eventCap ? { eventCapacity: eventCap.value } : {}),
+          ...(initialDraftSharedForm !== undefined ? { sharedForm: eventForm } : {}),
+        });
         if (!opts.suppressFinalToast) showToast(tx("pricingSaved"));
         onSavedPending = true;
       } else {
@@ -1004,6 +1080,64 @@ export function PriceEditModal({
     return idx >= 0 ? idx : null;
   }
 
+  // ─── The event's own form (T-421) ──────────────────────────────────
+  // Where the builder returns to: the ticket it was opened from (its
+  // "Questions" row while it asks the event's form), else the list.
+  const [eventFormFrom, setEventFormFrom] = useState<string | null>(null);
+  function openEventFormView(fromTier: string | null) {
+    setEventFormFrom(fromTier);
+    setActiveStep(null);
+    setActiveTier(null);
+    setEventFormView(true);
+  }
+  function closeEventFormView() {
+    setEventFormView(false);
+    if (openEventForm) { onClose(); return; }
+    if (eventFormFrom) setActiveTier(eventFormFrom);
+    setEventFormFrom(null);
+  }
+  /** The event's form changed: tickets that ask it now ask the new one. */
+  function onEventFormChange(next: SignupForm | null) {
+    const form = nonEmptyForm(next);
+    setEventForm(form);
+    if (!draftMode) {
+      setDrafts((ds) => ds.map((d) => (d.id && tierFormMode(d) === "event"
+        ? { ...d, hasForm: !!form, formFieldCount: form?.fields.length ?? 0, savedForm: form }
+        : d)));
+    }
+  }
+  /**
+   * "This ticket asks": the event's form, or one of its own (which starts as
+   * a copy of the event's). While creating it is staged; on a saved ticket it
+   * is written at once, like the form builder's own edits.
+   */
+  async function chooseFormMode(localId: string, mode: "event" | "own") {
+    const d = drafts.find((x) => x.localId === localId);
+    if (!d || tierFormMode(d) === mode) return;
+    const copy = eventForm ? { fields: eventForm.fields.map((f) => ({ ...f })), stepLabels: eventForm.stepLabels ?? [] } : null;
+    const patch = (p: Partial<DraftTier>) => setDrafts((ds) => ds.map((x) => (x.localId === localId ? { ...x, ...p } : x)));
+    if (draftMode || !d.id) {
+      patch(mode === "own"
+        ? { formMode: "own", draftForm: d.draftForm?.fields?.length ? d.draftForm : copy }
+        : { formMode: "event" });
+      return;
+    }
+    try {
+      const res = mode === "event"
+        ? await fetch(`${apiBaseUrl}/api/communities/${communityTag}/tiers/${d.id}/form/follow-event`, { method: "PUT", headers: jsonHeaders() })
+        : copy
+          ? await fetch(`${apiBaseUrl}/api/communities/${communityTag}/tiers/${d.id}/form`, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(copy) })
+          : null;
+      if (res && !res.ok) throw new Error(String(res.status));
+      patch(mode === "event"
+        ? { formMode: "event", hasForm: !!eventForm, formFieldCount: eventForm?.fields.length ?? 0, savedForm: eventForm }
+        : { formMode: "own", hasForm: !!copy, formFieldCount: copy?.fields.length ?? 0, savedForm: copy });
+    } catch {
+      showToast(tx("formModeFailed"));
+    }
+  }
+  const coverage = eventFormCoverage(visible, tierFormMode);
+
   // ─── Header model — ONE title + ONE subtitle per level, plus a
   // breadcrumb trail so the user always knows where they are and can hop
   // back. Previously each surface rendered its own heading (modal title +
@@ -1017,8 +1151,9 @@ export function PriceEditModal({
   //   L3 (step):      breadcrumb [Pricing tiers › {tier}] · title =
   //                   STEP_TITLES[step] · subtitle = STEP_SUBTITLES[step].
   const tierName = activeDraft?.name?.trim() || tx("untitledTier");
-  const title =
-    activeDraft && activeStep
+  const title = eventFormView
+    ? tx("eventFormTitle")
+    : activeDraft && activeStep
       ? tx(`stepTitle_${activeStep}`)
       : activeDraft
         ? tierName
@@ -1027,8 +1162,9 @@ export function PriceEditModal({
           : visible.length === 1
             ? tx("editPricing")
             : tx("pricingTiers");
-  const subtitle =
-    activeDraft && activeStep
+  const subtitle = eventFormView
+    ? tx("eventFormSubtitle")
+    : activeDraft && activeStep
       ? tx(`stepSubtitle_${activeStep}`)
       : activeDraft
         ? tx("tierSubtitle")
@@ -1037,6 +1173,10 @@ export function PriceEditModal({
   // Breadcrumb segments — each is clickable except the last (current
   // level). L1 has none. Clicking a crumb pops navigation back to it.
   const crumbs: Array<{ label: string; onClick?: () => void }> = [];
+  if (eventFormView && !openEventForm) {
+    const from = eventFormFrom ? drafts.find((d) => d.localId === eventFormFrom) : null;
+    crumbs.push({ label: from ? (from.name.trim() || tx("untitledTier")) : tx("pricingTiers"), onClick: closeEventFormView });
+  }
   if (activeDraft) {
     // When opened directly on a tier (list lives in the form), the tier edit
     // screen is the root — no "Pricing tiers" crumb. From a sub-step, the only
@@ -1112,9 +1252,21 @@ export function PriceEditModal({
       <div className="emui-modal-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 -mx-2">
       {/* Cross-fade between levels/steps. Keyed on the current view so
           each navigation re-mounts and animates in (see StepFade). */}
-      <StepFade stepKey={`${activeTier ?? "list"}:${activeStep ?? "hub"}:${loading ? "loading" : "ready"}`}>
+      <StepFade stepKey={`${eventFormView ? "event-form" : activeTier ?? "list"}:${activeStep ?? "hub"}:${loading ? "loading" : "ready"}`}>
       {loading ? (
         <div className="py-12 text-center text-[13px] text-zinc-400">{tx("loading")}</div>
+      ) : eventFormView ? (
+        // The event's own form (T-421): its builder, with who asks it.
+        <EventFormView
+          form={eventForm}
+          following={coverage.following}
+          own={coverage.own}
+          communityTag={communityTag}
+          showToast={showToast}
+          draftMode={!!draftMode}
+          formUrl={sharedFormUrl}
+          onChange={onEventFormChange}
+        />
       ) : activeDraft && activeStep ? (
         // Level 3: step takeover. Hides everything else — siblings,
         // Add Tier, Donations are all gone. Footer Back returns to L2.
@@ -1164,6 +1316,14 @@ export function PriceEditModal({
           publishToggling={publishToggling}
           draftMode={draftMode}
           sharedRoom={sharedRoom}
+          /* T-421: what this ticket asks. Not on a ticket the manage page has
+             not saved yet: it asks the event's form once it exists. */
+          eventForm={eventFormOn && (draftMode || activeDraft.id) ? {
+            form: eventForm,
+            mode: tierFormMode(activeDraft),
+            onChooseMode: (mode) => { void chooseFormMode(activeDraft.localId, mode); },
+            onOpenEventForm: () => openEventFormView(activeDraft.localId),
+          } : null}
         />
       ) : (
         // Level 1: default tier list. Add tier + Donations + Save.
@@ -1213,9 +1373,15 @@ export function PriceEditModal({
             <div className="h-px flex-1 bg-zinc-100" />
           </div>
 
+          {/* The event's own sign-up form (T-421): asked by every ticket that
+              has none of its own. Event-wide, so it lives here. */}
+          {eventFormOn && (
+            <EventFormRow form={eventForm} ownNames={coverage.own} onOpen={() => openEventFormView(null)} />
+          )}
+
           {/* Event capacity (T-422): the places all tickets share. Event-wide,
               so it lives here with Donations, never inside a tier. */}
-          {eventCap && !draftMode && (
+          {eventCap && (!draftMode || initialDraftEventCapacity !== undefined) && (
             <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-4">
               <EventCapacitySection
                 value={eventCap.value}
@@ -1263,7 +1429,7 @@ export function PriceEditModal({
         </div>
       )}
       <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
-        {activeDraft && activeStep ? (
+        {eventFormView || (activeDraft && activeStep) ? (
           // Drill-in sub-step (Sales window / Registration form): Back is
           // right-aligned beside Save (rendered below, after the slot), so the
           // left stays clear for the form builder's "+ Question" action.
@@ -1334,7 +1500,16 @@ export function PriceEditModal({
         <div ref={setFooterSlot} className="contents" />
         {/* Drill-in sub-step: Back sits right, beside Save, with a muted bg
             (a secondary action) rather than a left-aligned ghost button. */}
-        {activeDraft && activeStep && (
+        {eventFormView && (
+          <button
+            type="button"
+            onClick={closeEventFormView}
+            className="px-4 py-2 text-[13px] font-medium text-zinc-700 bg-zinc-100 rounded-lg hover:bg-zinc-200 cursor-pointer transition-colors"
+          >
+            {tx("back")}
+          </button>
+        )}
+        {!eventFormView && activeDraft && activeStep && (
           <button
             type="button"
             onClick={() => setActiveStep(null)}

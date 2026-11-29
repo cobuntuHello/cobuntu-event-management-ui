@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, Calendar, ClipboardList, Lock, Eye, EyeOff, Info } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Calendar, ClipboardList, Lock, Eye, EyeOff, Info, Ticket } from "lucide-react";
+import { formSummary, type SignupForm } from "./helpers";
 import { Eyebrow, StepInput, StepTextarea, Stepper, Switch } from "./_primitives";
 import { TIER_NAME_MAX, TIER_DESCRIPTION_MAX, type DraftTier, type VatOptions } from "./types";
 import { VatSection } from "./VatSection";
@@ -40,6 +41,17 @@ export interface TierEditViewProps {
    * the host sees both limits apply. Absent in the create wizard.
    */
   sharedRoom?: { capacity: number; left: number } | null;
+  /**
+   * The event's own sign-up form (T-421), when the event has one to offer:
+   * the ticket then asks either it or a form of its own ("This ticket asks").
+   * Absent or null keeps the per-ticket "Registration form" row, as before.
+   */
+  eventForm?: {
+    form: SignupForm | null;
+    mode: "event" | "own";
+    onChooseMode: (mode: "event" | "own") => void;
+    onOpenEventForm: () => void;
+  } | null;
 }
 
 /** A settings row in the Advanced group — opens a sub-screen (Level 3). */
@@ -82,6 +94,7 @@ export function TierEditView({
   draftMode,
   vatOptions,
   sharedRoom,
+  eventForm,
 }: TierEditViewProps) {
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.tierEditView");
@@ -211,6 +224,7 @@ export function TierEditView({
             value={t.autoScheduleEnabled ? tx("scheduled") : tx("alwaysOn")}
             onClick={() => onEnterStep("config")}
           />
+          {!eventForm && (
           <AdvancedRow
             icon={<ClipboardList className="h-[17px] w-[17px]" />}
             label={tx("registrationForm")}
@@ -225,8 +239,16 @@ export function TierEditView({
             value={fieldCountLabel}
             onClick={() => onEnterStep("form")}
           />
+          )}
         </div>
       </div>
+
+      {/* Sign-up form (T-421): this ticket asks the event's form, or one of
+          its own that replaces it for this ticket only. The questions row
+          opens whichever it asks. */}
+      {eventForm && (
+        <SignupFormSection t={t} eventForm={eventForm} onEnterStep={onEnterStep} />
+      )}
 
       {/* Availability — the publish switch, with an explanation. Was a bare
           switch in the modal footer. */}
@@ -275,6 +297,53 @@ export function TierEditView({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The ticket's "Sign-up form" section, when the event has its own form. */
+function SignupFormSection({
+  t,
+  eventForm,
+  onEnterStep,
+}: {
+  t: DraftTier;
+  eventForm: NonNullable<TierEditViewProps["eventForm"]>;
+  onEnterStep: (step: StepId) => void;
+}) {
+  const tx = useEventT("eventsUi.manageUi.tierEditView");
+  const own = eventForm.mode === "own";
+  const ownForm = t.id ? t.savedForm : t.draftForm;
+  const summary = formSummary(own ? ownForm : eventForm.form);
+  return (
+    <div>
+      <Eyebrow help={tx("signupFormHelp")}>{tx("signupForm")}</Eyebrow>
+      <div className="mt-1.5 rounded-2xl ring-1 ring-zinc-100 divide-y divide-zinc-100 overflow-hidden">
+        <div className="w-full flex items-center gap-3 px-4 py-2.5">
+          <span className="text-zinc-400 shrink-0"><Ticket className="h-[17px] w-[17px]" /></span>
+          <span className="text-sm flex-1 text-zinc-700">{tx("ticketAsks")}</span>
+          {/* A native select styled as the canvas's pill: two choices, the
+              phone's own picker, and nothing to portal out of the modal. */}
+          <span className="relative shrink-0">
+            <select
+              value={eventForm.mode}
+              onChange={(e) => eventForm.onChooseMode(e.target.value === "own" ? "own" : "event")}
+              aria-label={tx("ticketAsks")}
+              className="h-11 appearance-none rounded-lg bg-zinc-100 pl-3 pr-8 text-[13.5px] font-medium text-zinc-800 cursor-pointer border-0 outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
+            >
+              <option value="event">{tx("eventsForm")}</option>
+              <option value="own">{tx("ownForm")}</option>
+            </select>
+            <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+          </span>
+        </div>
+        <AdvancedRow
+          icon={<ClipboardList className="h-[17px] w-[17px]" />}
+          label={tx("questions")}
+          value={summary || tx("noQuestions")}
+          onClick={() => (own ? onEnterStep("form") : eventForm.onOpenEventForm())}
+        />
+      </div>
     </div>
   );
 }
