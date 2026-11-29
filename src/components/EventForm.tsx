@@ -44,6 +44,7 @@ import { InfoBanner, DismissibleTipBanner } from "../create-wizard/banners";
 import { useEventT } from "../create-wizard/i18n";
 import {
   AccessAxisControl,
+  AccessSummaryCard,
   toTierAccessValue,
   fromTierAccessValue,
   ceilingFor,
@@ -414,7 +415,14 @@ interface EventFormProps {
    * (visibility) is unaffected — it stays gated by `hideVisibility` and, in the
    * wizard, lives on its own access step.
    */
-  page?: "listing" | "commerce" | "settings" | "members" | "all";
+  /**
+   * Creation wizard v2 (T-445) cuts the form into three steps instead:
+   * "details" (today's listing slice), "tickets" (commerce plus the approval
+   * and refund rows) and "access" (who can see it, who can register, what that
+   * adds up to, guest list and location). The older values stay for the
+   * wizard until it moves over, and "all" for the manage drawer and admin.
+   */
+  page?: "listing" | "commerce" | "settings" | "members" | "details" | "tickets" | "access" | "all";
   /**
    * The create wizard has a "Member prices" step of its own (the shared
    * resolveCreateSteps' `withMembersStep`). On: `page="members"` renders it,
@@ -486,9 +494,16 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // Require-Approval toggle, and the refund policy later). Explicit membership so
   // a new page can never fall into a block it does not own.
   const tf = useEventT("eventsUi.manageUi.eventForm");
-  const showListing = page === "all" || page === "listing";
-  const showCommerce = page === "all" || page === "commerce";
+  const showListing = page === "all" || page === "listing" || page === "details";
+  const showCommerce = page === "all" || page === "commerce" || page === "tickets";
   const showSettings = page === "all" || page === "settings";
+  // v2 splits the settings slice: approval and refunds decide who gets in and
+  // on what terms, so they go with the tickets; discovery and the access and
+  // privacy questions are the access step.
+  const showAccessBlock = showSettings || page === "access";
+  const showApproval = showSettings || page === "tickets";
+  const showRefunds = showSettings || page === "tickets";
+  const showDiscovery = showSettings || page === "access";
   // Form state
   const [name, setName] = useState(initialData?.name || "");
   const [description, setDescription] = useState(initialData?.description || "");
@@ -817,7 +832,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   const [segmentsReload, setSegmentsReload] = useState(0);
   const fetchedSegmentsKey = useRef<string | null>(null);
   const wantsSegments = !!showMemberPricing && !!communityTag
-    && (page === "all" || page === "commerce" || page === "members");
+    && (page === "all" || page === "commerce" || page === "members" || page === "tickets");
   const segmentsKey = `${communityTag}|${memberPricingScope}|${segmentsReload}`;
   useEffect(() => {
     if (!wantsSegments || fetchedSegmentsKey.current === segmentsKey) return;
@@ -1773,7 +1788,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           stays tickets + donations only. They live on "Policies & access" with the
           Approval + Refund block below (all gated on showSettings; the "all" page
           shows everything). */}
-      {showSettings && (
+      {showAccessBlock && (
       <div className={`${maxWidthClassName} mt-8`}>
 
       {/* Orientation banner, same treatment as the basics/pricing steps'
@@ -2059,8 +2074,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           NOT community-scoped (outside COMMUNITY_SCOPED_EVENT_FIELDS), so a
           member hosting their own event may set it. The refund policy joins this
           block later. On "all" it renders after Community access above. */}
-      {showSettings && (
+      {(showSettings || page === "tickets" || page === "access") && (
       <div className={`${maxWidthClassName} mt-8`}>
+        {showApproval && (<>
         <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-2">{tf("approval")}</p>
         <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 divide-y divide-zinc-100">
           <div
@@ -2094,7 +2110,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               onClick={e => e.stopPropagation()} />
           </div>
         </div>
+        </>)}
 
+        {showDiscovery && (<>
         {/* ─── Discovery (T-288) ───────────────────────────────────────────
             A SEPARATE SECTION FROM COMMUNITY ACCESS ABOVE, on purpose. Access
             asks who may see and who may register; this asks whether the event
@@ -2168,6 +2186,17 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             </div>
           )}
         </div>
+        {/* Creation wizard v2: what the two access answers add up to, drawn
+            as two paths (members, everyone else). The access step only; the
+            manage drawer keeps its one-line consequence above. */}
+        {page === "access" && (
+          <AccessSummaryCard
+            kind="event"
+            see={!listed ? "link" : (!hideVisibility && viewAccess.mode !== "public" ? "members" : "everyone")}
+            act={!hideVisibility && buyAccess.mode !== "public" ? "members" : "anyone"}
+          />
+        )}
+        </>)}
 
         {/* Refunds.
 
@@ -2183,7 +2212,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               manage page's refund modal uses (RefundPolicyField). Standard =
               platform default window; None = buyers contact the host. */}
         {/* Only when something can be paid: a free event has nothing to refund. */}
-        {formTiersHavePaid(tiers) && (
+        {showRefunds && formTiersHavePaid(tiers) && (
         <div className="mt-6">
           <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-2">{tf("refunds")}</p>
           {houseRefundBands && houseRefundBands.length > 0 ? (
