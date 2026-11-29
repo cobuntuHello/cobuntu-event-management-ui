@@ -38,6 +38,13 @@ export interface Host {
         email?: string | null;
     };
     hasManageEventsRole?: boolean;
+    /**
+     * Item roles: OWNER, CO_HOST, EDITOR, PEOPLE or VIEWER (the backend's own
+     * reading of the stored role). Absent on an older API.
+     */
+    itemRole?: string | null;
+    /** What that role can change. Sent to the team only. */
+    capabilities?: string[];
 }
 
 interface Props {

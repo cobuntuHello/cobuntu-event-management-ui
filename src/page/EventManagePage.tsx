@@ -372,7 +372,12 @@ export function EventManagePage({
      * between tabs is reading, not writing, and a read-only viewer is here
      * precisely to look around.
      */
-    <ManageAccessProvider canEdit={effectiveCanEdit}>
+    /*
+     * Item roles: the manage payload's `viewerCapabilities` (the viewer's role
+     * on this event, resolved by the backend) decides what each surface lets
+     * them change. Absent on an older API: everything follows canEdit.
+     */
+    <ManageAccessProvider canEdit={effectiveCanEdit} capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}>
       <div>
         {header ?? (headerProps ? <EventManageHeader {...headerProps} /> : null)}
         {!effectiveCanEdit && (

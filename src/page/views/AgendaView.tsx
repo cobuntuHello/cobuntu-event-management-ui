@@ -6,7 +6,7 @@ import { agendaDurationMinutes, formatDurationShort } from "../../shared/agendaD
 import { getEventManagementConfig } from "../../config";
 import { EmptyState, CalendarIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { apiBase, eventDateLocale } from "../helpers";
 import { useEventT } from "../../create-wizard/i18n";
 
@@ -166,7 +166,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
    *
    * Closing (null) stays allowed, so nobody is trapped in a half-open form.
    */
-  const canEdit = useCanEdit();
+  const canEdit = useCan("agenda");
   const setEditingId: typeof setEditingIdState = (v) => {
     if (!canEdit && v !== null) return;
     setEditingIdState(v);

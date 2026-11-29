@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AutosaveStatus, useAutosave } from "@cobuntu/management-ui-shared";
 import { MarkdownEditor } from "../../ui/markdown-editor";
 import { useUpdateEvent } from "../../config";
-import { useCanEdit } from "../../lib/manageAccess";
+import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 
 /**
@@ -51,7 +51,7 @@ export function DescriptionSection({ event, communityTag, onSaved }: Props) {
      * the rest of this view uses, so the two cannot disagree about who may
      * edit what. Read-only also means no saving and no status line.
      */
-    const canEdit = useCanEdit();
+    const canEdit = useCan("details");
     const saved = event?.description || "";
     const [content, setContent] = useState(saved);
 

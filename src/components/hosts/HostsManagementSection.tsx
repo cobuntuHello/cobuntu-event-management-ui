@@ -11,6 +11,8 @@ import { EmptyState, HostsIcon, ManageSectionHeader } from "@cobuntu/management-
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import type { ViewKey } from "../../page/sections/SectionsNav";
 import { ManageCard, ColumnHeader, Chevron, pill, tone, TEXT, HAIRLINE_SOFT, ROW_HOVER } from "../manageTable";
+import { useCan } from "../../lib/manageAccess";
+import { hostItemRole, roleKey, roleOptions, type AssignableEventRole } from "./eventRoles";
 
 /**
  * Single shared host-management surface used by admin + community-app.
@@ -109,7 +111,22 @@ export function HostsManagementSection({
 }: HostsManagementSectionProps) {
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.hostsManagementSection");
+    const tr = useEventT("eventsUi.manageUi.itemRoles");
     const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
+    /*
+     * Item roles: everyone on the team opens this tab; adding people,
+     * changing roles and removing others is 'team' (the Owner and Co-hosts).
+     * Anyone may still take themselves off, except the Owner.
+     */
+    const canTeam = useCan("team"); // always called: hooks keep their order
+    const canChangeTeam = canManage && canTeam;
+    // After a role change: "Luisa is now an Editor", with Undo.
+    const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+    useEffect(() => {
+        if (!toast) return;
+        const id = window.setTimeout(() => setToast(null), 6000);
+        return () => window.clearTimeout(id);
+    }, [toast]);
     const [hosts, setHosts] = useState<Host[]>([]);
     const [attendees, setAttendees] = useState<Attendee[]>([]);
     const [loading, setLoading] = useState(true);
@@ -209,8 +226,50 @@ export function HostsManagementSection({
             }));
     }, [eligibleAttendeesProp, attendees, hostUserIds]);
 
-    /** The owner of a user-owned event: receives the payments, cannot be removed. */
-    const isOwner = (h: Host) => isUserOwned && h.userId === event.createdByUserId;
+    /*
+     * The Owner: whoever created it, on every event (item roles). They hold
+     * every role, cannot be removed and their role cannot change. On an older
+     * API only a user-owned event's creator was immutable.
+     */
+    const supportsRoles = hosts.some((h) => h.itemRole !== undefined);
+    const isOwner = (h: Host) => supportsRoles
+        ? hostItemRole(h, event.createdByUserId) === "OWNER"
+        : isUserOwned && h.userId === event.createdByUserId;
+    const helpUrl = `${config.communityAppUrl ? config.communityAppUrl(communityTag) : `https://${communityTag}.cobuntu.com`}/help/roles`;
+
+    async function changeRole(host: Host, role: AssignableEventRole, opts: { isUndo?: boolean } = {}) {
+        const previous = hostItemRole(host, event.createdByUserId);
+        const setRole = (r: string) => {
+            setHosts((curr) => curr.map((h) => (h.id === host.id ? { ...h, itemRole: r } : h)));
+            setPanelHost((p) => (p && p.id === host.id ? { ...p, itemRole: r } : p));
+        };
+        setRemoveError(null);
+        setRole(role); // optimistic; put back if the server says no
+        try {
+            const res = await fetch(`${config.apiBaseUrl}/api/events/${event.id}/hosts/${host.userId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", ...config.authHeaders() },
+                body: JSON.stringify({ role }),
+            });
+            if (!res.ok) {
+                setRole(previous);
+                const body = await res.json().catch(() => null);
+                setRemoveError(body?.code === "EVENT_OWNER_IMMUTABLE" ? tr("ownerImmutable") : tr("changeFailed"));
+                return;
+            }
+            const firstName = (host.user.name || tx("unknown")).split(" ")[0];
+            setToast({
+                text: tr(roleKey("toastNow", role), { name: firstName }),
+                undo: opts.isUndo || previous === "OWNER" ? undefined : () => {
+                    setToast(null);
+                    void changeRole({ ...host, itemRole: role }, previous as AssignableEventRole, { isUndo: true });
+                },
+            });
+        } catch {
+            setRole(previous);
+            setRemoveError(tr("changeFailed"));
+        }
+    }
 
     async function performRemove(host: Host) {
         setRemoveSubmitting(true);
@@ -250,7 +309,7 @@ export function HostsManagementSection({
         setRemoveError(null);
     }
 
-    const showActionButtons = canManage && !isPastEvent;
+    const showActionButtons = canChangeTeam && !isPastEvent;
     const outline = pill("outline");
     const primary = pill("primary");
 
@@ -259,7 +318,7 @@ export function HostsManagementSection({
             <ManageSectionHeader
                 title={tx("title")}
                 count={loading ? null : hosts.length}
-                subtitle={tx("subtitleOpen")}
+                subtitle={canChangeTeam && supportsRoles ? tx("subtitleChange") : tx("subtitleOpen")}
                 actions={showActionButtons ? (
                     <>
                         {eligibleAttendees.length > 0 && (
@@ -317,8 +376,18 @@ export function HostsManagementSection({
                                                         <span className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>@{h.user.usertag}</span>
                                                     )}
                                                 </span>
-                                                <span className="block truncate text-[12.5px] [grid-area:2/2/3/3] md:[grid-area:1/3/2/4] md:text-[13.5px]" style={{ color: TEXT }}>
-                                                    <span className="opacity-60 md:opacity-100">{isOwner(h) ? tx("roleOwner") : tx("roleCoHost")}</span>
+                                                <span className="block min-w-0 truncate text-[12.5px] [grid-area:2/2/3/3] md:[grid-area:1/3/2/4] md:text-[13.5px]" style={{ color: TEXT }}>
+                                                    {supportsRoles ? (
+                                                        <>
+                                                            <span className="opacity-60 md:opacity-100">{tr(roleKey("role", hostItemRole(h, event.createdByUserId)))}</span>
+                                                            {/* What the role is, in a word, under it on desktop. */}
+                                                            <span className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>
+                                                                {tr(roleKey("sub", hostItemRole(h, event.createdByUserId)))}
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <span className="opacity-60 md:opacity-100">{isOwner(h) ? tx("roleOwner") : tx("roleCoHost")}</span>
+                                                    )}
                                                 </span>
                                                 <Chevron className="self-center [grid-area:1/3/3/4] md:[grid-area:1/4/2/5]" />
                                             </button>
@@ -342,11 +411,17 @@ export function HostsManagementSection({
                     isOwner={isOwner(panelHost)}
                     isSelf={!!currentUserId && panelHost.userId === currentUserId}
                     hasAttendance={attendanceByUserId.has(panelHost.userId)}
-                    // Today's rules, unchanged: anyone who may manage hosts may
-                    // take one off (themselves included, with the role warning),
-                    // except the owner of a user-owned event, and nobody once the
-                    // event has ended.
-                    canRemove={canManage && !isPastEvent && !isOwner(panelHost)}
+                    // The Owner and Co-hosts take anyone off; anyone may take
+                    // themselves off; nobody removes the Owner, and nobody
+                    // once the event has ended.
+                    canRemove={!isPastEvent && !isOwner(panelHost)
+                        && (canChangeTeam || (!!currentUserId && panelHost.userId === currentUserId))}
+                    itemRole={supportsRoles ? hostItemRole(panelHost, event.createdByUserId) : undefined}
+                    roleOptions={roleOptions(tr, "body")}
+                    onChangeRole={canChangeTeam && supportsRoles && !isPastEvent && !isOwner(panelHost)
+                        ? (role) => { if (role !== hostItemRole(panelHost, event.createdByUserId)) void changeRole(panelHost, role); }
+                        : undefined}
+                    helpUrl={supportsRoles ? helpUrl : null}
                     onConfirmRemove={() => void performRemove(panelHost)}
                     removing={removeSubmitting}
                     error={removeError}
@@ -362,10 +437,32 @@ export function HostsManagementSection({
                 />
             )}
 
+            {toast && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed bottom-4 left-4 right-4 z-[130] flex items-center justify-between gap-3 rounded-[14px] py-2 pl-4 pr-2 text-[13.5px] shadow-lg md:right-auto md:max-w-[420px]"
+                    style={{ background: "#0A0A0A", color: "#FFFFFF" }}
+                >
+                    <span className="min-w-0">{toast.text}</span>
+                    <span className="flex shrink-0 items-center gap-1">
+                        {toast.undo && (
+                            <button type="button" onClick={toast.undo} className="min-h-[44px] rounded-full px-3 text-[13px] font-semibold cursor-pointer hover:bg-white/10">
+                                {tr("undo")}
+                            </button>
+                        )}
+                        <button type="button" onClick={() => setToast(null)} aria-label={tr("dismiss")} className="flex h-11 w-11 items-center justify-center rounded-full cursor-pointer hover:bg-white/10">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                        </button>
+                    </span>
+                </div>
+            )}
+
             <AddMemberAsHostModal
                 eventId={event.id}
                 communityTag={communityTag}
                 excludeUserIds={hostUserIds}
+                withRoles={supportsRoles}
                 open={addOpen}
                 onClose={() => setAddOpen(false)}
                 onAdded={() => {

@@ -154,6 +154,8 @@ export function renderActivitySentence(entry: ActivityEntryForRender): RenderedS
                 return { text: t('hostRemoved', { actor, target: targetName }), subjectName: targetName };
             case 'DEMOTED_TO_ATTENDEE':
                 return { text: t('hostDemoted', { actor, target: targetName }), subjectName: targetName };
+            case 'ROLE_CHANGED':
+                return { text: t('hostRoleChanged', { actor, target: targetName }), subjectName: targetName };
             default:
                 return { text: t('hostsUpdated', { actor }), subjectName: targetName };
         }
