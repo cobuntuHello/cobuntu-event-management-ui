@@ -153,9 +153,16 @@ export interface PriceEditModalProps {
   initialDraftTiers?: DraftTier[];
   /** Initial donation (from parent's form state). draftMode only. */
   initialDraftDonation?: DonationDraft;
+  /**
+   * draftMode only: the event's places as the create wizard holds them (v2,
+   * T-440). Present ("" = none) shows the Event capacity section while
+   * creating and returns the value through onDraftCommit; absent keeps the
+   * section hidden, as v1's wizard never sends it.
+   */
+  initialDraftEventCapacity?: string;
   /** Called on Save in draftMode. Parent persists the result in its
    *  own form state. Modal then closes via onSaved. */
-  onDraftCommit?: (payload: { tiers: DraftTier[]; donation: DonationDraft }) => void;
+  onDraftCommit?: (payload: { tiers: DraftTier[]; donation: DonationDraft; eventCapacity?: string }) => void;
   /**
    * Open the modal straight on a tier's EDIT screen (Level 2), skipping the
    * list — the tier list now lives inline in the form. Pass the tapped tier's
@@ -199,6 +206,7 @@ export function PriceEditModal({
   draftMode,
   initialDraftTiers,
   initialDraftDonation,
+  initialDraftEventCapacity,
   onDraftCommit,
   openTierLocalId,
   openNewTier,
@@ -245,7 +253,9 @@ export function PriceEditModal({
   // Event capacity (T-422): the places all tickets share. null = not offered
   // here (create wizard, or the read failed): the card is hidden and nothing
   // is saved. `value` is as typed, "" = not set; `taken` is the floor.
-  const [eventCap, setEventCap] = useState<{ value: string; taken: number } | null>(null);
+  const [eventCap, setEventCap] = useState<{ value: string; taken: number } | null>(
+    draftMode && initialDraftEventCapacity !== undefined ? { value: initialDraftEventCapacity, taken: 0 } : null,
+  );
   const [eventCapDirty, setEventCapDirty] = useState(false);
 
   // Three-level navigation state. Each non-null value escalates the
@@ -843,7 +853,14 @@ export function PriceEditModal({
             .map((r) => buildUpsertBody(r, d.currency));
           return { ...d, draftMemberPricing: memberPricing.length ? memberPricing : null };
         });
-        onDraftCommit?.({ tiers: foldedDrafts, donation });
+        if (eventCap && eventCap.value.trim() !== "" && !(Number(eventCap.value) >= 1)) {
+          throw new Error(tx("eventCapacityInvalid"));
+        }
+        onDraftCommit?.({
+          tiers: foldedDrafts,
+          donation,
+          ...(initialDraftEventCapacity !== undefined && eventCap ? { eventCapacity: eventCap.value } : {}),
+        });
         if (!opts.suppressFinalToast) showToast(tx("pricingSaved"));
         onSavedPending = true;
       } else {
@@ -1223,13 +1240,22 @@ export function PriceEditModal({
 
           {/* Event capacity (T-422): the places all tickets share. Event-wide,
               so it lives here with Donations, never inside a tier. */}
-          {eventCap && !draftMode && (
+          {eventCap && (!draftMode || initialDraftEventCapacity !== undefined) && (
             <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-4">
               <EventCapacitySection
                 value={eventCap.value}
                 onChange={(next) => {
                   setEventCap((c) => (c ? { ...c, value: next } : c));
                   setEventCapDirty(true);
+                  // No contradictions (approved 28 Nov): lowering the event's
+                  // places below a ticket's own limit lowers that ticket to match.
+                  const n = parseInt(next, 10);
+                  if (Number.isFinite(n) && n > 0) {
+                    setDrafts((ds) => ds.map((d) => {
+                      const own = parseInt(d.capacity, 10);
+                      return d.capacity.trim() !== "" && Number.isFinite(own) && own > n ? { ...d, capacity: String(n) } : d;
+                    }));
+                  }
                 }}
                 taken={eventCap.taken}
                 ticketCapacities={visible.map((d) => (d.capacity.trim() === "" ? null : parseInt(d.capacity, 10)))}

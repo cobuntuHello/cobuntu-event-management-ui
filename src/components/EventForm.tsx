@@ -23,6 +23,7 @@ import {
 import { memberPricingSummary, ticketTakesMemberPricing } from "./memberPricesRow";
 import { buildRowsFromOverrides, buildUpsertBody, type CommunitySegment, type MemberPricingRow } from "./PriceEditModal/member-pricing";
 import { MemberPricesStep, memberPriceRowError, MEMBER_PRICES_NS, type MemberPricesSegmentsStatus } from "./MemberPricesStep";
+import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
 import { PriceEditModal } from "./PriceEditModal";
 import type { MemberPricingScope } from "./MemberPricingSection";
 import type { DraftTier, DonationDraft } from "./PriceEditModal/types";
@@ -277,6 +278,11 @@ export interface EventFormData {
    * column defaults to true, which is today's behaviour.
    */
   listed?: boolean;
+  /**
+   * The event's places (T-422), when the create wizard sets them on its
+   * tickets step (v2, T-440). "" = none. Edited inside the ticket editor.
+   */
+  eventCapacity?: string;
   /** The host's refund policy. null = Standard (platform default window);
    *  { mode:'default', customBuyerWindowDays:0 } = no self-service refunds. */
   refundPolicy?: RefundPolicyValue;
@@ -494,6 +500,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // Require-Approval toggle, and the refund policy later). Explicit membership so
   // a new page can never fall into a block it does not own.
   const tf = useEventT("eventsUi.manageUi.eventForm");
+  const tcap = useEventT("eventsUi.manageUi.eventCapacitySection");
   const showListing = page === "all" || page === "listing" || page === "details";
   const showCommerce = page === "all" || page === "commerce" || page === "tickets";
   const showSettings = page === "all" || page === "settings";
@@ -624,6 +631,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // as false, and `false || true` is true. The backend column defaults to
   // true, so an absent value genuinely means listed (T-288).
   const [listed, setListed] = useState(initialData?.listed ?? true);
+  // The event's places (T-422/T-440), on v2's tickets step only. "" = none.
+  const [eventCapacity, setEventCapacity] = useState<string>(initialData?.eventCapacity ?? "");
+  const eventCapNum = page === "tickets" && eventCapacity.trim() !== "" ? parseInt(eventCapacity, 10) : null;
   /*
    * Refund policy, seeded from initialData so an untouched edit re-emits what the
    * event already had. null = Standard (platform default); { customBuyerWindowDays: 0 }
@@ -964,7 +974,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
     setFocusMemberPricing(false);
   }
 
-  function handleTiersCommit({ tiers: drafts }: { tiers: DraftTier[]; donation: DonationDraft }) {
+  function handleTiersCommit({ tiers: drafts, eventCapacity: nextCapacity }: { tiers: DraftTier[]; donation: DonationDraft; eventCapacity?: string }) {
+    if (nextCapacity !== undefined) setEventCapacity(nextCapacity);
     // Manual edit through the tier modal, not a preset click — this is
     // exactly the path presetDirty exists to catch. Presets apply via
     // setTiers/setDonation directly (never through this function), so this
@@ -1114,6 +1125,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
       viewTierIds: viewResolved.tierIds,
       buyTierIds: buyResolved.tierIds,
       requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, tiers: submittableTiers, tags,
+      // v2's tickets step only; everywhere else the endpoint owns it (T-422).
+      ...(page === "tickets" ? { eventCapacity } : {}),
       // Only when set: an untouched create must not send an empty list.
       ...(valueLines.length > 0 ? { valueLines } : {}),
       categoryId, subCategoryId,
@@ -1129,7 +1142,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
-      categoryId, subCategoryId, donation, valueLines, memberPricingError]); // eslint-disable-line react-hooks/exhaustive-deps
+      categoryId, subCategoryId, donation, valueLines, memberPricingError, eventCapacity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * ── Preset gate + derived highlight ───────────────────────────────────
@@ -1648,7 +1661,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                     <div className="flex flex-wrap border-t border-zinc-100">
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("capacity")}</p>
-                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{hasCap ? tf("spots", { count: cap }) : tf("unlimited")}</p>
+                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{eventCapNum != null
+                          ? (hasCap ? tf("spotsOfEvent", { count: Math.min(cap, eventCapNum), total: eventCapNum }) : tf("anyOfEvent", { total: eventCapNum }))
+                          : hasCap ? tf("spots", { count: cap }) : tf("unlimited")}</p>
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("signupForm")}</p>
@@ -1671,6 +1686,20 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {tf("addTicketTier")}
             </button>
+
+            {/* v2: what the event's places and the tickets' limits add up to,
+                in one line (whichever fills first stops sales). */}
+            {eventCapNum != null && Number.isFinite(eventCapNum) && (
+              <p className="mt-2 px-1 text-[12px] leading-relaxed text-zinc-600" data-testid="event-capacity-outcome">
+                {(() => {
+                  const o = capacityOutcome(eventCapNum, tiers.map((t) => (t.capacity && parseInt(t.capacity, 10) > 0 ? parseInt(t.capacity, 10) : null)));
+                  return o.kind === "over" ? tcap("outcomeOver", { total: o.total, capacity: o.capacity })
+                    : o.kind === "under" ? tcap("outcomeUnder", { total: o.total, capacity: o.capacity })
+                    : o.kind === "uncapped" ? tcap("outcomeUncapped", { capacity: o.capacity })
+                    : tcap("hintSet");
+                })()}
+              </p>
+            )}
 
             {/* ── Member prices ── on the step itself (2026-11-10: sellers
                 never found member pricing at the bottom of each ticket's
@@ -2300,6 +2329,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           initialDraftTiers={tiersToDrafts(pendingNewTier ? [...tiers, pendingNewTier] : tiers)}
           openTierLocalId={editTierLocalId}
           focusMemberPricing={focusMemberPricing}
+          // v2's tickets step sets the event's places while creating (T-440).
+          {...(page === "tickets" ? { initialDraftEventCapacity: eventCapacity } : {})}
           onDraftCommit={handleTiersCommit}
         />
       )}
