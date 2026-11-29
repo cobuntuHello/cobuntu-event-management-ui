@@ -164,7 +164,7 @@ export interface EventCreateWizardHrefs {
    * explains but offers no link.
    */
   connectCommunityStripe?: string;
-  /** "How it works" (selling in this community). */
+  /** "How it works" (selling in this community). Empty hides the button. */
   howItWorks: string;
   /** The selling guide linked from the first-time explainer. */
   sellingGuide: string;
@@ -178,6 +178,13 @@ export interface EventCreateWizardHrefs {
   reviewListing: (slugOrId: string) => string;
   /** Cobuntu Premium, for the package step's upsell (flow="v2"). Omit to hide it. */
   premium?: string;
+  /**
+   * Where Done goes on the "it's live" step (flow="v2", community-owned).
+   * Omitted, it opens the event page. The admin app passes its events list:
+   * the public page is one of the step's own buttons, and Done there means
+   * "back to my back office".
+   */
+  done?: string;
 }
 
 /** What onDone receives once the event exists. */
@@ -390,6 +397,11 @@ export interface EventCreateWizardProps {
    * "details" can never be hidden (it is the event), and the host's own
    * `extraSteps` are not built-in steps. Read on every render, so it may change
    * while the wizard is mounted (a choice made before it, for instance).
+   *
+   * flow="v2" honours only "ownership", and only while `ownershipMode` pins
+   * the owner ("communityOnly" or "personalOnly"): the step is then one card
+   * with nothing to choose. The admin app passes it, since everything made
+   * there is the community's. With a real choice the step stays.
    */
   hideSteps?: CreateStepId[];
   /**
