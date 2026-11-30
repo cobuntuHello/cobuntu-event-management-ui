@@ -375,6 +375,8 @@ export const PRICING_MESSAGES_EN = {
         "ceilingNote": "A ticket can never have more places than the event. Lowering the event below a ticket's own limit brings that ticket down to match."
       },
       "priceEditModal": {
+        "v2EditTicket": "Edit ticket",
+        "v2EditTicketSub": "Buyers pick one ticket at checkout.",
         "eventFormTitle": "Registration form",
         "eventFormSubtitle": "We'll ask guests these questions when they register.",
         "formModeFailed": "Could not change this ticket's form. Try again.",

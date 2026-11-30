@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Info, Minus, Plus, Ticket, Users } from "lucide-react";
-import { ModalShell } from "../ui/modal-shell";
+import { ModalShell as SharedModalShell } from "@cobuntu/management-ui-shared";
 import { useEventT } from "../create-wizard/i18n";
 import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
 
@@ -45,13 +45,16 @@ export function EventCapacityWindow({
   const caps = tickets.map((x) => x.capacity);
   const outcome = set ? capacityOutcome(n, caps) : null;
   const stepBtn = "flex h-11 w-10 items-center justify-center border-0 bg-transparent text-zinc-700 cursor-pointer";
-  const tile = "cw2-row flex items-center gap-3.5 rounded-xl bg-white px-4 py-2.5 min-h-[64px] w-full text-left";
+  const tile = "cw2-tile";
 
   return (
-    <ModalShell onClose={onClose} width="w-full sm:w-[520px]" icon={<Users size={22} strokeWidth={1.75} />}>
-      <div className="px-5 pb-1 pt-6" data-testid="capacity-window-v2">
-        <h3 className="text-[22px] font-bold tracking-tight text-zinc-900">{t("capacityRowTitle")}</h3>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-zinc-600">{tcap("help")}</p>
+    <SharedModalShell onClose={onClose} width="w-full sm:w-[520px]" icon={<Users />} title={t("capacityRowTitle")} subtitle={tcap("help")} maxHeight="90vh" footer={
+      <div className="flex items-center gap-3">
+        <span className="flex-1 text-xs text-zinc-500">{t("capacityWindowFoot")}</span>
+        <button type="button" onClick={() => onSave(draft)} className="cw2-pribtn">{t("save")}</button>
+      </div>
+    }>
+      <div data-testid="capacity-window-v2" className="cw2-wrise">
 
         <button
           type="button" role="switch" aria-checked={on} className={`${tile} mt-5`}
@@ -79,7 +82,7 @@ export function EventCapacityWindow({
               <input
                 aria-label={tcap("placesTitle")} value={draft} inputMode="numeric"
                 onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
-                className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 w-12 p-0 text-center text-[17px] font-bold outline-none"
+                className="cw2-bare w-12 text-center text-[17px] font-bold outline-none"
               />
               <button type="button" aria-label={tcap("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
             </span>
@@ -87,7 +90,7 @@ export function EventCapacityWindow({
         )}
 
         {on && tickets.length > 0 && (
-          <div className="mt-[18px] rounded-[14px] bg-white px-4 pb-1 pt-1.5 shadow-sm">
+          <div className="mt-[18px] rounded-2xl border-2 border-b-4 border-[#efe6dd] bg-[#fff] px-4 pb-1 pt-1.5">
             <p className="mb-1.5 mt-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-zinc-500">{tcap("fitTitle")}</p>
             {tickets.map((x, i) => (
               <div key={i} className="flex items-center gap-3 border-t border-zinc-100 py-3">
@@ -113,17 +116,6 @@ export function EventCapacityWindow({
         )}
         {on && <p className="mx-0.5 mt-3 text-xs leading-relaxed text-zinc-500">{tcap("ceilingNote")}</p>}
       </div>
-      <div className="mt-6 flex items-center justify-between gap-3 border-t border-zinc-200/70 px-5 py-4">
-        <span className="text-[12px] text-zinc-500">{t("capacityWindowFoot")}</span>
-        <button
-          type="button"
-          onClick={() => onSave(draft)}
-          className="rounded-[10px] px-6 py-2.5 text-[15px] font-semibold"
-          style={{ background: "var(--primary-btn-bg, var(--brand-color, #cc8450))", color: "var(--brand-contrast, #fff)" }}
-        >
-          {t("save")}
-        </button>
-      </div>
-    </ModalShell>
+    </SharedModalShell>
   );
 }
