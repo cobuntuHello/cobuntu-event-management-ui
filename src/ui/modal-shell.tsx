@@ -32,9 +32,11 @@ export interface ModalShellProps {
   /** Forwarded to the shared panel — e.g. a fixed height like "h-[640px]"
    *  so the modal keeps the same dimensions regardless of content. */
   className?: string;
+  /** v2 wizard windows: the icon circle above the title. */
+  icon?: React.ReactNode;
 }
 
-export function ModalShell({ children, onClose, width, className }: ModalShellProps) {
+export function ModalShell({ children, onClose, width, className, icon }: ModalShellProps) {
   // Width is passed through verbatim. Call-sites that want a mobile-
   // responsive modal pass the FULL string literally (e.g.
   // `w-full sm:w-[600px]`) so Tailwind's static class extractor sees
@@ -64,6 +66,7 @@ export function ModalShell({ children, onClose, width, className }: ModalShellPr
         onClose={onClose}
         width={width ?? "w-full sm:w-[420px]"}
         hideCloseButton
+        icon={icon}
         maxHeight="90vh"
         className={["emui-modal-panel", className].filter(Boolean).join(" ")}
       >
