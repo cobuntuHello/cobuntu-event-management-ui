@@ -457,13 +457,13 @@ function TierEditV2({
             id="tier-v2-name" value={t.name} maxLength={TIER_NAME_MAX}
             onChange={(e) => onUpdate({ name: e.target.value })}
             placeholder={tx("namePlaceholder")}
-            className="border-0 bg-transparent p-0 text-[21px] font-semibold text-zinc-900 outline-none"
+            className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 p-0 text-[21px] font-semibold text-zinc-900 outline-none"
           />
           <input
             aria-label={tx("description")} value={t.description} maxLength={TIER_DESCRIPTION_MAX}
             onChange={(e) => onUpdate({ description: e.target.value })}
             placeholder={tx("descriptionPlaceholderV2")}
-            className="border-0 bg-transparent p-0 text-[13px] text-zinc-900 outline-none"
+            className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 p-0 text-[13px] text-zinc-900 outline-none"
           />
         </div>
         <span aria-hidden className="relative my-3.5 w-0 border-l-2 border-dashed border-[#e7e2dc]" />
@@ -477,7 +477,7 @@ function TierEditV2({
               <input
                 id="tier-v2-price" value={t.price} inputMode="decimal" placeholder="0" disabled={locked}
                 onChange={(e) => onUpdate({ price: e.target.value.replace(/[^0-9.,]/g, "") })}
-                className="w-[58px] border-0 bg-transparent p-0 text-[30px] font-bold text-zinc-900 outline-none"
+                className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 w-[58px] p-0 text-[30px] font-bold text-zinc-900 outline-none"
               />
             </span>
           )}
@@ -517,7 +517,7 @@ function TierEditV2({
             <input
               aria-label={tx("places")} value={t.capacity} inputMode="numeric" placeholder={tx("unlimited")}
               onChange={(e) => onUpdate({ capacity: e.target.value.replace(/[^0-9]/g, "") })}
-              className="w-12 border-0 bg-transparent p-0 text-center text-base font-semibold outline-none"
+              className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 w-[76px] p-0 text-center text-base font-semibold outline-none"
             />
             <button type="button" aria-label={tx("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
           </span>
