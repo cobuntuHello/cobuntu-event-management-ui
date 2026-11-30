@@ -176,6 +176,8 @@ export const PRICING_MESSAGES_EN = {
         "saveTierFirstBody": "Member-pricing overrides need a saved tier id. Save once, then come back here."
       },
       "formStep": {
+        "v2YourQuestions": "Your questions",
+        "v2Optional": "Optional",
         "loadFailed": "Failed to load form",
         "saveFailed": "Failed to save form",
         "defaultNameField": "Name",
@@ -376,6 +378,7 @@ export const PRICING_MESSAGES_EN = {
       },
       "priceEditModal": {
         "v2EditTicket": "Edit ticket",
+        "v2FormFoot": "Changes apply to every ticket that asks this form.",
         "v2EditTicketSub": "Buyers pick one ticket at checkout.",
         "eventFormTitle": "Registration form",
         "eventFormSubtitle": "We'll ask guests these questions when they register.",
