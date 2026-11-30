@@ -2,7 +2,8 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GripVertical, X } from "lucide-react";
+import { ClipboardList, GripVertical, Plus, X, FileText } from "lucide-react";
+import { useV2Window } from "@cobuntu/management-ui-shared";
 import {
   DndContext,
   closestCenter,
@@ -100,6 +101,7 @@ export function FormStep({ t, communityTag, showToast, draftMode, onDraftFormCha
   // The form builder's primary actions live in the modal footer, not in
   // the body — portaled into this slot. See ../footer-slot.tsx.
   const footerSlot = useContext(FooterSlotContext);
+  const v2 = useV2Window();
 
   const [items, setItems] = useState<Item[]>([]);
   const [step0Label, setStep0Label] = useState("");
@@ -364,13 +366,71 @@ export function FormStep({ t, communityTag, showToast, draftMode, onDraftFormCha
 
   // ─── Default list view ────────────────────────────────────────────
 
+  if (v2) {
+    const gbtn = "cw2-gbtn !bg-[#ececee] !text-[15px] !text-zinc-700";
+    return (
+      <div data-testid="form-step-v2" className="cw2-wrise">
+        <div className="cw2-wsec" style={{ marginTop: 4 }}>
+          <span className="cw2-sq"><ClipboardList /></span>{tx("v2YourQuestions")}
+          {saving && <span className="ml-auto text-xs font-normal text-zinc-400">{tx("saving")}</span>}
+        </div>
+        {fieldsFlat.length > 0 && !hasEmail && (
+          <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">{tx("noEmailField")}</div>
+        )}
+        {items.length === 0 ? (
+          <div className="rounded-2xl border-2 border-dashed border-[#efe6dd] bg-[#fff] px-4 py-8 text-center">
+            <p className="text-[15px] font-medium text-zinc-800">{tx("noQuestions")}</p>
+            <p className="mt-1 text-[13px] text-zinc-500">{tx("emptyHint")}</p>
+          </div>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+              <div className="flex flex-col gap-2.5">
+                {items.map((item, i) => {
+                  if (isSeparator(item)) {
+                    return (
+                      <SortableSeparatorRow
+                        key={item.id} sep={item} stepNumber={(stepAssignment[i] ?? 0) + 1} v2
+                        onEdit={() => setView({ kind: "edit-page-break", sep: item })}
+                      />
+                    );
+                  }
+                  let fieldIndex = 0;
+                  for (let k = 0; k <= i; k++) {
+                    if (!isSeparator(items[k]) && stepAssignment[k] === stepAssignment[i]) fieldIndex += 1;
+                  }
+                  return (
+                    <SortableFieldRow
+                      key={item.id} field={item as FormField} index={fieldIndex - 1} v2
+                      onEdit={() => setView({ kind: "edit-field", field: item as FormField, isNew: false })}
+                      onRemove={() => commitFieldDelete(item.id)}
+                    />
+                  );
+                })}
+              </div>
+            </SortableContext>
+          </DndContext>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2.5">
+          {items.length === 0 && (
+            <button type="button" className={gbtn} onClick={seedDefault}>{tx("useDefault")}</button>
+          )}
+          <button type="button" className={gbtn} onClick={() => setView({ kind: "add-field" })}><Plus size={16} />{tx("addQuestionShort")}</button>
+          {items.length > 0 && (
+            <button type="button" className={gbtn} onClick={() => setView({ kind: "edit-page-break" })}><FileText size={16} />{tx("addPageBreak")}</button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       {/* Primary actions (Add question / Page break / Use default) live
           in the modal footer — portaled into the shared footer slot so
           the body stays button-free. Only rendered for the list view
           (the sub-flow early-returns above never reach here). */}
-      {footerSlot && createPortal(
+      {!v2 && footerSlot && createPortal(
         items.length === 0 ? (
           <>
             <button
@@ -491,11 +551,13 @@ function SortableFieldRow({
   index,
   onEdit,
   onRemove,
+  v2,
 }: {
   field: FormField;
   index: number;
   onEdit: () => void;
   onRemove: () => void;
+  v2?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: field.id,
@@ -508,6 +570,26 @@ function SortableFieldRow({
   const Icon = FIELD_ICONS[field.type as keyof typeof FIELD_ICONS];
   const meta = fieldTypeMeta(field.type);
   const tx = useEventT("eventsUi.manageUi.formStep");
+
+  if (v2) {
+    return (
+      <div ref={setNodeRef} style={style} onClick={onEdit} role="button" tabIndex={0} className="cw2-tile" data-testid="form-question-tile"
+        onKeyDown={(e) => { if (e.key === "Enter") onEdit(); }}>
+        <button {...attributes} {...listeners} onClick={(e) => e.stopPropagation()} className="shrink-0 cursor-grab touch-none text-zinc-300 active:cursor-grabbing" aria-label={tx("dragToReorder")}>
+          <GripVertical className="h-4 w-4" />
+        </button>
+        <span className="cw2-ico">{Icon ? <Icon className="h-[18px] w-[18px]" /> : <span>?</span>}</span>
+        <span className="cw2-tt">
+          <b className="truncate">{field.label}</b>
+          <span className="truncate">{meta?.label || field.type}{field.description ? ` · ${field.description}` : ""}</span>
+        </span>
+        <span className="cw2-st">{field.required ? tx("required") : tx("v2Optional")}</span>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-red-500" aria-label={tx("removeField", { label: field.label })}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -560,10 +642,12 @@ function SortableSeparatorRow({
   sep,
   stepNumber,
   onEdit,
+  v2,
 }: {
   sep: Separator;
   stepNumber: number;
   onEdit: () => void;
+  v2?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: sep.id,
@@ -574,6 +658,18 @@ function SortableSeparatorRow({
     opacity: isDragging ? 0.5 : 1,
   };
   const tx = useEventT("eventsUi.manageUi.formStep");
+  if (v2) {
+    return (
+      <div ref={setNodeRef} style={style} onClick={onEdit} role="button" tabIndex={0} className="cw2-tile" onKeyDown={(e) => { if (e.key === "Enter") onEdit(); }}>
+        <button {...attributes} {...listeners} onClick={(e) => e.stopPropagation()} className="shrink-0 cursor-grab touch-none text-zinc-300" aria-label={tx("dragToReorder")}>
+          <GripVertical className="h-4 w-4" />
+        </button>
+        <span className="cw2-ico"><FileText className="h-[18px] w-[18px]" /></span>
+        <span className="cw2-tt"><b>{tx("pageN", { n: stepNumber })}</b><span>{sep.label || tx("untitledPage")}</span></span>
+        <span className="cw2-st">{tx("edit")}</span>
+      </div>
+    );
+  }
   return (
     <div
       ref={setNodeRef}

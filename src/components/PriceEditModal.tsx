@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Plus, Ticket, Trash2, X } from "lucide-react";
+import { ClipboardList, Copy, Plus, Ticket, Trash2, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
 import {
   DndContext,
@@ -1204,6 +1204,8 @@ export function PriceEditModal({
   // shared Playful shell, instead of the modal's breadcrumb header + button row.
   const v2 = useV2Window();
   const v2Edit = v2 && !!activeDraft && !activeStep && !eventFormView;
+  const v2Form = v2 && eventFormView;
+  const v2Shell = v2Edit || v2Form;
   const deleteActiveTier = () => {
     if (!activeDraft) return;
     if (isTierLocked(activeDraft)) { showToast(tx("refundBeforeDelete")); return; }
@@ -1227,8 +1229,21 @@ export function PriceEditModal({
       </button>
     </div>
   );
-  const Shell = v2Edit ? SharedModalShell : ModalShell;
-  const shellProps = v2Edit
+  const Shell = v2Shell ? SharedModalShell : ModalShell;
+  const formFooter = (
+    <div className="flex items-center gap-2">
+      {!openEventForm && (
+        <button type="button" className="cw2-gbtn" onClick={closeEventFormView}>{tx("back")}</button>
+      )}
+      <span className="flex-1 text-xs text-zinc-500">{tx("v2FormFoot")}</span>
+      <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
+        {saving ? tx("saving") : tx("save")}
+      </button>
+    </div>
+  );
+  const shellProps = v2Form
+    ? { title: tx("eventFormTitle"), subtitle: tx("eventFormSubtitle"), icon: <ClipboardList size={26} />, footer: formFooter, maxHeight: "90vh" }
+    : v2Edit
     ? { title: tx("v2EditTicket"), subtitle: tx("v2EditTicketSub"), icon: <Ticket size={26} />, footer: v2Footer, maxHeight: "90vh" }
     : {};
 
@@ -1244,7 +1259,7 @@ export function PriceEditModal({
       <PendingCommitContext.Provider value={registerPendingCommit}>
       <div className="relative flex flex-col max-h-[78vh]">
       {/* Circular close — muted bg, top-right of the modal. */}
-      {!v2Edit && <button
+      {!v2Shell && <button
         type="button"
         onClick={onClose}
         aria-label={tx("close")}
@@ -1253,7 +1268,7 @@ export function PriceEditModal({
         <X className="h-[18px] w-[18px]" />
       </button>}
       {/* ─── Header ─── ONE breadcrumb + ONE title + ONE subtitle. */}
-      {!v2Edit && <div className="shrink-0 mb-4 pr-9">
+      {!v2Shell && <div className="shrink-0 mb-4 pr-9">
         {crumbs.length > 0 && (
           <nav className="flex items-center flex-wrap gap-1 mb-1.5 text-[12px]" aria-label={tx("breadcrumb")}>
             {crumbs.map((c, i) => (
@@ -1477,7 +1492,7 @@ export function PriceEditModal({
           {saveError}
         </div>
       )}
-      {!v2Edit && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
+      {!v2Shell && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
         {eventFormView || (activeDraft && activeStep) ? (
           // Drill-in sub-step (Sales window / Registration form): Back is
           // right-aligned beside Save (rendered below, after the slot), so the
