@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X } from "lucide-react";
+import { Copy, Plus, Ticket, Trash2, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
 import {
   DndContext,
@@ -19,6 +19,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { ModalShell } from "../ui/modal-shell";
+import { ModalShell as SharedModalShell, useV2Window } from "@cobuntu/management-ui-shared";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 // `useStripeStatus` / `StripeRequiredWarning` deliberately not imported —
 // see the gate-removal comment further down. stripe-status.tsx itself stays.
@@ -1198,28 +1199,61 @@ export function PriceEditModal({
     }
   }
 
+  // The v2 creation wizard's ticket editor is the "Edit ticket" board: its own
+  // header (badge, title, line) and footer (Duplicate, Delete, Save) in the
+  // shared Playful shell, instead of the modal's breadcrumb header + button row.
+  const v2 = useV2Window();
+  const v2Edit = v2 && !!activeDraft && !activeStep && !eventFormView;
+  const deleteActiveTier = () => {
+    if (!activeDraft) return;
+    if (isTierLocked(activeDraft)) { showToast(tx("refundBeforeDelete")); return; }
+    if (visible.length <= 1) { showToast(tx("needOneTier")); return; }
+    const idx = activeIdx();
+    if (idx != null) { removeTier(idx); setActiveTier(null); }
+  };
+  const duplicateActiveTier = () => {
+    const idx = activeIdx();
+    if (idx != null) duplicateTier(idx);
+  };
+  const v2Footer = (
+    <div className="flex items-center gap-1">
+      {activeDraft?.id && (
+        <button type="button" className="cw2-gbtn" onClick={duplicateActiveTier}><Copy size={16} />{tx("duplicate")}</button>
+      )}
+      <button type="button" className="cw2-gbtn" data-danger="" onClick={deleteActiveTier}><Trash2 size={16} />{tx("delete")}</button>
+      <span className="flex-1" />
+      <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
+        {saving ? tx("saving") : tx("save")}
+      </button>
+    </div>
+  );
+  const Shell = v2Edit ? SharedModalShell : ModalShell;
+  const shellProps = v2Edit
+    ? { title: tx("v2EditTicket"), subtitle: tx("v2EditTicketSub"), icon: <Ticket size={26} />, footer: v2Footer, maxHeight: "90vh" }
+    : {};
+
   return (
     <>
     {/* Fixed WIDTH (w-[600px]); height VARIES with each step's content.
         The column caps at 78vh and the body scrolls past that, with the
         header + footer pinned (shrink-0) so the footer stays visible even
         when the body overflows. */}
-    <ModalShell onClose={onClose} width="w-full sm:w-[600px]">
+    <Shell onClose={onClose} width="w-full sm:w-[600px]" {...shellProps}>
       <MemberPricingScopeContext.Provider value={memberPricingScope}>
       <FooterSlotContext.Provider value={footerSlot}>
       <PendingCommitContext.Provider value={registerPendingCommit}>
       <div className="relative flex flex-col max-h-[78vh]">
       {/* Circular close — muted bg, top-right of the modal. */}
-      <button
+      {!v2Edit && <button
         type="button"
         onClick={onClose}
         aria-label={tx("close")}
         className="absolute -top-1 -right-1 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 transition-colors cursor-pointer"
       >
         <X className="h-[18px] w-[18px]" />
-      </button>
+      </button>}
       {/* ─── Header ─── ONE breadcrumb + ONE title + ONE subtitle. */}
-      <div className="shrink-0 mb-4 pr-9">
+      {!v2Edit && <div className="shrink-0 mb-4 pr-9">
         {crumbs.length > 0 && (
           <nav className="flex items-center flex-wrap gap-1 mb-1.5 text-[12px]" aria-label={tx("breadcrumb")}>
             {crumbs.map((c, i) => (
@@ -1240,7 +1274,7 @@ export function PriceEditModal({
         {subtitle && (
           <p className="text-[12px] text-zinc-500 mt-0.5">{subtitle}</p>
         )}
-      </div>
+      </div>}
 
       {/* Body — the sole flexible region; scrolls when a level's content
           is taller than the fixed column.
@@ -1443,7 +1477,7 @@ export function PriceEditModal({
           {saveError}
         </div>
       )}
-      <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
+      {!v2Edit && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
         {eventFormView || (activeDraft && activeStep) ? (
           // Drill-in sub-step (Sales window / Registration form): Back is
           // right-aligned beside Save (rendered below, after the slot), so the
@@ -1548,12 +1582,12 @@ export function PriceEditModal({
         >
           {saving ? tx("saving") : tx("save")}
         </button>
-      </div>
+      </div>}
       </div>
       </PendingCommitContext.Provider>
       </FooterSlotContext.Provider>
       </MemberPricingScopeContext.Provider>
-    </ModalShell>
+    </Shell>
 
     {/* ─── Notify-attendees confirmation ─────────────────────────
         Shown when an existing tier's name or price changed. Mirrors the
