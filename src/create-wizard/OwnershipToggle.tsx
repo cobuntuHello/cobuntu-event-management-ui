@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { OwnerAvatarV2, OwnerCardV2 } from "@cobuntu/management-ui-shared";
 import { useWizardT } from "./i18n";
 
 /**
@@ -100,6 +100,30 @@ export function OwnershipToggle({
 
   const shown = singleOption ? options.filter((o) => o.key === singleOption) : options;
 
+  if (playful) {
+    return (
+      <div className={`grid gap-[22px] ${singleOption ? "" : "md:grid-cols-2"}`} role={singleOption ? undefined : "radiogroup"}>
+        {shown.map((opt) => (
+          <OwnerCardV2
+            key={opt.key}
+            picked={value === opt.key}
+            single={!!singleOption}
+            disabled={disabled}
+            onSelect={() => onChange(opt.key)}
+            avatar={opt.key === "community"
+              ? <OwnerAvatarV2 shape="square" src={communityIconUrl ?? null} name={communityName} />
+              : <OwnerAvatarV2 shape="round" src={viewer?.profileImage ?? null} name={viewer?.name || "You"} />}
+            name={opt.name}
+            sub={opt.sub}
+            facts={opt.facts}
+            warnIndex={opt.key === "community" && communityStripeConnected === false ? 3 : undefined}
+            footer={singleOption ? perksNote : undefined}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     // `md:`, not a container query: there is no @container ancestor to measure.
     <div className={`grid gap-3 ${singleOption ? "" : "md:grid-cols-2"}`} role={singleOption ? undefined : "radiogroup"}>
@@ -108,22 +132,18 @@ export function OwnershipToggle({
         // reads as decided rather than as an unclicked radio — same visual
         // state a real choice lands on once picked.
         const active = singleOption ? true : value === opt.key;
-        const pf = !!playful;
         const Tag = singleOption ? "div" : "button";
         return (
           <Tag
             key={opt.key}
             {...(singleOption ? {} : { type: "button", role: "radio", "aria-checked": active, disabled, onClick: () => onChange(opt.key) })}
-            className={`${pf ? "cw2-pick relative" : "border"} flex flex-col rounded-[var(--button-radius,0.75rem)] p-5 text-left transition-colors duration-150 disabled:opacity-50 ${singleOption ? "" : "cursor-pointer"}`}
-            style={pf ? undefined : {
+            className={`border flex flex-col rounded-[var(--button-radius,0.75rem)] p-5 text-left transition-colors duration-150 disabled:opacity-50 ${singleOption ? "" : "cursor-pointer"}`}
+            style={{
               color: active ? "var(--brand-contrast, #fff)" : "var(--text-color)",
               background: active ? "var(--brand-color, #18181b)" : "transparent",
               borderColor: active ? "var(--brand-color, #18181b)" : "color-mix(in srgb, currentColor 16%, transparent)",
             }}
           >
-            {pf && active && !singleOption && (
-              <span className="cw2-pickmark" aria-hidden><Check size={16} strokeWidth={3} /></span>
-            )}
             <span className="flex items-center gap-3">
               {opt.avatar}
               <span className="min-w-0 flex-1">
