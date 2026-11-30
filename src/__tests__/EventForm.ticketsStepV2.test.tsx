@@ -69,13 +69,13 @@ describe("Tickets & sign-up step", () => {
     render();
     const capacity = await screen.findByTestId("event-capacity-row");
     expect(capacity.textContent).toContain("Event capacity");
-    expect(capacity.textContent).toContain("New");
+    expect(capacity.textContent).not.toContain("New");
     expect(capacity.textContent).toContain("26 places");
     // 20 + 10 = 30 against 26: the sentence the board shows.
     expect(capacity.textContent).toContain("Your tickets add up to 30. Sales stop when 26 are sold");
     const form = screen.getByTestId("event-form-row");
     expect(form.textContent).toContain("Registration form");
-    expect(form.textContent).toContain("New");
+    expect(form.textContent).not.toContain("New");
     const approval = screen.getByTestId("approval-row");
     expect(approval.textContent).toContain("Require approval");
     expect(approval.textContent).toContain("Anyone can register straight away");
@@ -90,10 +90,11 @@ describe("Tickets & sign-up step", () => {
 
   it("Require approval is a switch that flips and says what is true now", async () => {
     render();
-    const sw = await within(await screen.findByTestId("approval-row")).findByRole("switch");
+    // The whole row is the switch: pressing its text turns it on, not just the pill.
+    const sw = await screen.findByRole("switch", { name: "Require approval" });
     expect(sw.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(sw);
-    await waitFor(() => expect(within(screen.getByTestId("approval-row")).getByRole("switch").getAttribute("aria-checked")).toBe("true"));
+    fireEvent.click(within(sw).getByText("Require approval"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Require approval" }).getAttribute("aria-checked")).toBe("true"));
     expect(screen.getByTestId("approval-row").textContent).toContain("You approve each person before they are registered");
   });
 

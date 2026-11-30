@@ -32,7 +32,7 @@ import { blankTier, blankDonation, formSummary, tierFormMode } from "./PriceEdit
 import { DonationsField } from "./PriceEditModal/DonationsField";
 import { EventCapacityWindow } from "./EventCapacityWindow";
 import {
-  NewChip, SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, WizardMotionStyles,
+  SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, V2WindowProvider, WizardMotionStyles,
 } from "@cobuntu/management-ui-shared";
 // `StripeRequiredWarning` deliberately not imported — see openTierModal for
 // why configuring a price is the wrong moment to check a payment account.
@@ -504,7 +504,22 @@ export type { EventFormProps };
 
 // ─── Component ─────────────────────────────────────────────────
 
-export function EventForm({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", memberPricesStep = false, stripeStatusOverride, houseRefundBands, houseRefundTitle }: EventFormProps) {
+/**
+ * The form, with every dialog opened from it taking the playful window look when
+ * it is one of the wizard's slices (V2WindowProvider crosses portals). On the
+ * single-page form and in the manage drawer it is off, so those dialogs look as
+ * they always did.
+ */
+export function EventForm(props: EventFormProps) {
+  const inWizard = props.page === "details" || props.page === "tickets" || props.page === "access";
+  return (
+    <V2WindowProvider on={inWizard}>
+      <EventFormInner {...props} />
+    </V2WindowProvider>
+  );
+}
+
+function EventFormInner({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", memberPricesStep = false, stripeStatusOverride, houseRefundBands, houseRefundTitle }: EventFormProps) {
   // Which part of the form this render shows. Default "all" → all true, so the
   // one-page consumers (manage/edit drawer, admin single-page) are unchanged.
   // The wizard splits across pages: "listing", "commerce" (tickets + donations +
@@ -1633,7 +1648,6 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                 icon={<Users size={19} strokeWidth={1.9} />}
                 tint="indigo"
                 title={tf("capacityRowTitle")}
-                tag={<NewChip>{tf("newChip")}</NewChip>}
                 sub={capacityOutcomeText}
                 value={eventCapNum != null && Number.isFinite(eventCapNum) ? tf("capacityPlaces", { count: eventCapNum }) : undefined}
                 onClick={() => setIsCapacityOpen(true)}
@@ -1643,7 +1657,6 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                 icon={<ClipboardList size={19} strokeWidth={1.9} />}
                 tint="indigo"
                 title={tf("registrationForm")}
-                tag={<NewChip>{tf("newChip")}</NewChip>}
                 sub={`${asks || tf("registrationFormEmpty")}${own.length > 0 ? ` · ${tf("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}`}
                 onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
                 testId="event-form-row"
@@ -2474,7 +2487,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             * outcome is stated in plain words, at reading size, with the one
             * action that undoes it right beside it.
             */}
-          {!listed && (
+          {/* The wizard's access step already says who can find the event (what
+              this adds up to), so this warning is only for the single-page form. */}
+          {!listed && !v2Slices && (
             <div role="alert"
               className="mt-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-5 py-4 flex items-start justify-between gap-4">
               <div>
