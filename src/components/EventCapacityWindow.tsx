@@ -61,7 +61,9 @@ export function EventCapacityWindow({
             <span className="text-[15px] font-medium">{tcap("limitTitle")}</span>
             <span className="text-[13px] text-zinc-500">{on ? tcap("limitOnHint") : tcap("limitOffHint")}</span>
           </span>
-          <span className="cw2-tog" data-on={on ? "true" : "false"} aria-hidden />
+          <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: on ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "#d4d4d8" }}>
+            <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-[#fff] transition-all" style={{ left: on ? 19 : 3 }} />
+          </span>
         </button>
 
         {on && (
@@ -77,7 +79,7 @@ export function EventCapacityWindow({
               <input
                 aria-label={tcap("placesTitle")} value={draft} inputMode="numeric"
                 onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
-                className="w-12 border-0 bg-transparent p-0 text-center text-[17px] font-bold outline-none"
+                className="!border-0 !bg-transparent !shadow-none !rounded-none !h-auto !min-h-0 !ring-0 !px-0 w-12 p-0 text-center text-[17px] font-bold outline-none"
               />
               <button type="button" aria-label={tcap("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
             </span>
