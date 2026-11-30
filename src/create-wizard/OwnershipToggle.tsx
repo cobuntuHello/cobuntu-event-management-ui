@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { useWizardT } from "./i18n";
 
 /**
@@ -30,6 +31,7 @@ export function OwnershipToggle({
   singleOption,
   perksNote,
   communityStripeConnected,
+  playful,
 }: {
   value: EventOwnership;
   onChange: (next: EventOwnership) => void;
@@ -54,6 +56,8 @@ export function OwnershipToggle({
    * locked there. Undefined (unknown) keeps the general fact.
    */
   communityStripeConnected?: boolean;
+  /** Creation wizard v2: the Playful pick cards (one accent, a check on the pick) instead of the brand-filled card. */
+  playful?: boolean;
 }) {
   const t = useWizardT(copyNamespace);
   const rich = (key: string, values?: Record<string, string>) =>
@@ -104,18 +108,22 @@ export function OwnershipToggle({
         // reads as decided rather than as an unclicked radio — same visual
         // state a real choice lands on once picked.
         const active = singleOption ? true : value === opt.key;
+        const pf = !!playful;
         const Tag = singleOption ? "div" : "button";
         return (
           <Tag
             key={opt.key}
             {...(singleOption ? {} : { type: "button", role: "radio", "aria-checked": active, disabled, onClick: () => onChange(opt.key) })}
-            className={`flex flex-col rounded-[var(--button-radius,0.75rem)] border p-5 text-left transition-colors duration-150 disabled:opacity-50 ${singleOption ? "" : "cursor-pointer"}`}
-            style={{
+            className={`${pf ? "cw2-pick relative" : "border"} flex flex-col rounded-[var(--button-radius,0.75rem)] p-5 text-left transition-colors duration-150 disabled:opacity-50 ${singleOption ? "" : "cursor-pointer"}`}
+            style={pf ? undefined : {
               color: active ? "var(--brand-contrast, #fff)" : "var(--text-color)",
               background: active ? "var(--brand-color, #18181b)" : "transparent",
               borderColor: active ? "var(--brand-color, #18181b)" : "color-mix(in srgb, currentColor 16%, transparent)",
             }}
           >
+            {pf && active && !singleOption && (
+              <span className="cw2-pickmark" aria-hidden><Check size={16} strokeWidth={3} /></span>
+            )}
             <span className="flex items-center gap-3">
               {opt.avatar}
               <span className="min-w-0 flex-1">

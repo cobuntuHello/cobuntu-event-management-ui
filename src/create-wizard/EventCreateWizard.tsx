@@ -1206,6 +1206,7 @@ function WizardInner({
               <OwnershipToggle
                 value={v2 && !ownershipChosen ? (undefined as unknown as typeof ownership) : ownership}
                 onChange={(next) => { setOwnership(next); setOwnershipChosen(true); }}
+                playful={v2}
                 communityName={communityName}
                 communityIconUrl={community.iconUrl}
                 communityStripeConnected={community.payments ? !!community.payments.connected : undefined}

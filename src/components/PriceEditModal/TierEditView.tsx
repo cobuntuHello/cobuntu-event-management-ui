@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, ChevronsUpDown, Calendar, ClipboardList, Lock, Eye, EyeOff, Info, Layers, Ticket } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Minus, Plus, Calendar, ClipboardList, Lock, Eye, EyeOff, Info, Layers, Ticket } from "lucide-react";
 import { formSummary, type SignupForm } from "./helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
-import { LAYERS } from "@cobuntu/management-ui-shared";
+import { LAYERS, useV2Window } from "@cobuntu/management-ui-shared";
 import { Eyebrow, StepInput, StepTextarea, Stepper, Switch } from "./_primitives";
 import { TIER_NAME_MAX, TIER_DESCRIPTION_MAX, type DraftTier, type VatOptions } from "./types";
 import { VatSection } from "./VatSection";
@@ -107,6 +107,7 @@ export function TierEditView({
 }: TierEditViewProps) {
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.tierEditView");
+  const v2 = useV2Window();
   const locked = isTierLocked(t);
 
   // Saved tiers report the server's copy via hasForm/formFieldCount; a draft
@@ -117,6 +118,20 @@ export function TierEditView({
 
   // publishedAt is the source of truth; the switch is just its presence.
   const published = !!t.publishedAt;
+
+  // Inside the v2 creation wizard the editor is the "Opening a ticket" board:
+  // one ticket card, then Availability and Sign-up form as tiles.
+  if (v2 && eventForm) {
+    return (
+      <TierEditV2
+        t={t} onUpdate={onUpdate} onEnterStep={onEnterStep} communityTag={communityTag}
+        showMemberPricing={showMemberPricing} memberPricingState={memberPricingState}
+        onMemberPricingRowChange={onMemberPricingRowChange} showToast={showToast}
+        draftMode={draftMode} vatOptions={vatOptions} sharedRoom={sharedRoom}
+        eventForm={eventForm} locked={locked}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -386,6 +401,161 @@ function SignupFormSection({
           value={summary || tx("noQuestions")}
           onClick={() => (own ? onEnterStep("form") : eventForm.onOpenEventForm())}
         />
+      </div>
+    </div>
+  );
+}
+
+/** Currency symbol for a code ("EUR" -> "€"); falls back to the code. */
+function currencySymbol(code: string): string {
+  try {
+    const part = new Intl.NumberFormat("en", { style: "currency", currency: code || "EUR" })
+      .formatToParts(0).find((x) => x.type === "currency");
+    return part?.value ?? code;
+  } catch {
+    return code;
+  }
+}
+
+const V2_TILE = "cw2-row flex items-center gap-3.5 rounded-xl bg-white px-4 py-2.5 min-h-[64px] text-left w-full";
+
+function V2Section({ children }: { children: React.ReactNode }) {
+  return <p className="cw2-sec mt-6 mb-2.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#8a6a52]">{children}</p>;
+}
+
+/**
+ * The Playful "Opening a ticket" window: a ticket-shaped card (name and
+ * description on the left, price on the right, torn by a dashed line), then
+ * Availability (places, sales window) and the sign-up form as tiles. The
+ * pricing model, billing, installments, VAT and member prices stay reachable
+ * under "More pricing options" so nothing the old editor could do is lost.
+ */
+function TierEditV2({
+  t, onUpdate, onEnterStep, communityTag, showMemberPricing, memberPricingState,
+  onMemberPricingRowChange, showToast, draftMode, vatOptions, sharedRoom, eventForm, locked,
+}: Pick<TierEditViewProps, "t" | "onUpdate" | "onEnterStep" | "communityTag" | "showMemberPricing" | "memberPricingState" | "onMemberPricingRowChange" | "showToast" | "draftMode" | "vatOptions" | "sharedRoom"> & {
+  eventForm: NonNullable<TierEditViewProps["eventForm"]>;
+  locked: boolean;
+}) {
+  const tx = useEventT("eventsUi.manageUi.tierEditView");
+  const own = eventForm.mode === "own";
+  const summary = formSummary(own ? (t.id ? t.savedForm : t.draftForm) : eventForm.form);
+  const min = locked ? t.salesCount : 0;
+  const bump = (dir: number) => {
+    const cur = parseInt(t.capacity, 10);
+    const base = Number.isFinite(cur) ? cur : min;
+    const next = Math.max(min, base + dir);
+    onUpdate({ capacity: String(sharedRoom ? Math.min(sharedRoom.capacity, next) : next) });
+  };
+  const stepBtn = "flex h-11 w-10 items-center justify-center border-0 bg-transparent text-zinc-700 cursor-pointer";
+  return (
+    <div data-testid="tier-editor-v2">
+      <div className="relative flex min-h-[118px] rounded-[18px] bg-white shadow-sm">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-[22px] py-[18px]">
+          <label htmlFor="tier-v2-name" className="text-[11px] font-semibold uppercase tracking-[.08em] text-[#8a6a52]">{tx("ticket")}</label>
+          <input
+            id="tier-v2-name" value={t.name} maxLength={TIER_NAME_MAX}
+            onChange={(e) => onUpdate({ name: e.target.value })}
+            placeholder={tx("namePlaceholder")}
+            className="border-0 bg-transparent p-0 text-[21px] font-semibold text-zinc-900 outline-none"
+          />
+          <input
+            aria-label={tx("description")} value={t.description} maxLength={TIER_DESCRIPTION_MAX}
+            onChange={(e) => onUpdate({ description: e.target.value })}
+            placeholder={tx("descriptionPlaceholderV2")}
+            className="border-0 bg-transparent p-0 text-[13px] text-zinc-900 outline-none"
+          />
+        </div>
+        <span aria-hidden className="relative my-3.5 w-0 border-l-2 border-dashed border-[#e7e2dc]" />
+        <div className="flex w-[150px] flex-none flex-col items-center justify-center gap-0.5 p-[18px]">
+          <label htmlFor="tier-v2-price" className="text-[11px] font-semibold uppercase tracking-[.08em] text-[#8a6a52]">{tx("price")}</label>
+          {t.priceMode === "pwyw" ? (
+            <span className="text-[18px] font-bold text-zinc-900">{tx("anyAmount")}</span>
+          ) : (
+            <span className="flex items-baseline gap-0.5 text-[30px] font-bold text-zinc-900">
+              <span>{currencySymbol(t.currency)}</span>
+              <input
+                id="tier-v2-price" value={t.price} inputMode="decimal" placeholder="0" disabled={locked}
+                onChange={(e) => onUpdate({ price: e.target.value.replace(/[^0-9.,]/g, "") })}
+                className="w-[58px] border-0 bg-transparent p-0 text-[30px] font-bold text-zinc-900 outline-none"
+              />
+            </span>
+          )}
+          <span className="text-xs text-[#8a6a52]">{tx("perPerson")}</span>
+        </div>
+      </div>
+
+      <details className="mt-3 rounded-xl bg-white">
+        <summary className="flex min-h-[48px] cursor-pointer items-center justify-between px-4 text-sm text-zinc-700">
+          {tx("morePricing")}
+          <ChevronRight className="h-4 w-4 text-zinc-400" />
+        </summary>
+        <div className="space-y-5 px-4 pb-4 pt-1">
+          <BasicsStep
+            t={t} onUpdate={onUpdate} communityTag={communityTag} showMemberPricing={showMemberPricing}
+            memberPricingState={memberPricingState} onMemberPricingRowChange={onMemberPricingRowChange}
+            showToast={showToast} draftMode={draftMode} vatOptions={vatOptions}
+          />
+          {(t.priceMode === "pwyw" || parseFloat(t.price) > 0 || !!t.vatCategory) && (
+            <VatSection t={t} onUpdate={onUpdate} options={vatOptions} locked={locked} />
+          )}
+        </div>
+      </details>
+
+      <V2Section>{tx("availability")}</V2Section>
+      <div className="flex flex-col gap-2.5">
+        <div className={V2_TILE}>
+          <Ticket className="h-[18px] w-[18px] shrink-0 text-zinc-400" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-medium">{tx("places")}</span>
+            <span className="text-[13px] text-zinc-500" data-testid={sharedRoom ? "shares-event-capacity" : undefined}>
+              {sharedRoom ? tx("placesUpTo", { capacity: sharedRoom.capacity }) : tx("capacityHint")}
+            </span>
+          </span>
+          <span className="flex flex-none items-center rounded-[10px] bg-zinc-100">
+            <button type="button" aria-label={tx("oneFewer")} className={stepBtn} onClick={() => bump(-1)}><Minus className="h-4 w-4" /></button>
+            <input
+              aria-label={tx("places")} value={t.capacity} inputMode="numeric" placeholder={tx("unlimited")}
+              onChange={(e) => onUpdate({ capacity: e.target.value.replace(/[^0-9]/g, "") })}
+              className="w-12 border-0 bg-transparent p-0 text-center text-base font-semibold outline-none"
+            />
+            <button type="button" aria-label={tx("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
+          </span>
+        </div>
+        <button type="button" className={V2_TILE} onClick={() => onEnterStep("config")}>
+          <Calendar className="h-[18px] w-[18px] shrink-0 text-zinc-400" />
+          <span className="flex-1 text-[15px] font-medium">{tx("salesWindow")}</span>
+          <span className="text-sm text-zinc-600">{t.autoScheduleEnabled ? tx("scheduled") : tx("alwaysOn")}</span>
+          <ChevronRight className="h-4 w-4 text-zinc-400" />
+        </button>
+      </div>
+
+      <V2Section>{tx("signupForm")}</V2Section>
+      <div className="flex flex-col gap-2.5">
+        <div className={V2_TILE}>
+          <Ticket className="h-[18px] w-[18px] shrink-0 text-zinc-400" />
+          <span className="flex-1 text-[15px] font-medium">{tx("ticketAsks")}</span>
+          <span className="relative shrink-0">
+            <select
+              value={eventForm.mode}
+              onChange={(e) => eventForm.onChooseMode(e.target.value === "own" ? "own" : "event")}
+              aria-label={tx("ticketAsks")}
+              className="h-11 cursor-pointer appearance-none rounded-[10px] border-0 bg-zinc-100 pl-3 pr-8 text-sm font-medium text-zinc-900 outline-none"
+            >
+              <option value="event">{tx("eventsForm")}</option>
+              <option value="own">{tx("ownForm")}</option>
+            </select>
+            <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+          </span>
+        </div>
+        <button type="button" className={V2_TILE} onClick={() => (own ? onEnterStep("form") : eventForm.onOpenEventForm())}>
+          <ClipboardList className="h-[18px] w-[18px] shrink-0 text-zinc-400" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-medium">{tx("questions")}</span>
+            <span className="text-[13px] text-zinc-500">{summary || tx("noQuestions")}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-zinc-400" />
+        </button>
       </div>
     </div>
   );
