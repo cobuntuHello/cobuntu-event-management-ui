@@ -102,7 +102,7 @@ export function OwnershipToggle({
 
   if (playful) {
     return (
-      <div className={`grid gap-[22px] ${singleOption ? "" : "md:grid-cols-2"}`} role={singleOption ? undefined : "radiogroup"}>
+      <div className={`cw2 grid gap-[22px] ${singleOption ? "" : "md:grid-cols-2"}`} role={singleOption ? undefined : "radiogroup"}>
         {shown.map((opt) => (
           <OwnerCardV2
             key={opt.key}
