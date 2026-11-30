@@ -459,13 +459,13 @@ function TierEditV2({
             id="tier-v2-name" value={t.name} maxLength={TIER_NAME_MAX}
             onChange={(e) => onUpdate({ name: e.target.value })}
             placeholder={tx("namePlaceholder")}
-            className="cw2-bare text-[21px] font-semibold text-zinc-900"
+            className="cw2-bare text-zinc-900" style={{ fontSize: 21, fontWeight: 600 }}
           />
           <input
             aria-label={tx("description")} value={t.description} maxLength={TIER_DESCRIPTION_MAX}
             onChange={(e) => onUpdate({ description: e.target.value })}
             placeholder={tx("descriptionPlaceholderV2")}
-            className="cw2-bare text-[13px] text-zinc-900"
+            className="cw2-bare text-zinc-900" style={{ fontSize: 13 }}
           />
         </div>
         <span aria-hidden className="cw2-tear" />
@@ -479,7 +479,7 @@ function TierEditV2({
               <input
                 id="tier-v2-price" value={t.price} inputMode="decimal" placeholder="0" disabled={locked}
                 onChange={(e) => onUpdate({ price: e.target.value.replace(/[^0-9.,]/g, "") })}
-                className="cw2-bare w-[58px] text-[30px] font-bold text-zinc-900"
+                className="cw2-bare w-[58px] text-zinc-900" style={{ fontSize: 30, fontWeight: 700 }}
               />
             </span>
           )}
@@ -517,7 +517,7 @@ function TierEditV2({
             <input
               aria-label={tx("places")} value={t.capacity} inputMode="numeric" placeholder={tx("unlimited")}
               onChange={(e) => onUpdate({ capacity: e.target.value.replace(/[^0-9]/g, "") })}
-              className="cw2-bare w-[76px] text-center text-base font-semibold"
+              className="cw2-bare w-[76px] text-center" style={{ fontSize: 16, fontWeight: 600 }}
             />
             <button type="button" aria-label={tx("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
           </span>
