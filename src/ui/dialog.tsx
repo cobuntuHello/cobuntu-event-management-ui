@@ -4,7 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "./utils";
-import { usePortalContainer } from "@cobuntu/management-ui-shared";
+import { usePortalContainer, useV2Window } from "@cobuntu/management-ui-shared";
 import { useEventT } from "../create-wizard/i18n";
 
 
@@ -65,6 +65,8 @@ const DialogContent = React.forwardRef<
   const t = useEventT("eventsUi.manageUi.dialog");
   // Inside an embedding host's themed wrapper when it provides one.
   const portalContainer = usePortalContainer();
+  // Inside a v2 create wizard every window takes the playful look.
+  const v2 = useV2Window();
   return (
   <DialogPortal container={portalContainer ?? undefined}>
     <DialogOverlay />
@@ -72,6 +74,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed z-[130] w-full border border-zinc-200 bg-white shadow-lg",
+        v2 && "cw2-window",
         // A scrolling body needs the PANEL to stop scrolling: one scroll
         // container, in the middle, or the footer travels with the content.
         scrollBody ? "flex flex-col overflow-hidden" : "grid gap-4",

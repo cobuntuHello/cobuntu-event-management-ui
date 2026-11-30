@@ -16,7 +16,7 @@ import {
   CreatedStep, LiveStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
   useSharedT,
 } from "@cobuntu/management-ui-shared";
-import { Calendar, Check, Lock, Send, Store, Ticket, Users } from "lucide-react";
+import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { EventManagementConfigProvider } from "../config";
 import { draftTiersToCreatePayload, donationDraftToPayload } from "../components/PriceEditModal/helpers";
@@ -304,7 +304,7 @@ function WizardInner({
    */
   const ownershipPinned = communityOnly || ownershipMode === "personalOnly";
   const skipOwnershipStep = v2 && ownershipPinned && !!hideSteps?.includes("ownership");
-  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere && !skipOwnershipStep, ownership: effectiveOwnership }) as unknown as CreateStepId[];
+  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere && !skipOwnershipStep, ownership: effectiveOwnership, hasDrafts }) as unknown as CreateStepId[];
   const activeSteps = v2 ? v2Steps : flowSteps;
   /*
    * Where a fresh wizard starts. Not hardcoded to "ownership": clampStep falls
@@ -323,7 +323,7 @@ function WizardInner({
    * corrected after paint.
    */
   const [rawStep, setStep] = useState<CreateStepId | null>(null);
-  const openingStep: CreateStepId = hasDrafts && !v2 ? "resume" : firstStep;
+  const openingStep: CreateStepId = hasDrafts ? "resume" : firstStep;
 
   /*
    * Opening a draft gives the press an immediate answer (the row it marks is
@@ -1057,6 +1057,13 @@ function WizardInner({
         ),
       };
     }
+    if (at === "resume") {
+      return {
+        note: t("noteDrafts"),
+        left: <WizardButton onClick={cancel} disabled={creating}>{t("cancel")}</WizardButton>,
+        right: <WizardButton primary onClick={startSomethingNew} disabled={creating}>{t("draftStartNewEvent")}</WizardButton>,
+      };
+    }
     const createsHere = createStepOf(activeSteps as unknown as CreateStepV2[]) === at;
     const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
     const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
@@ -1219,34 +1226,6 @@ function WizardInner({
           {/* Details + pricing + policies share ONE mounted EventForm; `page`
               flips the half that renders. A plain div, hidden when inactive,
               NOT a StepPane: unmounting would discard the form's own state. */}
-          {v2 && at === "details" && hasDrafts && (
-            <div className="mb-5">
-              <button
-                type="button"
-                onClick={() => setDraftsOpen((o) => !o)}
-                className="flex w-full items-center gap-3.5 rounded-[18px] border-2 border-b-4 px-4 py-3 text-left"
-                style={{ background: "color-mix(in srgb, var(--brand-color, #cc8450) 8%, #fff)", borderColor: "color-mix(in srgb, var(--brand-color, #cc8450) 30%, #fff)" }}
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <b className="text-sm font-semibold">{t("v2DraftsBanner", { count: drafts.length })}</b>
-                  <span className="text-xs opacity-70">{t("v2DraftsBannerSub")}</span>
-                </span>
-                <span className="text-[13px] font-semibold">{draftsOpen ? t("v2DraftsHide") : t("v2DraftsContinue")}</span>
-              </button>
-              {draftsOpen && (
-                <div className="mt-3">
-                  <ResumeDraftStep
-                    drafts={drafts}
-                    onResume={resumeDraft}
-                    onDiscard={discardDraft}
-                    resumingId={resuming ? resumingId : null}
-                    communityName={communityName}
-                    disabled={creating}
-                  />
-                </div>
-              )}
-            </div>
-          )}
           {v2 && <style>{V2_FORM_CSS}</style>}
           <div className={cnJoin(
             (v2 ? V2_FORM.has(at) : (step === "details" || step === "commerce" || step === "members" || step === "settings")) ? "mt-2" : "hidden",
@@ -1566,20 +1545,20 @@ function v2StepFromStored(stored: string | null): string {
 }
 
 const V2_SHORT: Record<string, string> = {
-  ownership: "v2ShortOwnership", details: "v2ShortDetails", tickets: "v2ShortTickets", access: "v2ShortAccess",
+  resume: "stepResumeTitle", ownership: "v2ShortOwnership", details: "v2ShortDetails", tickets: "v2ShortTickets", access: "v2ShortAccess",
   created: "v2ShortCreated", live: "v2ShortLive", package: "v2ShortPackage", sent: "v2ShortSent",
 };
 function v2Short(step: string): string {
   return V2_SHORT[step] ?? "v2ShortDetails";
 }
-const V2_SUB: Record<string, string> = { details: "v2DetailsSub", tickets: "v2TicketsSub", access: "v2AccessSub" };
+const V2_SUB: Record<string, string> = { resume: "stepResumeSubtitle", details: "v2DetailsSub", tickets: "v2TicketsSub", access: "v2AccessSub" };
 /** Steps that get the tilted-badge title (the after-create steps have their own hero). */
-const V2_TITLED = new Set(["ownership", "details", "tickets", "access", "package"]);
+const V2_TITLED = new Set(["resume", "ownership", "details", "tickets", "access", "package"]);
 /** Steps that show the event form. */
 const V2_FORM = new Set(["details", "tickets", "access"]);
 
 function v2Icon(step: string, size = 16) {
-  const Icon = step === "ownership" ? Users : step === "tickets" ? Ticket : step === "access" ? Lock
+  const Icon = step === "resume" ? History : step === "ownership" ? Users : step === "tickets" ? Ticket : step === "access" ? Lock
     : step === "package" ? Store : step === "sent" ? Send : step === "created" || step === "live" ? Check : Calendar;
   return <Icon size={size} strokeWidth={2.2} />;
 }
@@ -1682,6 +1661,7 @@ function cnJoin(...parts: Array<string | false | null | undefined>): string {
  * nothing here matches a WizardButton or the form's own buttons, only rows.
  */
 const V2_FORM_CSS = `
+.themed-event-form .cw2-form .bg-white{background-color:#fff!important}
 .cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px;box-shadow:none!important;transition:transform .2s cubic-bezier(.3,1.6,.5,1),border-color .2s}
 .cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{transform:translateY(-3px);border-color:var(--brand-color,#cc8450)}
 .cw2-form p.uppercase.text-zinc-400{color:#8a6a52;font-weight:700;letter-spacing:.1em}
