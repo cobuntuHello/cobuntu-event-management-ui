@@ -68,7 +68,7 @@ import type {
  *     Their answers go to `onDone`, never to Cobuntu.
  */
 export function EventCreateWizard(props: EventCreateWizardProps) {
-  const { transport, navigation, copy, theme, portal = "inline", googleMapsApiKey } = props;
+  const { transport, navigation, copy, theme, portal = "inline", googleMapsApiKey, api } = props;
 
   /*
    * Resuming in place, for hosts without their own ?draft= route. The app
@@ -147,10 +147,11 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
                * search, tag create and the paid-tier Stripe check. The empty
                * base URL and headers are what the app always passed
                * (same-origin, cookie session) and only matter to code paths
-               * that do not run on create.
+               * that do not run on create. A host on another origin passes
+               * `api` so the member-pricing reads reach its API (see the prop).
                */
-              apiBaseUrl: "",
-              authHeaders: () => ({}),
+              apiBaseUrl: api?.baseUrl ?? "",
+              authHeaders: api ? () => api.authHeaders() : () => ({}),
               // Paid member events pay out to the MEMBER's own Connect account.
               stripeStatus: () => transport.stripeStatus(),
               stripeConnectUrl: () => navigation.hrefs.connectStripe,
