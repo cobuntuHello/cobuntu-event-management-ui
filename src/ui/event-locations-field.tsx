@@ -177,6 +177,13 @@ interface Props {
    * field does not scold anyone for a row they are still filling in.
    */
   errors?: Record<string, string>;
+  /**
+   * For a caller that already names the kind and says "nothing yet" itself (the
+   * creation wizard's location window, whose tiles do both): no empty-state
+   * line, and each row loses its own frame and its repeated "In person" /
+   * "Online" heading, keeping the field and the primary / remove controls.
+   */
+  bare?: boolean;
 }
 
 /**
@@ -184,7 +191,7 @@ interface Props {
  * with one marked primary (the one cards/emails feature). Physical rows get
  * Google Places autocomplete; online rows a validated URL field.
  */
-export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors }: Props) {
+export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors, bare = false }: Props) {
   const t = useEventT(NS);
   const rows = value;
 
@@ -209,7 +216,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
 
   return (
     <div className="space-y-4">
-      {rows.length === 0 && (
+      {rows.length === 0 && !bare && (
         <p className="text-[13px] text-zinc-500">{t("noLocationYet")}</p>
       )}
 
@@ -221,6 +228,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
             disabled={disabled}
             canRemove={rows.length > 0}
             showPrimary={filledCount > 1}
+            bare={bare}
             onPatch={(patch) => update(row.key, patch)}
             onRemove={() => remove(row.key)}
             onMakePrimary={() => setPrimary(row.key)}
@@ -242,7 +250,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
 }
 
 function LocationRow({
-  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error,
+  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error, bare = false,
 }: {
   row: EventLocationValue;
   disabled: boolean;
@@ -252,9 +260,49 @@ function LocationRow({
   onRemove: () => void;
   onMakePrimary: () => void;
   error?: string;
+  bare?: boolean;
 }) {
   const t = useEventT(NS);
   const isPhysical = row.kind === "PHYSICAL";
+  const controls = (
+    <div className="flex flex-none items-center gap-1.5">
+      {showPrimary && (
+        <button type="button" onClick={onMakePrimary} disabled={disabled}
+          className={cn("text-[11.5px] font-semibold rounded-full px-2.5 py-1 transition-colors cursor-pointer",
+            row.isPrimary
+              ? "bg-zinc-900 text-white"
+              : "bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700")}>
+          {row.isPrimary ? t("primary") : t("makePrimary")}
+        </button>
+      )}
+      {canRemove && (
+        <button type="button" aria-label={t("removeLocation")} onClick={onRemove} disabled={disabled}
+          className="h-7 w-7 rounded-full flex items-center justify-center text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer">
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+  // In the wizard's location window the tile above already names the kind, so
+  // the row is just its field and its controls: no second frame, no repeated
+  // heading (the box-in-a-box the window was meant to get rid of).
+  if (bare) {
+    return (
+      <div data-testid="location-row-bare">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {isPhysical ? (
+              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} />
+            ) : (
+              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} />
+            )}
+          </div>
+          {controls}
+        </div>
+        {error && <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>}
+      </div>
+    );
+  }
   return (
     /*
       ONE frame per row, not two.

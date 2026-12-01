@@ -56,3 +56,18 @@ describe("EventLocationWindow", () => {
     expect(second.onSave).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("EventLocationWindow, bare rows", () => {
+  it("says nothing extra when empty: the tiles already do", () => {
+    setup();
+    expect(screen.queryByText("No location yet. Add a place or an online link.")).toBeNull();
+  });
+
+  it("shows a row without its own 'In person' heading or frame", () => {
+    const loc = { ...makeLocation("PHYSICAL", true), address: "Cais do Sodré 5, Lisboa" };
+    setup([loc]);
+    expect(screen.getByTestId("location-row-bare")).toBeTruthy();
+    // the only 'In person' text left is the tile's
+    expect(screen.getAllByText("In person")).toHaveLength(1);
+  });
+});
