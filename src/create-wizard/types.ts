@@ -434,6 +434,18 @@ export interface EventCreateWizardProps {
   portal?: "inline" | "body";
   googleMapsApiKey?: string;
   /**
+   * The API the form's own reads go to, for a host whose API is NOT its
+   * same origin with a cookie session (the admin app: another host, Bearer
+   * token). Omitted, the wizard keeps "" and no headers, as the community app
+   * needs.
+   *
+   * What reads it on create: the member-pricing memberships list (the
+   * "Member prices" row and a ticket's own prices) and the event's member
+   * prices write when the transport has no saveItemMemberPricing. Every other
+   * config-driven call needs a saved event and does not run in the wizard.
+   */
+  api?: { baseUrl: string; authHeaders: () => Record<string, string> };
+  /**
    * EVENTS_CREATE, when the host already knows it (the app reads it from its
    * membership context). Omitted, the wizard asks transport.permissions().
    */
