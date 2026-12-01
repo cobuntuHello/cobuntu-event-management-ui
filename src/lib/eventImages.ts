@@ -3,8 +3,9 @@
  * community can set for them (backend docs/features/event-gallery.md).
  *
  * The cover is the first image and stays the event's `bannerUrl`; the rest
- * travel as `media`, in order. Every image is square: the cropper is locked
- * to 1:1, as event images always were.
+ * travel as `media`, in order. Every image is framed to ONE shape: square
+ * (1:1), as event images always were, unless the host app sets its own
+ * (config.eventImageAspect, e.g. TEJÁ House's 4:5 portrait posts).
  *
  * A community's rules live in its storefront config (`eventImageRules`).
  * TEJÁ House sets them: at least 1080 × 1080 after cropping, a tick per
@@ -13,6 +14,18 @@
  */
 
 export const MAX_EVENT_IMAGES = 8;
+
+/** The frame every event image had before a host app could choose: square. */
+export const DEFAULT_EVENT_IMAGE_ASPECT = 1;
+
+/**
+ * The frame shape for event images, width / height, from what a host app
+ * passed (config.eventImageAspect). Anything that is not a positive number
+ * keeps the square, so an app that passes nothing sees no change.
+ */
+export function eventImageAspectOf(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : DEFAULT_EVENT_IMAGE_ASPECT;
+}
 
 export interface EventImageRules {
   /** Pixels, the SHORT side of the cropped image. Null = no floor. */

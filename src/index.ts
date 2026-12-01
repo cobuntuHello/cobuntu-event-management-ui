@@ -12,6 +12,7 @@ export {
   useUpdateEvent,
   useUploadEventImage,
   useEventImageRules,
+  useEventImageAspect,
   type EventManagementConfig,
 } from "./config";
 
@@ -208,7 +209,7 @@ export { EventForm, type EventFormData, type TierItem } from "./components/Event
 export { EventImagesEditor, imageKey, type EventImage } from "./components/EventImagesEditor";
 export { EventImagesDialog } from "./components/EventImagesDialog";
 export {
-  MAX_EVENT_IMAGES, readEventImageRules, meetsMinEdge, hasAiGeneratedLabel, fileHasAiGeneratedLabel, imageSizeOf,
+  MAX_EVENT_IMAGES, DEFAULT_EVENT_IMAGE_ASPECT, eventImageAspectOf, readEventImageRules, meetsMinEdge, hasAiGeneratedLabel, fileHasAiGeneratedLabel, imageSizeOf,
   type EventImageRules, type UploadedEventImage, type UploadEventImage,
 } from "./lib/eventImages";
 // The name cap, exported so a consumer's own submit gate reads the same number
