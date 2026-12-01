@@ -18,7 +18,8 @@ import {
 } from "@cobuntu/management-ui-shared";
 import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
-import { EventManagementConfigProvider } from "../config";
+import { EventManagementConfigProvider, useEventManagementConfig } from "../config";
+import { saveItemMemberPricing, type ItemMemberPrice } from "../components/itemMemberPricing";
 import { draftTiersToCreatePayload, donationDraftToPayload } from "../components/PriceEditModal/helpers";
 import { LISTING_NAME_MAX, listingNameTooLong } from "../lib/listingNameLimit";
 import type { CategoryOption } from "../components/CategoryPickerRow";
@@ -203,7 +204,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 };
 
 function WizardInner({
-  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false,
+  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice",
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
   syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1",
 }: InnerProps) {
@@ -212,6 +213,35 @@ function WizardInner({
   const navigate = navigation.navigate ?? browserNavigate;
   const t = useWizardT("eventsUi.createEventClient");
   const sc = useSharedT("shared.managementUi.createV2");
+  const { apiBaseUrl, authHeaders } = useEventManagementConfig();
+
+  /*
+   * The event's member prices (T-448) staged on the tickets step. The create
+   * body has no field for them, so they are written to the event's own
+   * member-pricing route once it exists. A host's own event may only be priced
+   * for a community it is listed in, so for one that is not listed at create
+   * (v2 asks for the listing on a later step) the write waits for that request.
+   * Best effort like donations: the event exists either way.
+   */
+  const pendingItemPrices = useRef<{ eventId: string; rows: ItemMemberPrice[] } | null>(null);
+  async function flushItemPrices() {
+    const pending = pendingItemPrices.current;
+    if (!pending || pending.rows.length === 0) return;
+    pendingItemPrices.current = null;
+    try {
+      if (transport.saveItemMemberPricing) {
+        await transport.saveItemMemberPricing(pending.eventId, pending.rows);
+      } else {
+        await saveItemMemberPricing(
+          { apiBaseUrl, communityTag, eventId: pending.eventId, headers: () => ({ "Content-Type": "application/json", ...authHeaders() }) },
+          [],
+          pending.rows,
+        );
+      }
+    } catch (e) {
+      console.warn("[create event] member prices save failed", e);
+    }
+  }
 
   /*
    * Who is hosting. A leader chooses; a member has no choice to make (the
@@ -243,7 +273,7 @@ function WizardInner({
   const drafts = (draftId ? [] : myDrafts).filter((d) => !discarded.includes(d.id));
   const hasDrafts = !dismissedResume && drafts.length > 0;
 
-  const baseSteps = resolveCreateSteps({ canChooseOwnership: isLeaderHere, ownership: effectiveOwnership, hasPackages: packages.length > 0, packageCount: packages.length, hasDrafts, withCommerceStep: true, withSettingsStep: true, withMembersStep: withMemberPricesStep });
+  const baseSteps = resolveCreateSteps({ canChooseOwnership: isLeaderHere, ownership: effectiveOwnership, hasPackages: packages.length > 0, packageCount: packages.length, hasDrafts, withCommerceStep: true, withSettingsStep: true, withMembersStep: false });
 
   /* ── Host-defined steps, after the last Cobuntu step and before submit ── */
   const extraIds = extraSteps.map((s) => s.id);
@@ -429,7 +459,7 @@ function WizardInner({
             ownership: leader ? owned : "personal",
             withCommerceStep: true,
             withSettingsStep: true,
-            withMembersStep: withMemberPricesStep,
+            withMembersStep: false,
           });
           const target = resumeStep(stepFromUrlRef.current ?? row.draftStep ?? null, steps);
           if (flowRef.current === "v2") {
@@ -961,6 +991,13 @@ function WizardInner({
         }
       }
 
+      // Member prices for the whole event (see flushItemPrices).
+      if (event?.id && d?.itemMemberPricing?.length) {
+        pendingItemPrices.current = { eventId: event.id, rows: d.itemMemberPricing };
+        const listedNow = effectiveOwnership === "community" || action.requestListing === true;
+        if (listedNow) await flushItemPrices();
+      }
+
       // The outcome is NOT the button: a member submission lands PENDING however it was sent.
       /*
        * What the SERVER did to the listing beats what the browser believes about
@@ -1029,6 +1066,8 @@ function WizardInner({
       const r = await transport.requestListing({ eventId: created.id, communityTag, packageId });
       setCreating(false);
       if (!r.ok) { setError(r.message || t("v2ListingFailed")); return; }
+      // Now listed here, so the host's member prices can be written.
+      await flushItemPrices();
       goToStep("sent" as CreateStepId);
     } catch {
       setCreating(false);
@@ -1286,10 +1325,6 @@ function WizardInner({
                    in the backend repo. */
                 showMemberPricing={effectiveOwnership === "community" || ownershipMode !== "personalOnly"}
                 memberPricingScope={effectiveOwnership === "community" ? "community" : "seller"}
-                /* Its own step when the host asked for it (withMemberPricesStep):
-                   the row under the tickets and the ticket editor's section
-                   then step aside, so there is one place to set member prices. */
-                memberPricesStep={withMemberPricesStep}
                 communityName={communityName}
                 initialData={draftInitial}
                 stripeStatusOverride={stripeStatusOverride}

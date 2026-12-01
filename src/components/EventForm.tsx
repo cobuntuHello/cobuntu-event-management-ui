@@ -20,9 +20,13 @@ import {
   Check, ChevronRight, ClipboardList, MapPin, FileText, Tag as TagIcon,
   PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent, CircleCheck,
 } from "lucide-react";
-import { memberPricingSummary, ticketTakesMemberPricing } from "./memberPricesRow";
-import { buildRowsFromOverrides, buildUpsertBody, type CommunitySegment, type MemberPricingRow } from "./PriceEditModal/member-pricing";
-import { MemberPricesStep, memberPriceRowError, MEMBER_PRICES_NS, type MemberPricesSegmentsStatus } from "./MemberPricesStep";
+import type { CommunitySegment } from "./PriceEditModal/member-pricing";
+import { ticketTakesMemberPricing } from "./memberPricesRow";
+import { ItemMemberPricesModal } from "./ItemMemberPricesModal";
+import {
+  hasPaidTicket, itemMemberPricingSummary, tierMemberPricingSource, ITEM_MEMBER_PRICES_NS,
+  type ItemMemberPrice, type MemberPricingSource,
+} from "./itemMemberPricing";
 import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
 import { parseCapacity, ticketLimitLabel } from "./PriceEditModal/capacity";
 import { PriceEditModal } from "./PriceEditModal";
@@ -71,7 +75,6 @@ import {
   sumValueLines,
   formatMoney,
   type ValueLine,
-  useSharedT,
 } from "@cobuntu/management-ui-shared";
 
 // ─── Currencies ────────────────────────────────────────────────
@@ -126,6 +129,13 @@ export interface TierItem {
    * emits body.memberPricing). Undefined for a tier with no overrides.
    */
   draftMemberPricing?: MemberPricingUpsert[] | null;
+  /**
+   * The event's member prices or the ticket's own (T-448). Carried for the
+   * same allowlist reason as draftMemberPricing; the create payload sends it
+   * and only an OWN ticket sends its rows. Undefined reads as ITEM (or OWN for
+   * a ticket that already has rows), see tierMemberPricingSource.
+   */
+  memberPricingSource?: MemberPricingSource;
   /**
    * Publish state, staged before the event exists. Same reason as draftForm:
    * this interface is a field allowlist, so a field not named here is dropped
@@ -342,11 +352,19 @@ export interface EventFormData {
   buyTierIds: string[];
   tiers: TierItem[];
   /**
-   * The first problem with a member price on the "Member prices" step (a
-   * ticked tier with no amount, a percentage over 100), or null. Only ever set
-   * when `memberPricesStep` is on; the wizard refuses Next and submit on it.
+   * Always null now. It held the first problem on the retired "Member prices"
+   * step; kept on the type so hosts that read it still compile, and the
+   * wizard's Next/submit check on it stays a no-op.
    */
   memberPricingError?: string | null;
+  /**
+   * The event's member prices (T-448), set once on the tickets step "for the
+   * whole event" and inherited by every paid ticket on ITEM. Money values in
+   * the smallest unit. The create endpoint has no field for them, so the host
+   * writes them once the event exists (saveItemMemberPricing; the create
+   * wizard does it itself). Empty when none are set.
+   */
+  itemMemberPricing?: ItemMemberPrice[];
   /**
    * Event-level donation sidecar (independent of tiers). Optional on the type
    * so consumers written before donations shipped still type-check. The
@@ -444,13 +462,11 @@ interface EventFormProps {
    */
   page?: "listing" | "commerce" | "settings" | "members" | "details" | "tickets" | "access" | "all";
   /**
-   * The create wizard has a "Member prices" step of its own (the shared
-   * resolveCreateSteps' `withMembersStep`). On: `page="members"` renders it,
-   * and the two older ways in step aside so there is ONE place to set a member
-   * price while creating: the "Member prices" row under the tickets, and the
-   * member section inside each ticket's editor. Off (the default): unchanged,
-   * for hosts that have not added the step (the admin app). Mirrors
-   * ProductForm's prop of the same name.
+   * No-op, kept so existing hosts still compile. It turned on a "Member
+   * prices" step of its own and hid the row and the ticket editor's section;
+   * no wizard shows that step any more (the v2 wizard never did), so hiding
+   * the row only left hosts with no way to set a member price. The one place
+   * now is the "Member prices" row for the whole event (T-448).
    */
   memberPricesStep?: boolean;
   /**
@@ -521,7 +537,7 @@ export function EventForm(props: EventFormProps) {
   );
 }
 
-function EventFormInner({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", memberPricesStep = false, stripeStatusOverride, houseRefundBands, houseRefundTitle }: EventFormProps) {
+function EventFormInner({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", stripeStatusOverride, houseRefundBands, houseRefundTitle }: EventFormProps) {
   // Which part of the form this render shows. Default "all" → all true, so the
   // one-page consumers (manage/edit drawer, admin single-page) are unchanged.
   // The wizard splits across pages: "listing", "commerce" (tickets + donations +
@@ -810,6 +826,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       // Same for member pricing — reopening the modal must show the overrides
       // the host already configured (the seeding effect builds rows from this).
       draftMemberPricing: t.draftMemberPricing ?? null,
+      ...(t.memberPricingSource ? { memberPricingSource: t.memberPricingSource } : {}),
       // Carried explicitly (allowlist — see TierItem.publishedAt). Only
       // overrides when the consumer actually set it: blankTier above defaults
       // publishedAt to "now", and defaulting undefined to null here would
@@ -881,12 +898,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
    * "did not load" from "this community has no tiers".
    */
   const [pricingSegments, setPricingSegments] = useState<CommunitySegment[]>([]);
-  const [segmentsStatus, setSegmentsStatus] = useState<MemberPricesSegmentsStatus>("loading");
-  const [segmentsReload, setSegmentsReload] = useState(0);
+  const [segmentsStatus, setSegmentsStatus] = useState<"loading" | "ready" | "error">("loading");
   const fetchedSegmentsKey = useRef<string | null>(null);
   const wantsSegments = !!showMemberPricing && !!communityTag
-    && (page === "all" || page === "commerce" || page === "members" || page === "tickets");
-  const segmentsKey = `${communityTag}|${memberPricingScope}|${segmentsReload}`;
+    && (page === "all" || page === "commerce" || page === "tickets");
+  const segmentsKey = `${communityTag}|${memberPricingScope}`;
   useEffect(() => {
     if (!wantsSegments || fetchedSegmentsKey.current === segmentsKey) return;
     fetchedSegmentsKey.current = segmentsKey;
@@ -920,66 +936,33 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   }, [wantsSegments, segmentsKey, memberPricingApiBase]);
 
   /*
-   * The "Member prices" step's rows, one list per ticket (keyed by localId),
-   * seeded from the ticket's own draftMemberPricing once the tiers are in.
-   *
-   * Kept here rather than in the step so they survive moving between steps,
-   * and kept apart from `tiers` because a row can be mid-edit and invalid (a
-   * ticked tier with no amount yet). Only a VALID set of rows is folded back
-   * into the ticket's draftMemberPricing, which is what the create payload
-   * carries; until then the ticket keeps its last valid member prices and
-   * `memberPricingError` holds the wizard on this step.
+   * The event's member prices (T-448): one set for the whole event, staged
+   * here while creating and emitted as `itemMemberPricing` for the host to
+   * write once the event exists. Every paid ticket on ITEM inherits them.
    */
-  // The step's copy (shared.managementUi.memberPricesStep), translated by the host.
-  const tMP = useSharedT(MEMBER_PRICES_NS);
-  const [memberRowsByTier, setMemberRowsByTier] = useState<Map<string, MemberPricingRow[]>>(() => new Map());
-  useEffect(() => {
-    if (!memberPricesStep || segmentsStatus !== "ready" || pricingSegments.length === 0) return;
-    setMemberRowsByTier((prev) => {
-      let changed = false;
-      const next = new Map(prev);
-      for (const t of tiers) {
-        if (next.has(t.localId)) continue;
-        next.set(t.localId, buildRowsFromOverrides(pricingSegments, t.draftMemberPricing ?? [], t.currency || "EUR"));
-        changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [memberPricesStep, segmentsStatus, pricingSegments, tiers]);
-
-  const handleMemberRowChange = (localId: string, segmentId: string, patch: Partial<MemberPricingRow>) => {
-    const rows = memberRowsByTier.get(localId);
-    if (!rows) return;
-    const nextRows = rows.map((r) => (r.segmentId === segmentId ? { ...r, ...patch } : r));
-    setMemberRowsByTier((prev) => {
-      const next = new Map(prev);
-      next.set(localId, nextRows);
-      return next;
-    });
-    if (nextRows.some((r) => memberPriceRowError(r, tMP))) return;
-    setTiers((ts) => ts.map((t) => {
-      if (t.localId !== localId) return t;
-      // The same conversion the ticket editor's save uses (cents, whole percentages).
-      const folded = nextRows.filter((r) => r.enabled).map((r) => buildUpsertBody(r, t.currency || "EUR"));
-      return { ...t, draftMemberPricing: folded.length ? folded : null };
-    }));
-  };
-
-  /** The tickets the step lists: named, and charging (or PWYW). */
-  const memberPricedTickets = tiers.filter((t) => t.name.trim() && ticketTakesMemberPricing(t));
-
-  /** First problem on the step's visible tickets, or null (see EventFormData). */
-  const memberPricingError = useMemo(() => {
-    if (!memberPricesStep) return null;
-    for (const t of tiers) {
-      if (!t.name.trim() || !ticketTakesMemberPricing(t)) continue;
-      for (const r of memberRowsByTier.get(t.localId) ?? []) {
-        const e = memberPriceRowError(r, tMP);
-        if (e) return e;
-      }
-    }
-    return null;
-  }, [memberPricesStep, tiers, memberRowsByTier, tMP]);
+  const [itemPrices, setItemPrices] = useState<ItemMemberPrice[]>(() =>
+    Array.isArray(initialData?.itemMemberPricing) ? initialData!.itemMemberPricing! : [],
+  );
+  const [itemPricesOpen, setItemPricesOpen] = useState(false);
+  const tim = useEventT(ITEM_MEMBER_PRICES_NS);
+  const itemPricesCurrency = tiers.find((t) => t.name.trim() && (parseFloat(t.price) || 0) > 0)?.currency || tiers[0]?.currency || "EUR";
+  // Hidden only when the community answered with no memberships at all:
+  // there is nothing a member price could be for.
+  const showItemPricesRow = showMemberPricing && !(segmentsStatus === "ready" && pricingSegments.length === 0);
+  const anyPaidTicket = hasPaidTicket(tiers);
+  const itemPricesSummary = itemMemberPricingSummary(itemPrices, pricingSegments, itemPricesCurrency, tim);
+  const itemPricesSub = !anyPaidTicket
+    ? tim("rowNeedsPaid")
+    : itemPrices.length === 0
+      ? tim("rowOff")
+      : segmentsStatus === "loading"
+        ? tim("rowLoading")
+        : itemPricesSummary ?? tim("rowOff");
+  const openItemPrices = () => { if (anyPaidTicket) setItemPricesOpen(true); };
+  // Tickets that keep their own member prices say so on their row (decision 3).
+  const ownMemberPricesNote = (t: TierItem) =>
+    showMemberPricing && ticketTakesMemberPricing(t) && tierMemberPricingSource(t) === "OWN" ? tim("ownMemberPrices") : null;
+  const memberPricingError: string | null = null;
   /**
    * A tier being added but not yet committed.
    *
@@ -1043,6 +1026,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
         // The folded member pricing (Save writes it onto the draft) — carried
         // so it reaches EventFormData.tiers and the create payload.
         draftMemberPricing: d.draftMemberPricing ?? null,
+        memberPricingSource: d.memberPricingSource,
         publishedAt: d.publishedAt ?? null,
         // Carried explicitly — see TierItem. Omitting any of these silently
         // reverted the host's pricing model, plan or sales window on close.
@@ -1138,10 +1122,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
    * price again and they come back (state keeps them).
    */
   const submittableTiers = useMemo(
-    () => (memberPricesStep
-      ? tiers.map((t) => (t.draftMemberPricing && !ticketTakesMemberPricing(t) ? { ...t, draftMemberPricing: null } : t))
-      : tiers),
-    [tiers, memberPricesStep],
+    () => tiers.map((t) => (t.draftMemberPricing && !ticketTakesMemberPricing(t) ? { ...t, draftMemberPricing: null } : t)),
+    [tiers],
   );
 
   const onChangeRef = useRef(onChange);
@@ -1184,11 +1166,12 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
        */
       donation,
       memberPricingError,
+      itemMemberPricing: itemPrices,
     });
   }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
-      categoryId, subCategoryId, donation, valueLines, memberPricingError, eventCapacity, sharedForm]); // eslint-disable-line react-hooks/exhaustive-deps
+      categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * ── Preset gate + derived highlight ───────────────────────────────────
@@ -1562,8 +1545,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           },
         ];
         const visibleTiers = tiers;
-        const priced = tiers.filter((t) => t.name.trim() && ticketTakesMemberPricing(t));
-        const showMemberRow = showMemberPricing && !memberPricesStep && pricingSegments.length > 0 && priced.length > 0;
         const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
         const asks = formSummary(sharedForm);
         const capacityOutcomeText = (() => {
@@ -1629,7 +1610,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                     key={t.localId}
                     icon={<Ticket size={19} strokeWidth={1.9} />}
                     name={t.name || tf("unnamedTier")}
-                    sub={[limit, form, published ? null : tf("draft")].filter(Boolean).join(" · ")}
+                    sub={[limit, form, ownMemberPricesNote(t), published ? null : tf("draft")].filter(Boolean).join(" · ")}
                     price={blank ? tf("priceNeeded") : parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}
                     priceNeeded={blank}
                     onClick={() => openTierEditor(t.localId)}
@@ -1659,6 +1640,38 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
                 testId="event-form-row"
               />
+              {/* T-448: the event's member prices, for every paid ticket now
+                  and later (boards T448-TicketsSet / -TicketsOff / -TicketsAllFree).
+                  Greyed while every ticket is free: free tickets never get a
+                  member price, so there is nothing for it to change yet. */}
+              {showItemPricesRow && (anyPaidTicket ? (
+                <V2Row
+                  icon={<BadgePercent size={19} strokeWidth={1.9} />}
+                  tint="memberPrices"
+                  title={tim("row")}
+                  sub={itemPricesSub}
+                  onClick={openItemPrices}
+                  testId="item-member-prices-row"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="cw2-row"
+                  disabled
+                  aria-disabled="true"
+                  data-testid="item-member-prices-row"
+                  style={{ cursor: "default", background: "#fafafa", borderColor: "#f1eeea" }}
+                >
+                  <span aria-hidden className="cw2-bub" style={{ background: "#f4f4f5", color: "#a1a1aa" }}>
+                    <BadgePercent size={19} strokeWidth={1.9} />
+                  </span>
+                  <span className="cw2-t">
+                    <b style={{ color: "#a1a1aa" }}>{tim("row")}</b>
+                    <span style={{ color: "#a1a1aa" }}>{itemPricesSub}</span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0" style={{ color: "#e4e4e7" }} aria-hidden />
+                </button>
+              ))}
               <V2ToggleRow
                 icon={<CircleCheck size={19} strokeWidth={1.9} />}
                 tint="approval"
@@ -1673,22 +1686,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {/* Optional */}
             <SectionLabel className="mt-8">{tf("sectionOptional")}</SectionLabel>
             <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
-              {showMemberRow && priced.map((t) => {
-                const summary = memberPricingSummary(t, pricingSegments);
-                const title = priced.length > 1
-                  ? tf("memberPricesFor", { tier: t.name.trim() })
-                  : summary ? tf("memberPrices") : tf("addMemberPrices");
-                return (
-                  <V2Row
-                    key={t.localId}
-                    icon={<BadgePercent size={19} strokeWidth={1.9} />}
-                    tint="memberPrices"
-                    title={title}
-                    sub={summary ?? (memberPricingScope === "seller" ? tf("memberPricesHintSeller") : tf("memberPricesHintV2"))}
-                    onClick={() => openTierEditor(t.localId, true)}
-                  />
-                );
-              })}
               <V2Row
                 icon={<ListChecks size={19} strokeWidth={1.9} />}
                 tint="included"
@@ -1981,42 +1978,25 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             )}
 
 
-            {/* ── Member prices ── on the step itself (2026-11-10: sellers
-                never found member pricing at the bottom of each ticket's
-                editor). One row per ticket that charges; each opens that
-                ticket's editor AT its Member pricing section. Shown only
-                when the community has a tier to price for. */}
-            {(() => {
-              const priced = tiers.filter((t) => t.name.trim() && ticketTakesMemberPricing(t));
-              if (!showMemberPricing || memberPricesStep || pricingSegments.length === 0 || priced.length === 0) return null;
-              return (
-                <div className="mt-3 rounded-2xl bg-zinc-50 overflow-hidden divide-y divide-zinc-100">
-                  {priced.map((t) => {
-                    const summary = memberPricingSummary(t, pricingSegments);
-                    const title = priced.length > 1
-                      ? tf("memberPricesFor", { tier: t.name.trim() })
-                      : summary ? tf("memberPrices") : tf("addMemberPrices");
-                    return (
-                      <button key={t.localId} type="button" onClick={() => openTierEditor(t.localId, true)}
-                        className="group w-full flex items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer">
-                        {summary ? (
-                          <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
-                        ) : (
-                          <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-amber-100 text-amber-600 shrink-0"><BadgePercent className="h-4 w-4" /></span>
-                        )}
-                        <span className="flex-1 min-w-0">
-                          <span className={`block text-sm truncate ${summary ? "font-medium text-zinc-800" : "text-zinc-500"}`}>{title}</span>
-                          <span className={`block text-[12.5px] truncate ${summary ? "text-zinc-500" : "text-zinc-400"}`}>
-                            {summary ?? (memberPricingScope === "seller" ? tf("memberPricesHintSeller") : tf("memberPricesHintCommunity"))}
-                          </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
+            {/* ── Member prices ── for the whole event (T-448): one row, one
+                set of prices every paid ticket inherits, in place of a row per
+                ticket. A ticket that keeps its own says so in the window. */}
+            {showItemPricesRow && (
+              <button type="button" onClick={openItemPrices} disabled={!anyPaidTicket}
+                data-testid="item-member-prices-row"
+                className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 enabled:hover:bg-zinc-100 enabled:cursor-pointer disabled:opacity-60">
+                {itemPrices.length > 0 && anyPaidTicket ? (
+                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
+                ) : (
+                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-amber-100 text-amber-600 shrink-0"><BadgePercent className="h-4 w-4" /></span>
+                )}
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm truncate font-medium text-zinc-800">{tim("row")}</span>
+                  <span className="block text-[12.5px] truncate text-zinc-500">{itemPricesSub}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
+              </button>
+            )}
         </div>
 
       {/* ─── Donations ─── listing-level; its own row that opens a modal
@@ -2540,22 +2520,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       </div>
       )}
 
-      {/* ─── Member prices ─── the create wizard's own step (memberPricesStep).
-          See MemberPricesStep for why it is a step and not a row. */}
-      {page === "members" && memberPricesStep && (
-        <div className={`${maxWidthClassName} mt-8`}>
-          <MemberPricesStep
-            scope={memberPricingScope}
-            status={showMemberPricing ? segmentsStatus : "ready"}
-            segments={showMemberPricing ? pricingSegments : []}
-            tiers={memberPricedTickets}
-            rowsByTier={memberRowsByTier}
-            showErrors={!!showErrors}
-            onRowChange={handleMemberRowChange}
-            onRetry={() => setSegmentsReload((n) => n + 1)}
-          />
-        </div>
-      )}
 
       {/* ─── Description Editor Dialog ─── */}
       {/* The shared dialog (events, products and courses use the same one).
@@ -2603,11 +2567,10 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           // Member (tier) pricing in the create wizard; the overrides ride the
           // create-event payload. Community-owned events as before, and since
           // 2026-11-09 a host's own submission (memberPricingScope "seller").
-          // With the "Member prices" step on, the step is the one place to set
-          // them: the ticket editor's section steps aside (Save then leaves
-          // draftMemberPricing exactly as the step set it).
-          showMemberPricing={showMemberPricing && !memberPricesStep}
+          showMemberPricing={showMemberPricing}
           memberPricingScope={memberPricingScope}
+          // T-448: each ticket uses the event's member prices or its own.
+          itemMemberPricing={showMemberPricing ? { rows: itemPrices, onOpen: openItemPrices } : null}
           initialDraftTiers={tiersToDrafts(pendingNewTier ? [...tiers, pendingNewTier] : tiers)}
           openTierLocalId={editTierLocalId}
           focusMemberPricing={focusMemberPricing}
@@ -2616,6 +2579,26 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           {...(page === "tickets" ? { initialDraftEventCapacity: eventCapacity, initialDraftSharedForm: sharedForm } : {})}
           openEventForm={eventFormOpen}
           onDraftCommit={handleTiersCommit}
+        />
+      )}
+
+      {/* ─── Member prices for the whole event (T-448) ───
+          After the ticket editor so it stacks above it when opened from a
+          ticket's "Prices" line. Saving stages the rows here; the host writes
+          them once the event exists (EventFormData.itemMemberPricing). */}
+      {itemPricesOpen && (
+        <ItemMemberPricesModal
+          segments={pricingSegments}
+          value={itemPrices}
+          currency={itemPricesCurrency}
+          scope={memberPricingScope}
+          loading={segmentsStatus === "loading"}
+          tiers={tiers.map((t) => ({ ...t, key: t.localId }))}
+          onSave={(next) => { setItemPrices(next); setItemPricesOpen(false); }}
+          onClose={() => setItemPricesOpen(false)}
+          // From the tickets step: open that ticket at its member prices. From
+          // inside a ticket's editor (stacked): close back to it.
+          onEditTier={(localId) => { setItemPricesOpen(false); if (!showTierModal) openTierEditor(localId, true); }}
         />
       )}
 

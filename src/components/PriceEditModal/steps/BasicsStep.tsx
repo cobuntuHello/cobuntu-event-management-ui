@@ -9,7 +9,8 @@ import {
 import { SUPPORTED_CURRENCIES, type DraftTier, type VatOptions } from "../types";
 import { getSymbol, isTierLocked } from "../helpers";
 import { Collapse, Eyebrow, StepInput } from "../_primitives";
-import { MembersStep } from "./MembersStep";
+import { TierMemberPricesSection } from "../TierMemberPricesSection";
+import { ticketTakesMemberPricing } from "../../memberPricesRow";
 import { StripePayoutNotice, useStripeStatus } from "../../stripe-status";
 import type { MemberPricingRow, MemberPricingTierState } from "../member-pricing";
 import { useEventT } from "../../../create-wizard/i18n";
@@ -308,15 +309,19 @@ export function BasicsStep({
 
       {/* Member pricing — community-only per-segment discount overrides.
           Folded in here so this step owns ALL pricing config. */}
-      {showMemberPricing && (
+      {showMemberPricing && ticketTakesMemberPricing(t) && (
         /* data-member-pricing-anchor: where PriceEditModal's
            focusMemberPricing scrolls to (the wizard's "Member prices" row). */
         <div className="pt-3 border-t border-zinc-100 scroll-mt-4" data-member-pricing-anchor="">
-          <MembersStep
+          {/* T-448: the event's member prices or the ticket's own; the own
+              editor (MembersStep) sits inside, unchanged. */}
+          <TierMemberPricesSection
             t={t}
+            onUpdate={onUpdate}
+            variant="classic"
             memberPricingState={memberPricingState}
             onMemberPricingRowChange={onMemberPricingRowChange}
-            showToast={showToast ?? (() => {})}
+            showToast={showToast}
             draftMode={draftMode}
             vatOptions={vatOptions}
           />

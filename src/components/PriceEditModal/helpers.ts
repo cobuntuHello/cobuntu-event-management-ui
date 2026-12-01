@@ -14,6 +14,7 @@ import {
   TIER_DESCRIPTION_MAX,
   type DonationDraft,
   type DraftTier,
+  type MemberPricingSource,
 } from "./types";
 import { getEventT } from "../../create-wizard/i18n";
 
@@ -469,15 +470,38 @@ export function draftTiersToCreatePayload(drafts: DraftTier[]): Record<string, u
       // gets it from the create body's `sharedForm`, server-side.
       if (tierFormMode(t) === "own" && t.draftForm && t.draftForm.fields?.length) body.form = t.draftForm;
 
+      // Where its member prices come from (T-448). Always sent, so a ticket
+      // created on the event's member prices is ITEM even on a core whose
+      // default ever changes.
+      const source = tierMemberPricingSource(t);
+      body.memberPricingSource = source;
+
       // Member (tier) pricing staged before the event exists — same rationale
       // as the form above: only the create payload can carry per-segment
       // overrides for a tier that has no id yet. The backend creates each
       // atomically with the tier. On a SAVED event these go through the
       // per-tier member-pricing endpoint instead, so this key never appears there.
-      if (t.draftMemberPricing?.length) body.memberPricing = t.draftMemberPricing;
+      // Only for an OWN ticket: the server marks any ticket created with rows
+      // of its own as OWN, so rows left over on a ticket switched back to the
+      // event's prices would silently take it off them.
+      if (source === "OWN" && t.draftMemberPricing?.length) body.memberPricing = t.draftMemberPricing;
 
       return body;
     });
+}
+
+/**
+ * Where a ticket's member prices come from (T-448). An explicit choice wins.
+ * A ticket from before the choice existed is OWN when it already carries rows
+ * of its own (the backend backfilled exactly those tiers to OWN), and ITEM
+ * otherwise, which is also what every new ticket starts as, so it inherits the
+ * event's member prices.
+ */
+export function tierMemberPricingSource(
+  t: Pick<DraftTier, "memberPricingSource" | "draftMemberPricing">,
+): MemberPricingSource {
+  if (t.memberPricingSource === "ITEM" || t.memberPricingSource === "OWN") return t.memberPricingSource;
+  return t.draftMemberPricing?.length ? "OWN" : "ITEM";
 }
 
 /** A sign-up form as the builder stores it. */
