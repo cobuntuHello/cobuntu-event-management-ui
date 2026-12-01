@@ -3,7 +3,7 @@
 import * as React from "react";
 import { setGoogleMapsApiKey } from "./lib/google-maps";
 import { WizardCopyProvider, useEventT, type WizardTranslate, type WizardTranslateRich } from "./create-wizard/i18n";
-import { readEventImageRules, type EventImageRules, type UploadEventImage, type UploadedEventImage } from "./lib/eventImages";
+import { eventImageAspectOf, readEventImageRules, type EventImageRules, type UploadEventImage, type UploadedEventImage } from "./lib/eventImages";
 
 /**
  * The auth-injection contract between the shared event-management UI and
@@ -114,6 +114,14 @@ export interface EventManagementConfig {
    * eventImageRules, see readEventImageRules), or null for none.
    */
   eventImageRules?: EventImageRules | null;
+  /**
+   * The shape every event image is framed to, width / height: 0.8 frames
+   * them 4:5 portrait (Instagram's portrait post), 1 square. Unset, or
+   * anything but a positive number, keeps the square every event image
+   * always had, so an app that does not pass it sees no change. Images saved
+   * before keep their own shape; only new framing follows it.
+   */
+  eventImageAspect?: number;
   /**
    * Google Maps JavaScript API key for location autocomplete and maps.
    * Overrides `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, which only exists in a Next
@@ -288,6 +296,11 @@ export function useEventImageRules(communityTag?: string | null): EventImageRule
     return () => { live = false; };
   }, [given, apiBaseUrl, communityTag]);
   return given ? eventImageRules : fetched;
+}
+
+/** The frame shape for event images (`config.eventImageAspect`); 1, square, when unset. */
+export function useEventImageAspect(): number {
+  return eventImageAspectOf(useEventManagementConfig().eventImageAspect);
 }
 
 /**

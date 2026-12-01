@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { useEventT } from "../i18n";
-import { useEventImageRules, useUpdateEvent, useUploadEventImage } from "../config";
+import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEventImage } from "../config";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
 
 /**
@@ -35,6 +35,7 @@ export function EventImagesDialog({
   const upload = useUploadEventImage(communityTag);
   const updateEvent = useUpdateEvent();
   const rules = useEventImageRules(communityTag);
+  const aspect = useEventImageAspect();
   const [images, setImages] = useState<EventImage[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -80,6 +81,7 @@ export function EventImagesDialog({
             rules={rules ?? null}
             upload={upload}
             disabled={saving || rules === undefined}
+            aspect={aspect}
             allowStockPhotos
           />
         </div>

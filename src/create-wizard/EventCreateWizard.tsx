@@ -161,6 +161,8 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
                 ? (image, opts) => transport.uploadEventImage!(image, opts)
                 : null,
               eventImageRules: props.community.eventImageRules ?? null,
+              // The frame for those images; unset = square, as always.
+              eventImageAspect: props.community.eventImageAspect,
               navigate: (path) => nav.navigate(path),
               googleMapsApiKey,
             }}

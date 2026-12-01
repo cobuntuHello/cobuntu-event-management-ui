@@ -38,7 +38,7 @@ import { DonationsField } from "./PriceEditModal/DonationsField";
 // requires gating on a connected account. Use it ONLY for that gate; don't
 // let it creep back into gating tier-opening.
 import { useStripeStatus } from "./stripe-status";
-import { useEventManagementConfig, useEventImageRules, useUploadEventImage } from "../config";
+import { useEventManagementConfig, useEventImageAspect, useEventImageRules, useUploadEventImage } from "../config";
 import { InfoBanner, DismissibleTipBanner } from "../create-wizard/banners";
 import { useEventT } from "../create-wizard/i18n";
 import {
@@ -495,6 +495,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
   // The wizard passes the community's rules; elsewhere they are fetched.
   // `undefined` = still loading: the editor waits (see below).
   const eventImageRules = useEventImageRules(communityTag);
+  // The frame's shape: square unless the host app chose another (TEJÁ: 4:5).
+  const eventImageAspect = useEventImageAspect();
   const [images, setImages] = useState<EventImage[]>(() => [
     ...(initialData?.bannerUrl ? [{ url: initialData.bannerUrl, key: imageKey() }] : []),
     ...(initialData?.media ?? []).map((url) => ({ url, key: imageKey() })),
@@ -1309,8 +1311,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             )}
           </div>
 
-          {/* The event's images: a square cover, then (with an upload route)
-              a square gallery. Pick → square cropper → uploaded. The
+          {/* The event's images: a cover, then (with an upload route) a
+              gallery, all framed to one shape (square unless the host app
+              set config.eventImageAspect). Pick → cropper → uploaded. The
               community's image rules apply here. See EventImagesEditor. */}
           <EventImagesEditor
             images={images}
@@ -1318,6 +1321,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
             rules={eventImageRules ?? null}
             upload={uploadEventImage}
             disabled={eventImageRules === undefined}
+            aspect={eventImageAspect}
           />
 
           {/* Schedule — compact, inline */}
