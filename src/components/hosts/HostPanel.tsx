@@ -8,7 +8,7 @@ import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import type { ViewKey } from "../../page/sections/SectionsNav";
 import { BRAND, PAGE_BG, TEXT, HAIRLINE, HAIRLINE_SOFT, pill, tone } from "../manageTable";
 import type { Host } from "./HostChip";
-import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption } from "@cobuntu/management-ui-shared";
+import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption, useScrollLock } from "@cobuntu/management-ui-shared";
 import { capabilityLists, roleKey, type AssignableEventRole, type EventItemRole } from "./eventRoles";
 
 /**
@@ -87,6 +87,8 @@ export function HostPanel({
   const [confirming, setConfirming] = useState(false);
   // Slides in on the frame after mount, so the off-screen start is what paints first.
   const [shown, setShown] = useState(false);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setShown(true));

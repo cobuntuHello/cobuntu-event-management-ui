@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
@@ -72,6 +73,8 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
   const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
   const [visible, setVisible] = useState(false);
   const [animating, setAnimating] = useState(false);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(!!attendee || visible);
   // Edit name / Remove (add-vs-gift.md phase 5). Reset for every attendee.
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");

@@ -3,8 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
-import { LAYERS, usePortalTarget } from "@cobuntu/management-ui-shared";
+import { LAYERS, Select, usePortalTarget } from "@cobuntu/management-ui-shared";
 import { getEventT, useEventT } from "../../create-wizard/i18n";
 
 /**
@@ -92,8 +91,10 @@ export function DateTimePicker({
       const target = e.target as Element | null;
       if (!target) return;
       if (triggerRef.current?.contains(target) || popRef.current?.contains(target)) return;
-      // Ignore clicks inside the custom Select's portaled dropdown.
-      if (target.closest?.("[data-radix-popper-content-wrapper]")) return;
+      // Ignore presses inside the time Select's list: it is portalled to the
+      // page, so it is "outside" this popover, yet picking an hour must not
+      // close the calendar it belongs to.
+      if (target.closest?.('[role="listbox"]')) return;
       setOpen(false);
     }
     // capture: also catch scrolls on the modal's inner scroll container.
@@ -240,27 +241,23 @@ export function DateTimePicker({
               popover for the same reason this popover is above the modal. */}
           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-100">
             <span className="text-[11px] text-zinc-400">{t("time")}</span>
-            <Select value={String(hours)} onValueChange={(v) => setTime(parseInt(v, 10), minutes)}>
-              <SelectTrigger className="h-8 w-[60px] px-2 py-1 bg-white text-[12px]" aria-label={t("hour")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent style={{ zIndex: LAYERS.popoverChild }}>
-                {Array.from({ length: 24 }).map((_, h) => (
-                  <SelectItem key={h} value={String(h)}>{pad(h)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={String(hours)}
+              onChange={(v) => setTime(parseInt(v, 10), minutes)}
+              ariaLabel={t("hour")}
+              className="w-[76px] text-[13px]"
+              zIndex={LAYERS.popoverChild}
+              options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: pad(h) }))}
+            />
             <span className="text-zinc-400">:</span>
-            <Select value={String(minutes)} onValueChange={(v) => setTime(hours, parseInt(v, 10))}>
-              <SelectTrigger className="h-8 w-[60px] px-2 py-1 bg-white text-[12px]" aria-label={t("minute")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent style={{ zIndex: LAYERS.popoverChild }}>
-                {minuteOpts.map((m) => (
-                  <SelectItem key={m} value={String(m)}>{pad(m)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={String(minutes)}
+              onChange={(v) => setTime(hours, parseInt(v, 10))}
+              ariaLabel={t("minute")}
+              className="w-[76px] text-[13px]"
+              zIndex={LAYERS.popoverChild}
+              options={minuteOpts.map((m) => ({ value: String(m), label: pad(m) }))}
+            />
             <button
               type="button"
               onClick={() => setOpen(false)}

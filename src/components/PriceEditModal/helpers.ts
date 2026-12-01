@@ -7,6 +7,7 @@
  */
 
 import { buyerPriceToSend, entersNet } from "./vat";
+import { capacityToSend } from "./capacity";
 import {
   SUPPORTED_CURRENCIES,
   TIER_NAME_MAX,
@@ -335,7 +336,8 @@ export function buildTierBody(
           vatPriceEntry: t.vatCategory ? (entersNet(t) ? "ADDED" : "INCLUDED") : null,
         }
       : {}),
-    capacity: t.capacity ? parseInt(t.capacity, 10) : null,
+    // 0 is a limit (sold out), not "no limit": see ./capacity.
+    capacity: capacityToSend(t.capacity),
     ...(locked ? {} : { priceMode: t.priceMode, pwywMinAmount: pwywMinSmallest }),
     ...installmentBody,
     ...scheduleBody,
@@ -445,7 +447,7 @@ export function draftTiersToCreatePayload(drafts: DraftTier[]): Record<string, u
         // Display units — the service converts to smallest unit itself.
         price: parseFloat(t.price) || 0,
         currency: t.currency,
-        capacity: t.capacity ? parseInt(t.capacity, 10) : undefined,
+        capacity: capacityToSend(t.capacity) ?? undefined,
         isRecurring: false,
         priceMode: t.priceMode || "fixed",
         pwywMinAmount: pwywMinSmallest,

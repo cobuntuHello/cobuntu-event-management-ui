@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { getEventManagementConfig } from "../config";
 import { getEventT } from "../create-wizard/i18n";
 
@@ -260,6 +261,8 @@ import { createPortal } from "react-dom";
  */
 export function ModalShell({ children, onClose, width = "w-[420px]" }: { children: React.ReactNode; onClose: () => void; width?: string }) {
   const downOnBackdrop = useRef(false);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
   return createPortal(
     <div
       data-testid="modal-backdrop"
@@ -326,6 +329,8 @@ export function useStripeStatus(communityTag: string) {
 // ─── Stripe warning component ────────────────────
 
 export function StripeRequiredWarning({ communityTag, onClose }: { communityTag: string; onClose: () => void }) {
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
   return createPortal(
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120] text-zinc-900" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[420px] p-6" onClick={e => e.stopPropagation()}>

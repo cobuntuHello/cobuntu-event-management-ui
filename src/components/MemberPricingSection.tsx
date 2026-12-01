@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Select } from "@cobuntu/management-ui-shared";
 import {
   memberPricePreview,
   rowIsDirty,
@@ -165,15 +165,18 @@ export function MemberPricingSection({
               <div className="grid grid-cols-[1fr_110px_88px] gap-2 px-3 pb-3 -mt-0.5">
                 <div>
                   <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider mb-1">{t("discount")}</p>
-                  <Select value={r.mode} onValueChange={(v) => onRowChange(idx, { mode: v as MemberPricingMode })}>
-                    <SelectTrigger className="h-9 text-[12px] bg-white"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="FREE">{t("modeFree")}</SelectItem>
-                      <SelectItem value="PERCENT_OFF">{t("modePercentOff")}</SelectItem>
-                      <SelectItem value="FLAT_OFF">{t("modeFlatOff")}</SelectItem>
-                      <SelectItem value="FIXED_PRICE">{t("modeFixedPrice")}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Select
+                    value={r.mode}
+                    onChange={(v) => onRowChange(idx, { mode: v as MemberPricingMode })}
+                    ariaLabel={t("discount")}
+                    className="w-full text-[12px]"
+                    options={[
+                      { value: "FREE", label: t("modeFree") },
+                      { value: "PERCENT_OFF", label: t("modePercentOff") },
+                      { value: "FLAT_OFF", label: t("modeFlatOff") },
+                      { value: "FIXED_PRICE", label: t("modeFixedPrice") },
+                    ]}
+                  />
                 </div>
                 <div>
                   <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider mb-1">

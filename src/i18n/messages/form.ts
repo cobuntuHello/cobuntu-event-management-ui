@@ -84,6 +84,8 @@ export const FORM_MESSAGES_EN = {
         spots: "{count} spots",
         spotsOfEvent: "Up to {count} of the event's {total}",
         anyOfEvent: "Any of the event's {total}",
+        // T-449: a limit of 0 is a ticket that has stopped selling, not an unlimited one.
+        soldOutZero: "0 left, sold out",
         unlimited: "Unlimited",
         signupForm: "Sign-up form",
         questions: "{count, plural, one {# question} other {# questions}}",

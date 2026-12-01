@@ -25,6 +25,7 @@
  * refund scope when the event is paid and the listing was live.
  */
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useEventManagementConfig, useJsonHeaders } from "../../config";
@@ -88,6 +89,8 @@ export function EventListingsSection({
   const [pendingAction, setPendingAction] = useState<RowAction>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(!!pendingAction || showAddModal);
   const [addMode, setAddMode] = useState<"search" | "commission">("search");
   const [pendingCommunity, setPendingCommunity] = useState<AvailableCommunity | null>(null);
   const [commission, setCommission] = useState(10);

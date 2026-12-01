@@ -6,6 +6,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { DraftTier } from "./types";
 import { getSymbol, isTierLocked } from "./helpers";
+import { isSoldOutByLimit, parseCapacity } from "./capacity";
 import { useEventT } from "../../create-wizard/i18n";
 
 export interface TierRowProps {
@@ -38,7 +39,9 @@ export function TierRow({
   const tx = useEventT("eventsUi.manageUi.tierRow");
   const sym = getSymbol(t.currency);
   const locked = isTierLocked(t);
-  const capCap = t.capacity ? parseInt(t.capacity, 10) : null;
+  // "0" is a limit of 0 (sold out), not "no limit" (T-449).
+  const capCap = parseCapacity(t.capacity);
+  const soldOut = isSoldOutByLimit(t.capacity, t.salesCount);
   const soldLabel = locked
     ? capCap != null
       ? `${t.salesCount}/${capCap}`
@@ -107,6 +110,14 @@ export function TierRow({
         {t.installmentEnabled && (
           <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full shrink-0">
             {tx("installments")}
+          </span>
+        )}
+        {soldOut && (
+          <span
+            className="text-[11px] font-medium text-amber-700 shrink-0"
+            data-testid="tier-sold-out"
+          >
+            {tx("soldOut")}
           </span>
         )}
         {soldLabel && (

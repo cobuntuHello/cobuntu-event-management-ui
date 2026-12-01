@@ -2,11 +2,12 @@
 
 import * as React from "react";
 
-import { ChevronRight, ChevronsUpDown, Minus, Plus, Calendar, ClipboardList, Lock, Eye, EyeOff, Info, Layers, Ticket } from "lucide-react";
+import { ChevronRight, Calendar, ClipboardList, Lock, Eye, EyeOff, Info, Layers, Pencil, Ticket } from "lucide-react";
 import { formSummary, type SignupForm } from "./helpers";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
-import { LAYERS, useV2Window } from "@cobuntu/management-ui-shared";
-import { Eyebrow, StepInput, StepTextarea, Stepper, Switch } from "./_primitives";
+import { Select, useV2Window } from "@cobuntu/management-ui-shared";
+import { Eyebrow, StepInput, StepTextarea, Switch } from "./_primitives";
+import { PlacesField } from "./PlacesField";
+import { parseCapacity } from "./capacity";
 import { TIER_NAME_MAX, TIER_DESCRIPTION_MAX, type DraftTier, type VatOptions } from "./types";
 import { VatSection } from "./VatSection";
 import { isTierLocked } from "./helpers";
@@ -181,33 +182,18 @@ export function TierEditView({
         </div>
       </div>
 
-      {/* Capacity — an inline stepper, edited in place like name/description.
-          Moved ABOVE the pricing surface (2026-09-16): capacity is a property
-          of the tier itself ("how many seats"), so it reads more naturally
-          right under the description than buried below the price/billing/
-          member-override surface. Was a drill-in Advanced row
-          (onEnterStep("capacity")); the drill-in CapacityStep still exists in
-          StepView but is no longer routed to. The stored shape is unchanged:
-          `t.capacity` is a string, "" = unlimited (rendered as the "Unlimited"
-          placeholder). On a locked tier the floor is the already-sold count so
-          a cap can't drop below tickets held. */}
+      {/* Places (T-449): Unlimited or Limited, said out loud. Limited takes a
+          number, 0 included (a ticket that stops selling without being
+          deleted). On a locked tier the floor is the already-sold count so a
+          limit can't drop below tickets held. Same control as the wizard's
+          Edit ticket window, so the two editors cannot disagree on what 0 means. */}
       <div>
-        <Eyebrow help={tx("capacityHelp")}>
-          {tx("capacity")}
-        </Eyebrow>
-        <div className="mt-1.5">
-          <Stepper
-            value={t.capacity}
-            onChange={(next) => onUpdate({ capacity: next })}
-            max={sharedRoom?.capacity}
-            placeholder={tx("unlimited")}
-            min={locked ? t.salesCount : 0}
-            ariaLabel={tx("capacity")}
-          />
-        </div>
-        <p className="text-[12px] text-zinc-500 mt-1.5 leading-relaxed">
-          {tx("capacityHint")}
-        </p>
+        <PlacesField
+          value={t.capacity}
+          onChange={(next) => onUpdate({ capacity: next })}
+          min={locked ? t.salesCount : 0}
+          max={sharedRoom?.capacity}
+        />
         {sharedRoom && (
           <p className="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-[12px] text-zinc-600 leading-relaxed" data-testid="shares-event-capacity">
             {tx("sharesEventCapacity", { capacity: sharedRoom.capacity, left: sharedRoom.left })}
@@ -288,20 +274,23 @@ export function TierEditView({
             <div className="flex-1 min-w-0">
               <Select
                 value={t.opensAfterTierId ?? "none"}
-                onValueChange={(v) => onUpdate({ opensAfterTierId: v === "none" ? null : v })}
-              >
-                <SelectTrigger className="h-9 w-full bg-white text-sm" aria-label={tx("wave")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent style={{ zIndex: LAYERS.popoverChild }}>
-                  <SelectItem value="none">{tx("waveNone")}</SelectItem>
-                  {waveSiblings.map((s) => (
-                    <SelectItem key={s.id} value={s.id} disabled={!s.capacity}>
-                      {s.capacity ? tx("waveAfter", { name: s.name }) : tx("waveNeedsLimit", { name: s.name })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(v) => onUpdate({ opensAfterTierId: v === "none" ? null : v })}
+                ariaLabel={tx("wave")}
+                className="w-full"
+                options={[
+                  { value: "none", label: tx("waveNone") },
+                  // A ticket with no limit never sells out, so it cannot be followed.
+                  // A limit of 0 can: that ticket is sold out already.
+                  ...waveSiblings.map((s) => {
+                    const capped = parseCapacity(s.capacity) != null;
+                    return {
+                      value: s.id,
+                      label: capped ? tx("waveAfter", { name: s.name }) : tx("waveNeedsLimit", { name: s.name }),
+                      disabled: !capped,
+                    };
+                  }),
+                ]}
+              />
               <p className="text-[11px] text-zinc-400 mt-1.5">
                 {t.opensAfterTierId ? tx("waveOnHint") : tx("waveOffHint")}
               </p>
@@ -382,20 +371,16 @@ function SignupFormSection({
         <div className="w-full flex items-center gap-3 px-4 py-2.5">
           <span className="text-zinc-400 shrink-0"><Ticket className="h-[17px] w-[17px]" /></span>
           <span className="text-sm flex-1 text-zinc-700">{tx("ticketAsks")}</span>
-          {/* A native select styled as the canvas's pill: two choices, the
-              phone's own picker, and nothing to portal out of the modal. */}
-          <span className="relative shrink-0">
-            <select
-              value={eventForm.mode}
-              onChange={(e) => eventForm.onChooseMode(e.target.value === "own" ? "own" : "event")}
-              aria-label={tx("ticketAsks")}
-              className="h-11 appearance-none rounded-lg bg-zinc-100 pl-3 pr-8 text-[13.5px] font-medium text-zinc-800 cursor-pointer border-0 outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
-            >
-              <option value="event">{tx("eventsForm")}</option>
-              <option value="own">{tx("ownForm")}</option>
-            </select>
-            <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-          </span>
+          <Select
+            value={eventForm.mode}
+            onChange={(v) => eventForm.onChooseMode(v === "own" ? "own" : "event")}
+            ariaLabel={tx("ticketAsks")}
+            className="shrink-0"
+            options={[
+              { value: "event", label: tx("eventsForm") },
+              { value: "own", label: tx("ownForm") },
+            ]}
+          />
         </div>
         <AdvancedRow
           icon={<ClipboardList className="h-[17px] w-[17px]" />}
@@ -424,11 +409,17 @@ function V2Section({ icon, children }: { icon: React.ReactNode; children: React.
 }
 
 /**
- * The "Edit ticket" window of the Playful boards: a ticket-shaped card (name
- * and description on the left, price on the right, torn by a dashed line),
- * then Availability (places, sales window) and the sign-up form as tiles. The
- * pricing model, billing, installments, VAT and member prices stay reachable
- * under "More pricing options" so nothing the old editor could do is lost.
+ * The "Edit ticket" window of the Playful boards (EditTicket-Top / -Full /
+ * -StubFocus): the ticket stub (TICKET | PRICE, torn by a dashed line), the
+ * description in a box of its own under it, then Availability (places, sales
+ * window) and the sign-up form as tiles. The pricing model, billing,
+ * installments, VAT and member prices stay reachable under "More pricing
+ * options" so nothing the old editor could do is lost.
+ *
+ * The description used to be a second bare line inside the stub. Nothing said
+ * it was editable, it had no room for the 200 characters it allows, and it
+ * pushed the name into a cramped column. The stub now holds only what a buyer
+ * reads at a glance: the name (a visible field with a pencil) and the price.
  */
 function TierEditV2({
   t, onUpdate, onEnterStep, communityTag, showMemberPricing, memberPricingState,
@@ -442,44 +433,69 @@ function TierEditV2({
   const summary = formSummary(own ? (t.id ? t.savedForm : t.draftForm) : eventForm.form);
   const min = locked ? t.salesCount : 0;
   const [morePricing, setMorePricing] = React.useState(false);
-  const bump = (dir: number) => {
-    const cur = parseInt(t.capacity, 10);
-    const base = Number.isFinite(cur) ? cur : min;
-    const next = Math.max(min, base + dir);
-    onUpdate({ capacity: String(sharedRoom ? Math.min(sharedRoom.capacity, next) : next) });
-  };
-  const stepBtn = "flex h-11 w-10 items-center justify-center border-0 bg-transparent text-zinc-700 cursor-pointer";
-  const eyebrow = "text-[11px] font-semibold uppercase tracking-[.08em] text-[#8a6a52]";
+  const [nameFocused, setNameFocused] = React.useState(false);
+  const eyebrow = "text-[11px] font-bold uppercase tracking-[.1em] text-[#8a6a52]";
+  // The amount is the headline of the stub; a long one steps down a size so
+  // "1 250,50" still fits beside the tear (board EditTicket-StubFocus).
+  const priceText = t.price || "";
+  const priceSize = priceText.length > 5 ? 28 : 34;
   return (
     <div data-testid="tier-editor-v2" className="cw2-wrise">
       <div className="cw2-ticketcard mt-1">
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-[22px] py-[18px]">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 py-[18px] pl-[22px] pr-5">
           <label htmlFor="tier-v2-name" className={eyebrow}>{tx("ticket")}</label>
-          <input
-            id="tier-v2-name" value={t.name} maxLength={TIER_NAME_MAX}
-            onChange={(e) => onUpdate({ name: e.target.value })}
-            placeholder={tx("namePlaceholder")}
-            className="cw2-bare text-zinc-900" style={{ fontSize: 21, fontWeight: 600 }}
-          />
-          <input
-            aria-label={tx("description")} value={t.description} maxLength={TIER_DESCRIPTION_MAX}
-            onChange={(e) => onUpdate({ description: e.target.value })}
-            placeholder={tx("descriptionPlaceholderV2")}
-            className="cw2-bare text-zinc-900" style={{ fontSize: 13 }}
-          />
+          <span
+            data-testid="tier-v2-name-box"
+            data-focused={nameFocused ? "true" : undefined}
+            className="flex items-center gap-2"
+            style={{
+              height: 46,
+              padding: "0 12px",
+              borderRadius: 12,
+              border: `2px solid ${nameFocused ? "#cc8450" : "#efe6dd"}`,
+              background: nameFocused ? "#fff" : "#fffdfb",
+              boxShadow: nameFocused ? "0 0 0 4px #faf0ea" : "none",
+              transition: "border-color .15s, box-shadow .15s",
+            }}
+          >
+            <input
+              id="tier-v2-name" value={t.name} maxLength={TIER_NAME_MAX}
+              onChange={(e) => onUpdate({ name: e.target.value })}
+              onFocus={() => setNameFocused(true)}
+              onBlur={() => setNameFocused(false)}
+              placeholder={tx("namePlaceholder")}
+              className="cw2-bare min-w-0 flex-1 text-zinc-900" style={{ fontSize: 19, fontWeight: 600 }}
+            />
+            <Pencil aria-hidden size={15} color={nameFocused ? "#cc8450" : "#a1a1aa"} className="flex-none" />
+          </span>
+          {nameFocused && (
+            <span className="self-end text-xs text-zinc-500 tabular-nums" data-testid="tier-v2-name-count">
+              {t.name.length} / {TIER_NAME_MAX}
+            </span>
+          )}
         </div>
         <span aria-hidden className="cw2-tear" />
-        <div className="flex w-[150px] flex-none flex-col items-center justify-center gap-0.5 p-[18px]">
+        <div className="flex w-[148px] flex-none flex-col items-center justify-center gap-1 px-3.5 py-[18px] sm:w-[200px]">
           <label htmlFor="tier-v2-price" className={eyebrow}>{tx("price")}</label>
           {t.priceMode === "pwyw" ? (
             <span className="text-[18px] font-bold text-zinc-900">{tx("anyAmount")}</span>
           ) : (
-            <span className="flex items-baseline gap-0.5 text-[30px] font-bold text-zinc-900">
-              <span>{currencySymbol(t.currency)}</span>
+            <span className="flex items-start gap-[3px] whitespace-nowrap leading-none" data-testid="tier-v2-price">
+              <span style={{ fontSize: 17, fontWeight: 600, color: "#52525b", marginTop: 4 }}>{currencySymbol(t.currency)}</span>
               <input
                 id="tier-v2-price" value={t.price} inputMode="decimal" placeholder="0" disabled={locked}
                 onChange={(e) => onUpdate({ price: e.target.value.replace(/[^0-9.,]/g, "") })}
-                className="cw2-bare w-[58px] text-zinc-900" style={{ fontSize: 30, fontWeight: 700 }}
+                className="cw2-bare text-zinc-900"
+                style={{
+                  fontSize: priceSize,
+                  fontWeight: 700,
+                  letterSpacing: "-.01em",
+                  fontVariantNumeric: "tabular-nums",
+                  lineHeight: 1,
+                  // Sized to what is typed, so the symbol sits against the number.
+                  width: `calc(${Math.max(1, priceText.length)}ch + 4px)`,
+                  maxWidth: 150,
+                }}
               />
             </span>
           )}
@@ -487,7 +503,31 @@ function TierEditV2({
         </div>
       </div>
 
-      <button type="button" className="cw2-tile mt-3" aria-expanded={morePricing} onClick={() => setMorePricing((x) => !x)}>
+      <div className="mt-[18px]">
+        <label htmlFor="tier-v2-desc" className={`mb-2 block ${eyebrow}`}>{tx("descriptionLabel")}</label>
+        <textarea
+          id="tier-v2-desc" value={t.description} maxLength={TIER_DESCRIPTION_MAX}
+          onChange={(e) => onUpdate({ description: e.target.value })}
+          placeholder={tx("descriptionPlaceholderV2")}
+          rows={3}
+          className="block w-full resize-y text-zinc-900 placeholder:text-zinc-400"
+          style={{
+            minHeight: 96,
+            padding: "12px 14px",
+            border: "2px solid #efe6dd",
+            borderRadius: 12,
+            background: "#fff",
+            fontSize: 14,
+            lineHeight: 1.5,
+            outline: "none",
+          }}
+        />
+        <div className="mt-1.5 text-right text-xs text-zinc-500 tabular-nums" data-testid="tier-v2-desc-count">
+          {t.description.length} / {TIER_DESCRIPTION_MAX}
+        </div>
+      </div>
+
+      <button type="button" className="cw2-tile mt-3.5" aria-expanded={morePricing} onClick={() => setMorePricing((x) => !x)}>
         <span className="cw2-tt"><b>{tx("morePricing")}</b></span>
         <ChevronRight className={`h-4 w-4 text-zinc-400 transition-transform ${morePricing ? "rotate-90" : ""}`} />
       </button>
@@ -504,24 +544,14 @@ function TierEditV2({
 
       <V2Section icon={<Calendar />}>{tx("availability")}</V2Section>
       <div className="flex flex-col gap-2.5">
-        <div className="cw2-tile">
-          <span className="cw2-ico"><Ticket size={18} /></span>
-          <span className="cw2-tt">
-            <b>{tx("places")}</b>
-            <span data-testid={sharedRoom ? "shares-event-capacity" : undefined}>
-              {sharedRoom ? tx("placesUpTo", { capacity: sharedRoom.capacity }) : tx("capacityHint")}
-            </span>
-          </span>
-          <span className="flex flex-none items-center rounded-[10px] bg-zinc-100">
-            <button type="button" aria-label={tx("oneFewer")} className={stepBtn} onClick={() => bump(-1)}><Minus className="h-4 w-4" /></button>
-            <input
-              aria-label={tx("places")} value={t.capacity} inputMode="numeric" placeholder={tx("unlimited")}
-              onChange={(e) => onUpdate({ capacity: e.target.value.replace(/[^0-9]/g, "") })}
-              className="cw2-bare w-[76px] text-center" style={{ fontSize: 16, fontWeight: 600 }}
-            />
-            <button type="button" aria-label={tx("oneMore")} className={stepBtn} onClick={() => bump(1)}><Plus className="h-4 w-4" /></button>
-          </span>
-        </div>
+        <PlacesField
+          value={t.capacity}
+          onChange={(next) => onUpdate({ capacity: next })}
+          min={min}
+          max={sharedRoom?.capacity}
+          unlimitedSub={sharedRoom ? tx("placesUpTo", { capacity: sharedRoom.capacity }) : undefined}
+          subTestId={sharedRoom ? "shares-event-capacity" : undefined}
+        />
         <button type="button" className="cw2-tile" onClick={() => onEnterStep("config")}>
           <span className="cw2-ico"><Calendar size={18} /></span>
           <span className="cw2-tt"><b>{tx("salesWindow")}</b></span>
@@ -534,18 +564,17 @@ function TierEditV2({
         <div className="cw2-tile">
           <span className="cw2-ico"><Ticket size={18} /></span>
           <span className="cw2-tt"><b>{tx("ticketAsks")}</b></span>
-          <span className="relative shrink-0">
-            <select
-              value={eventForm.mode}
-              onChange={(e) => eventForm.onChooseMode(e.target.value === "own" ? "own" : "event")}
-              aria-label={tx("ticketAsks")}
-              className="h-11 cursor-pointer appearance-none rounded-[10px] border-0 bg-zinc-100 pl-3 pr-8 text-sm font-medium text-zinc-900 outline-none"
-            >
-              <option value="event">{tx("eventsForm")}</option>
-              <option value="own">{tx("ownForm")}</option>
-            </select>
-            <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-          </span>
+          <Select
+            variant="wizard"
+            value={eventForm.mode}
+            onChange={(v) => eventForm.onChooseMode(v === "own" ? "own" : "event")}
+            ariaLabel={tx("ticketAsks")}
+            className="shrink-0"
+            options={[
+              { value: "event", label: tx("eventsForm") },
+              { value: "own", label: tx("ownForm") },
+            ]}
+          />
         </div>
         <button type="button" className="cw2-tile" onClick={() => (own ? onEnterStep("form") : eventForm.onOpenEventForm())}>
           <span className="cw2-ico"><ClipboardList size={18} /></span>

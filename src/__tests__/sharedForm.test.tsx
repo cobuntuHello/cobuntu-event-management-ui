@@ -131,7 +131,8 @@ describe("the event's form while creating", () => {
     mockFetch([]);
     renderWithConfig(<PriceEditModal {...draftProps({ initialDraftTiers: tiers(), initialDraftSharedForm: DIETARY, openTierLocalId: "t1" })} />);
     expect(await screen.findByText("This ticket asks")).toBeTruthy();
-    expect((screen.getByRole("combobox", { name: "This ticket asks" }) as HTMLSelectElement).value).toBe("event");
+    // The shared Select (T-456): the trigger shows the picked option.
+    expect(screen.getByRole("combobox", { name: "This ticket asks" }).textContent).toContain("The event's form");
     expect(screen.getByRole("button", { name: /Questions/ }).textContent).toContain("Dietary needs");
   });
 
@@ -164,11 +165,12 @@ describe("the event's form on a saved event", () => {
     ]);
     renderWithConfig(<PriceEditModal {...manageProps({ openTierLocalId: "b" })} />);
 
-    const asks = (await screen.findByRole("combobox", { name: "This ticket asks" })) as HTMLSelectElement;
-    await waitFor(() => expect(asks.value).toBe("own"));
+    const asks = await screen.findByRole("combobox", { name: "This ticket asks" });
+    await waitFor(() => expect(asks.textContent).toContain("Its own form"));
     expect(screen.getByRole("button", { name: /Questions/ }).textContent).toContain("Favourite wine");
 
-    await user.selectOptions(asks, "event");
+    await user.click(asks);
+    await user.click(screen.getByRole("option", { name: "The event's form" }));
     await waitFor(() => expect(fetchFn.mock.calls.some(([url, init]: any) => /follow-event$/.test(url) && init?.method === "PUT")).toBe(true));
     await waitFor(() => expect(screen.getByRole("button", { name: /Questions/ }).textContent).toContain("Dietary needs"));
   });

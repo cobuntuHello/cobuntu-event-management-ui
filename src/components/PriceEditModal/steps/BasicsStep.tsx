@@ -1,7 +1,7 @@
 "use client";
 
 import { entersNet } from "../vat";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../ui/select";
+import { Select, useV2Window } from "@cobuntu/management-ui-shared";
 import {
   BillingRadio,
   type BillingMode,
@@ -63,6 +63,7 @@ export function BasicsStep({
 }: BasicsStepProps) {
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.basicsStep");
+  const v2 = useV2Window();
   const sym = getSymbol(t.currency);
   const locked = isTierLocked(t);
 
@@ -128,16 +129,18 @@ export function BasicsStep({
         </div>
         <div>
           <Eyebrow>{tx("currency")}</Eyebrow>
-          <Select value={t.currency} onValueChange={(v) => onUpdate({ currency: v })} disabled={locked}>
-            <SelectTrigger className={`h-[38px] mt-1 text-[13px] ${locked ? "text-zinc-400 bg-zinc-50 cursor-not-allowed" : ""}`}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {SUPPORTED_CURRENCIES.map((c) => (
-                <SelectItem key={c.code} value={c.code}>
-                  <span className="mr-1.5">{c.flag}</span>{c.code}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* The shared Select (T-456): no OS picker, and the wizard look
+              inside the v2 window. Codes only: the flags were emoji. */}
+          <Select
+            value={t.currency}
+            onChange={(v) => onUpdate({ currency: v })}
+            disabled={locked}
+            variant={v2 ? "wizard" : "plain"}
+            align="start"
+            ariaLabel={tx("currency")}
+            className="mt-1 w-full"
+            options={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }))}
+          />
           {/* Under a currency other than the euro, where a host picks it
               (multi-currency MC3c, decision MC-D3: "understandable and not
               hidden"; Terms of Service 12.1). Nothing under the euro. */}

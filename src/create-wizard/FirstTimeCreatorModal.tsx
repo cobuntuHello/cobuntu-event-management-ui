@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useEffect, useState, type ReactNode } from "react";
 import { useWizardT } from "./i18n";
 import { WizardLink } from "./navigation";
@@ -36,6 +37,8 @@ export function FirstTimeCreatorModal({
 }) {
   const t = useWizardT("marketplaceUi.firstTimeCreatorModal");
   const [seen, setSeen] = useState<boolean | null>(null);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(seen === false);
 
   useEffect(() => {
     try {

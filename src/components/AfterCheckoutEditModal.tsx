@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Select } from "@cobuntu/management-ui-shared";
 import { ModalShell } from "../ui/modal-shell";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
@@ -148,10 +149,15 @@ export function AfterCheckoutEditModal({
       {mode === "MEMBERSHIP_UPSELL" && (
         <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
           <label className="block text-[12px] font-medium text-zinc-700">{t("promotedTier")}</label>
-          <select value={segmentId} onChange={(e) => setSegmentId(e.target.value)} className={input}>
-            <option value="">{t("chooseTier")}</option>
-            {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          {/* The shared Select, not the OS picker (T-456). */}
+          <Select
+            value={segmentId}
+            onChange={setSegmentId}
+            placeholder={t("chooseTier")}
+            ariaLabel={t("promotedTier")}
+            className="w-full text-[13px]"
+            options={segments.map((s) => ({ value: s.id, label: s.name }))}
+          />
           <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder={t("headlinePlaceholder")} maxLength={140} className={input} />
           <input value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder={t("ctaPlaceholder")} maxLength={40} className={input} />
         </div>

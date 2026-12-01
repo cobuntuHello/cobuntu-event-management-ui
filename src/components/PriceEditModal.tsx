@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ClipboardList, Copy, Plus, Ticket, Trash2, X } from "lucide-react";
+import { ClipboardList, Copy, Plus, Ticket, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
 import {
   DndContext,
@@ -37,7 +37,6 @@ import {
   describeSaveError,
   findTiersWithMaterialChanges,
   fromSmallestUnit,
-  isTierLocked,
   loadDonationFromEvent,
   nonEmptyForm,
   tierFormMode,
@@ -52,6 +51,7 @@ import { Switch, StepFade } from "./PriceEditModal/_primitives";
 import { type StepId } from "./PriceEditModal/steps";
 import { useEventT } from "../create-wizard/i18n";
 import { TierEditView } from "./PriceEditModal/TierEditView";
+import { DeleteTicketButton, DeleteTicketConfirm, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
 import { typedPriceFromStored, vatRateFor } from "./PriceEditModal/vat";
 import { StepView } from "./PriceEditModal/StepView";
 import { FooterSlotContext, PendingCommitContext, type PendingCommit } from "./PriceEditModal/footer-slot";
@@ -1206,23 +1206,37 @@ export function PriceEditModal({
   const v2Edit = v2 && !!activeDraft && !activeStep && !eventFormView;
   const v2Form = v2 && eventFormView;
   const v2Shell = v2Edit || v2Form;
+  // T-457: Delete says why it cannot run (disabled + reason) and otherwise
+  // asks in the footer first. The question belongs to one ticket, so it is
+  // dropped whenever the editor moves to another ticket or step.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  useEffect(() => { setConfirmingDelete(false); }, [activeTier, activeStep, eventFormView]);
+  const deleteReason = deleteBlockReason(activeDraft, visible.length);
   const deleteActiveTier = () => {
-    if (!activeDraft) return;
-    if (isTierLocked(activeDraft)) { showToast(tx("refundBeforeDelete")); return; }
-    if (visible.length <= 1) { showToast(tx("needOneTier")); return; }
+    setConfirmingDelete(false);
+    if (!activeDraft || deleteReason) return;
     const idx = activeIdx();
     if (idx != null) { removeTier(idx); setActiveTier(null); }
   };
+  const deleteQuestion = activeDraft && confirmingDelete ? (
+    <DeleteTicketConfirm
+      name={activeDraft.name.trim() || tx("untitledTier")}
+      onCancel={() => setConfirmingDelete(false)}
+      onConfirm={deleteActiveTier}
+    />
+  ) : null;
   const duplicateActiveTier = () => {
     const idx = activeIdx();
     if (idx != null) duplicateTier(idx);
   };
-  const v2Footer = (
+  const v2Footer = deleteQuestion ? (
+    <div className="flex items-center gap-2">{deleteQuestion}</div>
+  ) : (
     <div className="flex items-center gap-1">
       {activeDraft?.id && (
         <button type="button" className="cw2-gbtn" onClick={duplicateActiveTier}><Copy size={16} />{tx("duplicate")}</button>
       )}
-      <button type="button" className="cw2-gbtn" data-danger="" onClick={deleteActiveTier}><Trash2 size={16} />{tx("delete")}</button>
+      <DeleteTicketButton v2 reason={deleteReason} onAsk={() => setConfirmingDelete(true)} />
       <span className="flex-1" />
       <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
         {saving ? tx("saving") : tx("save")}
@@ -1492,7 +1506,10 @@ export function PriceEditModal({
           {saveError}
         </div>
       )}
-      {!v2Shell && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
+      {!v2Shell && deleteQuestion && (
+        <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">{deleteQuestion}</div>
+      )}
+      {!v2Shell && !deleteQuestion && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
         {eventFormView || (activeDraft && activeStep) ? (
           // Drill-in sub-step (Sales window / Registration form): Back is
           // right-aligned beside Save (rendered below, after the slot), so the
@@ -1508,31 +1525,9 @@ export function PriceEditModal({
               {openedDirect ? tx("cancel") : tx("back")}
             </button>
             {/* Delete is ALWAYS shown (no hiding features without
-                explanation). When it can't proceed it says why via a toast
-                instead of being hidden/disabled:
-                  - locked tier (has sales) → refund-first message
-                  - last/only tier → "an event needs at least one tier" */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isTierLocked(activeDraft)) {
-                  showToast(tx("refundBeforeDelete"));
-                  return;
-                }
-                if (visible.length <= 1) {
-                  showToast(tx("needOneTier"));
-                  return;
-                }
-                const idx = activeIdx();
-                if (idx != null) {
-                  removeTier(idx);
-                  setActiveTier(null);
-                }
-              }}
-              className="px-4 py-2 text-[13px] font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 cursor-pointer transition-colors"
-            >
-              {tx("delete")}
-            </button>
+                explanation). When it can't run it is disabled with its reason
+                beside it (T-457): a ticket with sales, or the last ticket. */}
+            <DeleteTicketButton v2={false} reason={deleteReason} onAsk={() => setConfirmingDelete(true)} />
             {activeDraft.id && (
               <button
                 type="button"
