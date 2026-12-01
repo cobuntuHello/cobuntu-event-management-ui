@@ -39,20 +39,20 @@ describe("OwnershipToggle playful rows", () => {
   it("says the community's own item goes live at once", () => {
     renderToggle({ requiresReview: true });
     const cards = screen.getAllByRole("radio");
-    expect(cards[0]!.textContent).toContain("Live as soon as you create it");
+    expect(cards[0]!.textContent).toContain("Goes live straight away");
   });
 
   it("says the personal item waits for leaders when the community reviews", () => {
     renderToggle({ requiresReview: true });
     const personal = screen.getAllByRole("radio")[1]!;
     expect(personal.textContent).toContain("Leaders review it first");
-    expect(personal.textContent).not.toContain("Live as soon as you create it");
+    expect(personal.textContent).not.toContain("Goes live straight away");
   });
 
   it("says the personal item is live at once when the community does not review", () => {
     renderToggle({ requiresReview: false });
     const personal = screen.getAllByRole("radio")[1]!;
-    expect(personal.textContent).toContain("Live as soon as you create it");
+    expect(personal.textContent).toContain("Goes live straight away");
   });
 
   it("quotes the fees from the fee config", async () => {
