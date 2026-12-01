@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { stepLabel, BannerPlaceholder, usePortalTarget, type CreateStepId } from "@cobuntu/management-ui-shared";
+import { stepLabel, BannerPlaceholder, usePortalTarget, type CreateStepId, useScrollLock } from "@cobuntu/management-ui-shared";
 import { useWizardT, type NamespacedT } from "./i18n";
 import type { EventDraftSummary } from "./types";
 
@@ -50,6 +50,8 @@ export function ResumeDraftStep({
 }: ResumeDraftStepProps) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState<string | null>(null);
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(!!onDiscard && !!confirming);
   const t = useWizardT(translationNamespace);
   const portalTarget = usePortalTarget();
 

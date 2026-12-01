@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Megaphone, Mail, MessageCircle, X, Send, ChevronLeft, ChevronRight } from "lucide-react";
 import { getEventManagementConfig, useEventManagementConfig } from "../../config";
-import { EmptyState } from "@cobuntu/management-ui-shared";
+import { EmptyState, useScrollLock } from "@cobuntu/management-ui-shared";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { useCan } from "../../lib/manageAccess";
 import { apiBase } from "../helpers";
@@ -186,6 +186,8 @@ function ComposeUpdate({ communityTag, eventId, onClose, onSent, showToast }: {
 }) {
   const t = useEventT("eventsUi.manageUi.updatesView");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -272,6 +274,8 @@ function DetailDrawer({ detail, onClose }: { detail: BroadcastDetail; onClose: (
   const { UserAvatar: ConfigAvatar } = useEventManagementConfig();
   const UserAvatar = ConfigAvatar ?? UserAvatarFallback;
   const t = useEventT("eventsUi.manageUi.updatesView");
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
   const { stats } = detail;
   return (
     <div className="fixed inset-0 z-[120] bg-black/40 flex justify-end" onClick={onClose}>

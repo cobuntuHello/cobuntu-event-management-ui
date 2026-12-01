@@ -24,6 +24,7 @@ import { memberPricingSummary, ticketTakesMemberPricing } from "./memberPricesRo
 import { buildRowsFromOverrides, buildUpsertBody, type CommunitySegment, type MemberPricingRow } from "./PriceEditModal/member-pricing";
 import { MemberPricesStep, memberPriceRowError, MEMBER_PRICES_NS, type MemberPricesSegmentsStatus } from "./MemberPricesStep";
 import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
+import { parseCapacity, ticketLimitLabel } from "./PriceEditModal/capacity";
 import { PriceEditModal } from "./PriceEditModal";
 import type { MemberPricingScope } from "./MemberPricingSection";
 import type { DraftTier, DonationDraft } from "./PriceEditModal/types";
@@ -1567,7 +1568,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
         const asks = formSummary(sharedForm);
         const capacityOutcomeText = (() => {
           if (eventCapNum == null || !Number.isFinite(eventCapNum)) return tf("capacityOff");
-          const o = capacityOutcome(eventCapNum, tiers.map((t) => (t.capacity && parseInt(t.capacity, 10) > 0 ? parseInt(t.capacity, 10) : null)));
+          const o = capacityOutcome(eventCapNum, tiers.map((t) => parseCapacity(t.capacity)));
           return o.kind === "over" ? tcap("outcomeOver", { total: o.total, capacity: o.capacity })
             : o.kind === "under" ? tcap("outcomeUnder", { total: o.total, capacity: o.capacity })
             : o.kind === "uncapped" ? tcap("outcomeUncapped", { capacity: o.capacity })
@@ -1619,12 +1620,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <SectionLabel className="mt-7">{tf("sectionTickets")}</SectionLabel>
             <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
               {visibleTiers.map((t) => {
-                const cap = parseInt(t.capacity, 10);
-                const hasCap = !!t.capacity && !Number.isNaN(cap) && cap > 0;
                 const published = t.publishedAt !== null && t.publishedAt !== undefined;
-                const limit = eventCapNum != null
-                  ? (hasCap ? tf("spotsOfEvent", { count: Math.min(cap, eventCapNum), total: eventCapNum }) : tf("anyOfEvent", { total: eventCapNum }))
-                  : hasCap ? tf("spots", { count: cap }) : tf("unlimited");
+                const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
                 const form = tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : null;
                 const blank = (t.price ?? "").trim() === "";
                 return (
@@ -1647,7 +1644,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
               <V2Row
                 icon={<Users size={19} strokeWidth={1.9} />}
-                tint="indigo"
+                tint="capacity"
                 title={tf("capacityRowTitle")}
                 sub={capacityOutcomeText}
                 value={eventCapNum != null && Number.isFinite(eventCapNum) ? tf("capacityPlaces", { count: eventCapNum }) : undefined}
@@ -1656,7 +1653,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               />
               <V2Row
                 icon={<ClipboardList size={19} strokeWidth={1.9} />}
-                tint="indigo"
+                tint="form"
                 title={tf("registrationForm")}
                 sub={`${asks || tf("registrationFormEmpty")}${own.length > 0 ? ` · ${tf("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}`}
                 onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
@@ -1664,7 +1661,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               />
               <V2ToggleRow
                 icon={<CircleCheck size={19} strokeWidth={1.9} />}
-                tint="plain"
+                tint="approval"
                 title={tf("requireApprovalRow")}
                 sub={requiresApproval ? tf("approvalOn") : tf("approvalOff")}
                 checked={requiresApproval}
@@ -1685,7 +1682,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   <V2Row
                     key={t.localId}
                     icon={<BadgePercent size={19} strokeWidth={1.9} />}
-                    tint="amber"
+                    tint="memberPrices"
                     title={title}
                     sub={summary ?? (memberPricingScope === "seller" ? tf("memberPricesHintSeller") : tf("memberPricesHintV2"))}
                     onClick={() => openTierEditor(t.localId, true)}
@@ -1694,7 +1691,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               })}
               <V2Row
                 icon={<ListChecks size={19} strokeWidth={1.9} />}
-                tint="green"
+                tint="included"
                 title={valueLines.length > 0 ? tf("whatBuyersGet") : tf("addWhatBuyersGet")}
                 sub={valueLines.length > 0
                   ? tf("whatBuyersGetSummary", { count: valueLines.length, total: formatMoney(sumValueLines(valueLines), tiers[0]?.currency || "EUR") })
@@ -1889,8 +1886,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               <div className="space-y-2 mb-3">
                 {tiers.map((t) => {
                   const published = t.publishedAt !== null && t.publishedAt !== undefined;
-                  const cap = parseInt(t.capacity, 10);
-                  const hasCap = !!t.capacity && !Number.isNaN(cap) && cap > 0;
                   const formCount = t.draftForm?.fields?.length ?? 0;
                   return (
                   /*
@@ -1947,9 +1942,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                     <div className="flex flex-wrap border-t border-zinc-100">
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("capacity")}</p>
-                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{eventCapNum != null
-                          ? (hasCap ? tf("spotsOfEvent", { count: Math.min(cap, eventCapNum), total: eventCapNum }) : tf("anyOfEvent", { total: eventCapNum }))
-                          : hasCap ? tf("spots", { count: cap }) : tf("unlimited")}</p>
+                        <p className="text-[13px] font-medium text-zinc-800 mt-0.5 tabular-nums">{ticketLimitLabel(t.capacity, eventCapNum, tf)}</p>
                       </div>
                       <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">{tf("signupForm")}</p>
@@ -1978,7 +1971,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {eventCapNum != null && Number.isFinite(eventCapNum) && (
               <p className="mt-2 px-1 text-[12px] leading-relaxed text-zinc-600" data-testid="event-capacity-outcome">
                 {(() => {
-                  const o = capacityOutcome(eventCapNum, tiers.map((t) => (t.capacity && parseInt(t.capacity, 10) > 0 ? parseInt(t.capacity, 10) : null)));
+                  const o = capacityOutcome(eventCapNum, tiers.map((t) => parseCapacity(t.capacity)));
                   return o.kind === "over" ? tcap("outcomeOver", { total: o.total, capacity: o.capacity })
                     : o.kind === "under" ? tcap("outcomeUnder", { total: o.total, capacity: o.capacity })
                     : o.kind === "uncapped" ? tcap("outcomeUncapped", { capacity: o.capacity })

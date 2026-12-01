@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { EventTimestamps } from "../ui/event-timestamps";
@@ -110,6 +111,10 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   const [tempViewability, setTempViewability] = useState("PUBLIC");
   const [tempTags, setTempTags] = useState<{ id: string; name: string }[]>([]);
   const [showStripeWarning, setShowStripeWarning] = useState(false);
+  // T-450: the page behind does not scroll while the drawer, one of its
+  // sub-windows or the Stripe notice is open (iOS included). One lock for all
+  // of them: they replace each other, and the count must not drop in between.
+  useScrollLock(isOpen || visible || subModal != null || distributionOpen || showStripeWarning);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _stripe = useStripeStatus(communityTag);
 

@@ -137,8 +137,9 @@ describe("PriceEditModal — notify-attendees prompt", () => {
     // L1 → click row → L2 hub → open Details (name + capacity live there).
     await user.click(await screen.findByRole("button", { name: /GA/ }));
 
-    const capInput = await screen.findByPlaceholderText("Unlimited") as HTMLInputElement;
-    await user.type(capInput, "50");
+    // Places is Unlimited | Limited now (T-449); Limited, then one place.
+    await user.click(await screen.findByRole("button", { name: "Limited" }));
+    await user.click(screen.getByRole("button", { name: "One more place" }));
 
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
@@ -192,11 +193,11 @@ describe("PriceEditModal — capacity lock", () => {
     expect(screen.queryAllByRole("button", { name: /Duplicate tier/i })).toHaveLength(0);
   });
 
-  // Delete is ALWAYS visible + enabled now (no hidden/disabled features
-  // without explanation). When it can't proceed it explains via a toast.
-  it("locked tier: clicking Delete shows a refund-first toast, doesn't delete", async () => {
-    const user = userEvent.setup();
+  // Delete is ALWAYS visible. When it can't run it is disabled with its reason
+  // beside it (T-457), instead of answering a press with a toast.
+  it("locked tier: Delete is disabled and says to refund first", async () => {
     const toasts: string[] = [];
+    const user = userEvent.setup();
     const lockedTier = makeTier({ id: "tier-locked", name: "Locked", salesCount: 4 });
     const freeTier = makeTier({ id: "tier-free", name: "Free" });
     const fetchMock = mockFetch(stubGetRoutes([lockedTier, freeTier]));
@@ -204,24 +205,33 @@ describe("PriceEditModal — capacity lock", () => {
 
     await user.click(await screen.findByRole("button", { name: /Locked/ }));
     const deleteBtn = await screen.findByRole("button", { name: "Delete" });
-    expect(deleteBtn).toBeEnabled();
-    await user.click(deleteBtn);
-
-    expect(toasts.some((t) => /refund/i.test(t))).toBe(true);
+    expect(deleteBtn).toBeDisabled();
+    expect(screen.getByText(/Refund them before deleting it/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some((c: any) => c[1]?.method === "DELETE")).toBe(false);
   });
 
-  it("only tier: clicking Delete shows 'needs at least one tier' toast", async () => {
+  it("only tier: Delete is disabled with 'an event needs at least one ticket'", async () => {
     const user = userEvent.setup();
-    const toasts: string[] = [];
-    const tier = makeTier();
-    mockFetch(stubGetRoutes([tier]));
-    renderWithConfig(<PriceEditModal {...baseProps({ showToast: (m: string) => toasts.push(m) })} />);
+    mockFetch(stubGetRoutes([makeTier()]));
+    renderWithConfig(<PriceEditModal {...baseProps()} />);
 
     await user.click(await screen.findByRole("button", { name: /GA/ }));
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByText("An event needs at least one ticket.")).toBeInTheDocument();
+  });
 
-    expect(toasts.some((t) => /at least one tier/i.test(t))).toBe(true);
+  it("Delete asks in the footer, and Delete ticket removes it from the list", async () => {
+    const user = userEvent.setup();
+    mockFetch(stubGetRoutes([makeTier({ id: "tier-a", name: "Alpha" }), makeTier({ id: "tier-b", name: "Beta" })]));
+    renderWithConfig(<PriceEditModal {...baseProps()} />);
+
+    await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const q = screen.getByRole("alertdialog", { name: "Delete Alpha?" });
+    await user.click(within(q).getByRole("button", { name: "Delete ticket" }));
+    // Back on the list, without the deleted ticket.
+    expect(await screen.findByRole("button", { name: /Beta/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Alpha/ })).toBeNull();
   });
 });
 
@@ -250,8 +260,9 @@ describe("PriceEditModal — save flow correctness", () => {
     // Touch the tier in a non-material way so the prompt doesn't fire
     // (we want the simple save path).
     await user.click(await screen.findByRole("button", { name: /GA/ }));
-    const capInput = await screen.findByPlaceholderText("Unlimited") as HTMLInputElement;
-    await user.type(capInput, "50");
+    // Places is Unlimited | Limited now (T-449); Limited, then one place.
+    await user.click(await screen.findByRole("button", { name: "Limited" }));
+    await user.click(screen.getByRole("button", { name: "One more place" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(events).toContain("onSaved"));

@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../config";
@@ -211,6 +212,8 @@ export function StripeRequiredWarning({
 }) {
   const { stripeConnectUrl } = useEventManagementConfig();
   const t = useEventT("eventsUi.manageUi.stripeStatus");
+  // T-450: the page behind does not scroll while this is open (iOS included).
+  useScrollLock(true);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div

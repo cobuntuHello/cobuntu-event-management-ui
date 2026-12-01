@@ -4,7 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "./utils";
-import { usePortalContainer, useV2Window } from "@cobuntu/management-ui-shared";
+import { usePortalContainer, useScrollLock, useV2Window } from "@cobuntu/management-ui-shared";
 import { useEventT } from "../create-wizard/i18n";
 
 
@@ -67,6 +67,12 @@ const DialogContent = React.forwardRef<
   const portalContainer = usePortalContainer();
   // Inside a v2 create wizard every window takes the playful look.
   const v2 = useV2Window();
+  // T-450: the page behind does not scroll while a dialog is open. Radix's own
+  // lock misses iOS Safari's rubber-band scroll of the page under the overlay;
+  // the shared lock pins the body at its offset, and it is ref-counted with
+  // every other window, so a dialog over a wizard popup keeps both locked.
+  // Content only mounts while open, so "true" is the open state.
+  useScrollLock(true);
   return (
   <DialogPortal container={portalContainer ?? undefined}>
     <DialogOverlay />

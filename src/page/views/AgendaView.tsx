@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 import { theme, muted } from "../../shared/theme";
 import { agendaDurationMinutes, formatDurationShort } from "../../shared/agendaDuration";
 import { getEventManagementConfig } from "../../config";
-import { EmptyState, CalendarIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
+import { EmptyState, CalendarIcon, ManageSectionHeader, Select } from "@cobuntu/management-ui-shared";
 import { useCan } from "../../lib/manageAccess";
 import { apiBase, eventDateLocale } from "../helpers";
 import { useEventT } from "../../create-wizard/i18n";
@@ -322,6 +321,8 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
 
   function fmtTime(iso: string) { return new Date(iso).toLocaleTimeString(eventDateLocale(), { hour: "2-digit", minute: "2-digit" }); }
 
+  // The shared Select (no OS picker), in the page's own theme colours.
+  const selectStyle = { color: theme.text, background: theme.cardBg, border: `1px solid ${theme.border}`, borderRadius: theme.buttonRadius };
   const InlineForm = (
     <div className="px-5 py-4 space-y-3" style={{ background: theme.insetBg }}>
       <input value={title} onChange={e => setTitle(e.target.value)} placeholder={tr("itemTitle")} autoFocus
@@ -333,27 +334,15 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <label className="text-[11px] mb-1 block" style={muted(0.5)}>{tr("start")}</label>
-          <Select value={startTime} onValueChange={setStartTime}>
-            <SelectTrigger className="w-full px-3 py-2 text-sm border focus:outline-none"
-            style={{ color: theme.text, background: theme.cardBg, borderColor: theme.border, borderRadius: theme.buttonRadius }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TIME_OPTIONS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <Select value={startTime} onChange={setStartTime} ariaLabel={tr("start")} className="w-full text-sm"
+            style={selectStyle}
+            options={TIME_OPTIONS.map(t => ({ value: t, label: t }))} />
         </div>
         <div className="flex-1">
           <label className="text-[11px] mb-1 block" style={muted(0.5)}>{tr("end")}</label>
-          <Select value={endTime} onValueChange={setEndTime}>
-            <SelectTrigger className="w-full px-3 py-2 text-sm border focus:outline-none"
-            style={{ color: theme.text, background: theme.cardBg, borderColor: theme.border, borderRadius: theme.buttonRadius }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TIME_OPTIONS.filter(t => t > startTime).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <Select value={endTime} onChange={setEndTime} ariaLabel={tr("end")} className="w-full text-sm"
+            style={selectStyle}
+            options={TIME_OPTIONS.filter(t => t > startTime).map(t => ({ value: t, label: t }))} />
         </div>
       </div>
       <div className="flex justify-end gap-2 pt-1">

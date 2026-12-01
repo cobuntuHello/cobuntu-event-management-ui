@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
@@ -65,6 +66,8 @@ export function ConfirmRemoveHostModal({
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.confirmRemoveHostModal");
     const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
+    // T-450: the page behind does not scroll while this is open (iOS included).
+    useScrollLock(open);
 
     useEffect(() => {
         if (!open) return;
