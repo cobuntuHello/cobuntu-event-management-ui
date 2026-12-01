@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { OwnerAvatarV2, OwnerCardV2 } from "@cobuntu/management-ui-shared";
+import { OwnerAvatarV2, OwnerCardV2, formatFeePair, useOwnerFees } from "@cobuntu/management-ui-shared";
 import { useWizardT } from "./i18n";
 
 /**
@@ -32,6 +32,9 @@ export function OwnershipToggle({
   perksNote,
   communityStripeConnected,
   playful,
+  communityTag,
+  requiresReview,
+  connectStripeHref,
 }: {
   value: EventOwnership;
   onChange: (next: EventOwnership) => void;
@@ -58,6 +61,21 @@ export function OwnershipToggle({
   communityStripeConnected?: boolean;
   /** Creation wizard v2: the Playful pick cards (one accent, a check on the pick) instead of the brand-filled card. */
   playful?: boolean;
+  /** Playful cards: the community tag, to read the fee config the rows quote. */
+  communityTag?: string;
+  /**
+   * Playful cards: whether a member's personal event waits for the community's
+   * leaders. From the community's own config (memberEventRequireApproval, or a
+   * dynamic fee model, which always reviews), so the card says what will happen
+   * instead of "may be reviewed".
+   */
+  requiresReview?: boolean;
+  /**
+   * Playful cards: where a leader connects the community's Stripe (the admin
+   * app's connect-stripe page). With it, the no-Stripe notice is a link there;
+   * without it the notice is plain text.
+   */
+  connectStripeHref?: string;
 }) {
   const t = useWizardT(copyNamespace);
   const rich = (key: string, values?: Record<string, string>) =>
@@ -99,6 +117,58 @@ export function OwnershipToggle({
   ];
 
   const shown = singleOption ? options.filter((o) => o.key === singleOption) : options;
+  const fees = useOwnerFees(communityTag);
+
+  /*
+   * The scannable form: the same four labelled rows on both cards, so the two
+   * read straight across, and one outcome band. Only when there are two cards
+   * to compare; the single card keeps its sentences and its perks note.
+   */
+  if (playful && !singleOption) {
+    const feeFallback = t("rowFeeFallback");
+    const cobuntuFee: Record<EventOwnership, string> = {
+      community: platformFeeRate != null ? (formattedFee as string) : fees ? formatFeePair(fees.platformRate, 0) : feeFallback,
+      personal: fees ? formatFeePair(fees.memberSellerRate, fees.memberSellerFixed) : feeFallback,
+    };
+    const stripeFee = fees ? formatFeePair(fees.stripeRate, fees.stripeFixed) : feeFallback;
+    const rowsFor = (key: EventOwnership) => [
+      { label: t("rowPayouts"), value: key === "community" ? t("valCommunityStripe") : t("valYourStripe") },
+      { label: t("rowCommission"), value: key === "community" ? t("valNoCommission") : t("valCommunityRate") },
+      { label: t("rowCobuntuFee"), value: cobuntuFee[key] },
+      { label: t("rowStripeFee"), value: stripeFee },
+    ];
+    const statusFor = (key: EventOwnership) =>
+      key === "personal" && requiresReview
+        ? { tone: "review" as const, text: t("statusReview") }
+        : { tone: "live" as const, text: t("statusLive") };
+    return (
+      <div className="cw2 flex flex-col gap-4">
+        <div className="grid gap-[22px] md:grid-cols-2" role="radiogroup">
+          {shown.map((opt) => (
+            <OwnerCardV2
+              key={opt.key}
+              picked={value === opt.key}
+              disabled={disabled}
+              onSelect={() => onChange(opt.key)}
+              avatar={opt.key === "community"
+                ? <OwnerAvatarV2 shape="square" src={communityIconUrl ?? null} name={communityName} />
+                : <OwnerAvatarV2 shape="round" src={viewer?.profileImage ?? null} name={viewer?.name || "You"} />}
+              name={opt.name}
+              sub={opt.sub}
+              rows={rowsFor(opt.key)}
+              status={statusFor(opt.key)}
+            />
+          ))}
+        </div>
+        {communityStripeConnected === false ? (
+          <StripeNotice href={connectStripeHref} action={t("connectStripe")}>
+            {rich("communityStripeMissing", { community: communityName })}
+          </StripeNotice>
+        ) : null}
+        <p className="m-0 text-[12.5px] leading-relaxed text-zinc-500">{t("feesNote")}</p>
+      </div>
+    );
+  }
 
   if (playful) {
     return (
@@ -207,5 +277,36 @@ function OwnerAvatar({ shape, src, name }: { shape: "square" | "round"; src: str
     >
       {initial}
     </span>
+  );
+}
+
+/** Stripe's blurple tile with its S, so the notice reads as being about Stripe at a glance. */
+function StripeMark() {
+  return (
+    <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[9px] text-[17px] font-extrabold leading-none text-white" style={{ background: "#635bff" }}>
+      S
+    </span>
+  );
+}
+
+/**
+ * The community has no Stripe account yet. A link to where a leader connects it
+ * when we know where that is, otherwise the same words as plain text.
+ */
+function StripeNotice({ href, action, children }: { href?: string; action: string; children: ReactNode }) {
+  const body = (
+    <>
+      <StripeMark />
+      <span className="min-w-0 flex-1">{children}</span>
+      {href ? <span className="flex-none whitespace-nowrap text-[13px] font-semibold underline underline-offset-2">{action} &rarr;</span> : null}
+    </>
+  );
+  const cls = "m-0 flex min-h-[52px] items-center gap-3 rounded-[14px] bg-[#fff8e6] px-3.5 py-2.5 text-[13.5px] leading-snug text-[#5c4300]";
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`${cls} no-underline`} data-stripe-notice>
+      {body}
+    </a>
+  ) : (
+    <p className={cls} data-stripe-notice>{body}</p>
   );
 }
