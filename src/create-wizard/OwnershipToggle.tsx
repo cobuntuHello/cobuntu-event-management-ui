@@ -34,6 +34,7 @@ export function OwnershipToggle({
   playful,
   communityTag,
   requiresReview,
+  connectStripeHref,
 }: {
   value: EventOwnership;
   onChange: (next: EventOwnership) => void;
@@ -69,6 +70,12 @@ export function OwnershipToggle({
    * instead of "may be reviewed".
    */
   requiresReview?: boolean;
+  /**
+   * Playful cards: where a leader connects the community's Stripe (the admin
+   * app's connect-stripe page). With it, the no-Stripe notice is a link there;
+   * without it the notice is plain text.
+   */
+  connectStripeHref?: string;
 }) {
   const t = useWizardT(copyNamespace);
   const rich = (key: string, values?: Record<string, string>) =>
@@ -154,10 +161,9 @@ export function OwnershipToggle({
           ))}
         </div>
         {communityStripeConnected === false ? (
-          <p className="m-0 flex min-h-[44px] items-center gap-2.5 rounded-[14px] bg-[#fff8e6] px-3.5 py-2.5 text-[13.5px] text-[#5c4300]">
-            <span aria-hidden className="h-2 w-2 flex-none rounded-full bg-[#d98a00]" />
-            <span>{rich("communityStripeMissing", { community: communityName })}</span>
-          </p>
+          <StripeNotice href={connectStripeHref} action={t("connectStripe")}>
+            {rich("communityStripeMissing", { community: communityName })}
+          </StripeNotice>
         ) : null}
         <p className="m-0 text-[12.5px] leading-relaxed text-zinc-500">{t("feesNote")}</p>
       </div>
@@ -271,5 +277,36 @@ function OwnerAvatar({ shape, src, name }: { shape: "square" | "round"; src: str
     >
       {initial}
     </span>
+  );
+}
+
+/** Stripe's blurple tile with its S, so the notice reads as being about Stripe at a glance. */
+function StripeMark() {
+  return (
+    <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[9px] text-[17px] font-extrabold leading-none text-white" style={{ background: "#635bff" }}>
+      S
+    </span>
+  );
+}
+
+/**
+ * The community has no Stripe account yet. A link to where a leader connects it
+ * when we know where that is, otherwise the same words as plain text.
+ */
+function StripeNotice({ href, action, children }: { href?: string; action: string; children: ReactNode }) {
+  const body = (
+    <>
+      <StripeMark />
+      <span className="min-w-0 flex-1">{children}</span>
+      {href ? <span className="flex-none whitespace-nowrap text-[13px] font-semibold underline underline-offset-2">{action} &rarr;</span> : null}
+    </>
+  );
+  const cls = "m-0 flex min-h-[52px] items-center gap-3 rounded-[14px] bg-[#fff8e6] px-3.5 py-2.5 text-[13.5px] leading-snug text-[#5c4300]";
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`${cls} no-underline`} data-stripe-notice>
+      {body}
+    </a>
+  ) : (
+    <p className={cls} data-stripe-notice>{body}</p>
   );
 }

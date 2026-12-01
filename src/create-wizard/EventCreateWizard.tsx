@@ -1216,6 +1216,7 @@ function WizardInner({
                 disabled={creating}
                 platformFeeRate={platformFeeRate}
                 communityTag={communityTag}
+                connectStripeHref={hrefs.connectCommunityStripe}
                 requiresReview={memberRequireApproval === true || memberFeeModel === "DYNAMIC"}
                 {...(ownershipMode === "personalOnly"
                   ? { singleOption: "personal" as const, perksNote: community.ownershipPerksNote }

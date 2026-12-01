@@ -66,6 +66,20 @@ describe("OwnershipToggle playful rows", () => {
     expect(screen.getAllByText(/has no Stripe yet/)).toHaveLength(1);
   });
 
+  it("makes the no-Stripe notice a link to connect Stripe when it knows where", () => {
+    renderToggle({ communityStripeConnected: false, connectStripeHref: "https://admin.example/orbis/connect-stripe" });
+    const notice = document.querySelector("[data-stripe-notice]") as HTMLAnchorElement;
+    expect(notice.tagName).toBe("A");
+    expect(notice.getAttribute("href")).toBe("https://admin.example/orbis/connect-stripe");
+    expect(notice.textContent).toContain("Connect Stripe");
+  });
+
+  it("leaves the notice as plain text with no link target", () => {
+    renderToggle({ communityStripeConnected: false });
+    const notice = document.querySelector("[data-stripe-notice]") as HTMLElement;
+    expect(notice.tagName).toBe("P");
+  });
+
   it("keeps the sentence form for a single card", () => {
     renderToggle({ singleOption: "community" });
     expect(screen.queryByText("Stripe fee")).toBeNull();
