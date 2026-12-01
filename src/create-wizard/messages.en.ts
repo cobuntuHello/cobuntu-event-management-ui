@@ -147,7 +147,7 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "valYourStripe": "Your Stripe",
       "valNoCommission": "None",
       "valCommunityRate": "Community's rate",
-      "statusLive": "Live as soon as you create it",
+      "statusLive": "Goes live straight away",
       "statusReview": "Leaders review it first",
       "connectStripe": "Connect Stripe",
       "feesNote": "Cobuntu's fee is on your share, none with Premium. Stripe's fee applies to every card payment.",
