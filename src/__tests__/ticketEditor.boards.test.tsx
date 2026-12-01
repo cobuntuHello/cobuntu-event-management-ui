@@ -334,11 +334,16 @@ describe("T-458: each 'For the whole event' row has its own tone (board T448-Tic
         initialData={{ name: "Dinner", tiers: [{ localId: "a", name: "Standard", description: "", price: "40", currency: "EUR", capacity: "" }] } as any} />,
     );
     const bub = (testId: string) => screen.getByTestId(testId).querySelector(".cw2-bub") as HTMLElement;
-    expect(bub("event-capacity-row").style.background).toBe("rgb(224, 242, 254)");
-    expect(bub("event-capacity-row").style.color).toBe("rgb(3, 105, 161)");
-    expect(bub("event-form-row").style.background).toBe("rgb(243, 232, 255)");
-    expect(bub("approval-row").style.background).toBe("rgb(204, 251, 241)");
-    expect(bub("approval-row").style.color).toBe("rgb(15, 118, 110)");
-    expect(bub("what-buyers-get-row").style.background).toBe("rgb(220, 252, 231)");
+    // jsdom keeps a hex background as written but turns a colour into rgb().
+    const hex = (v: string) => {
+      const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(v);
+      return m ? "#" + m.slice(1).map((n) => Number(n).toString(16).padStart(2, "0")).join("") : v.toLowerCase();
+    };
+    expect(hex(bub("event-capacity-row").style.background)).toBe("#e0f2fe");
+    expect(hex(bub("event-capacity-row").style.color)).toBe("#0369a1");
+    expect(hex(bub("event-form-row").style.background)).toBe("#f3e8ff");
+    expect(hex(bub("approval-row").style.background)).toBe("#ccfbf1");
+    expect(hex(bub("approval-row").style.color)).toBe("#0f766e");
+    expect(hex(bub("what-buyers-get-row").style.background)).toBe("#dcfce7");
   });
 });
