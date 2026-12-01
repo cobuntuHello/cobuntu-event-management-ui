@@ -42,6 +42,7 @@ import type {
   EventDraftSummary,
   EventFeePackage,
   EventWizardTier,
+  ItemPricesNotSavedReason,
 } from "./types";
 
 /**
@@ -207,7 +208,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 function WizardInner({
   community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice",
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
-  syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1",
+  syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1", onItemPricesNotSaved,
 }: InnerProps) {
   const { tag: communityTag, id: communityId, name: communityName, memberFeeModel, memberRequireApproval, platformFeeRate } = community;
   const hrefs = navigation.hrefs;
@@ -222,9 +223,19 @@ function WizardInner({
    * member-pricing route once it exists. A host's own event may only be priced
    * for a community it is listed in, so for one that is not listed at create
    * (v2 asks for the listing on a later step) the write waits for that request.
-   * Best effort like donations: the event exists either way.
+   *
+   * The event exists either way, but prices the host set must never vanish
+   * without a word: a refused write, or a host's own event that leaves the
+   * flow without its listing request, shows the "Member prices were not saved"
+   * notice (set them in the event's Pricing tab) and calls
+   * onItemPricesNotSaved for the app.
    */
   const pendingItemPrices = useRef<{ eventId: string; rows: ItemMemberPrice[] } | null>(null);
+  const [itemPricesNotSaved, setItemPricesNotSaved] = useState(false);
+  function reportItemPricesNotSaved(reason: ItemPricesNotSavedReason) {
+    setItemPricesNotSaved(true);
+    try { onItemPricesNotSaved?.(reason); } catch { /* the app's callback never breaks the flow */ }
+  }
   async function flushItemPrices() {
     const pending = pendingItemPrices.current;
     if (!pending || pending.rows.length === 0) return;
@@ -239,8 +250,10 @@ function WizardInner({
           pending.rows,
         );
       }
+      setItemPricesNotSaved(false);
     } catch (e) {
       console.warn("[create event] member prices save failed", e);
+      reportItemPricesNotSaved("failed");
     }
   }
 
@@ -996,7 +1009,15 @@ function WizardInner({
       if (event?.id && d?.itemMemberPricing?.length) {
         pendingItemPrices.current = { eventId: event.id, rows: d.itemMemberPricing };
         const listedNow = effectiveOwnership === "community" || action.requestListing === true;
-        if (listedNow) await flushItemPrices();
+        if (listedNow) {
+          await flushItemPrices();
+        } else if (!v2) {
+          // v1 has no later listing step in this flow to write them after.
+          pendingItemPrices.current = null;
+          reportItemPricesNotSaved("notListed");
+        }
+        // v2: kept pending for the listing request on the package step; leaving
+        // the flow without it says they were not saved (see finishV2).
       }
 
       // The outcome is NOT the button: a member submission lands PENDING however it was sent.
@@ -1044,8 +1065,24 @@ function WizardInner({
     requestListing: effectiveOwnership === "community",
   };
 
-  /** v2: leaving the flow (Not now, Done, View, Manage). onDone fires here, not at create. */
+  /**
+   * v2: leaving the flow (Not now, Done, View, Manage). onDone fires here, not at create.
+   *
+   * A host's own event that leaves before its listing request still holds the
+   * member prices set on the tickets step, and the item route only prices an
+   * event listed in the community (the manage page's listing request lives in
+   * the app, which cannot pick them up). So the first press shows the "not
+   * saved" notice in place and stays: the host can still Continue and send the
+   * request (which writes them), or press again to leave without them.
+   */
   function finishV2(dest: string) {
+    if (pendingItemPrices.current && pendingItemPrices.current.rows.length > 0) {
+      if (!itemPricesNotSaved) {
+        reportItemPricesNotSaved("notListed");
+        return;
+      }
+      pendingItemPrices.current = null;
+    }
     if (created) {
       navigation.onDone?.({
         event: { id: created.id, slug: created.slug, name: created.name },
@@ -1246,6 +1283,13 @@ function WizardInner({
       )}
 
       <FormErrorBanner message={error} className="mb-6" />
+      {v2 && created && itemPricesNotSaved && (
+        <FormNoticeBanner
+          className="mb-6"
+          title={t("memberPricesNotSavedTitle")}
+          body={t("memberPricesNotSavedBody")}
+        />
+      )}
 
       <div className="themed-event-form">
           {hasDrafts && (
@@ -1572,6 +1616,13 @@ function WizardInner({
 
       {created && !v2 && (
         <>
+          {itemPricesNotSaved && (
+            <FormNoticeBanner
+              className="mb-6"
+              title={t("memberPricesNotSavedTitle")}
+              body={t("memberPricesNotSavedBody")}
+            />
+          )}
           {donationsSaveFailed && (
             <FormNoticeBanner
               className="mb-6"

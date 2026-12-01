@@ -65,7 +65,7 @@ export function EventLocationSelector({
           setLocationSuggestions([]);
           setLookupError(
             err instanceof Error && /denied|referer|blocked|load/i.test(err.message)
-              ? "Location search is unavailable here — an extension or network rule may be blocking Google Maps."
+              ? "Location search is unavailable here. An extension or network rule may be blocking Google Maps."
               : "Couldn't reach location search. Type the address manually.",
           );
           console.error("[EventLocationSelector] location lookup failed:", err);

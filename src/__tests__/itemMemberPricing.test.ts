@@ -4,12 +4,17 @@ import {
   draftRowError,
   draftRowsFromItemPrices,
   draftRowsToItemPrices,
+  draftRowToOwnRowPatch,
+  flatOffFreeSegmentNames,
+  flatOffFreeWarning,
   hasPaidTicket,
   inheritedPricesLine,
   inheritingTiers,
   itemMemberPricingSummary,
   loadItemMemberPricing,
   lowestInheriting,
+  ownRowsFirstError,
+  ownRowToDraftRow,
   planItemPriceWrites,
   resultLine,
   saveItemMemberPricing,
@@ -17,6 +22,7 @@ import {
   tierMemberPricingSource,
 } from "../components/itemMemberPricing";
 import { draftTiersToCreatePayload, blankTier } from "../components/PriceEditModal/helpers";
+import { buildRowsFromOverrides, memberPricePreview } from "../components/PriceEditModal/member-pricing";
 
 /**
  * The event's member prices (T-448): the rules behind the "Member prices"
@@ -121,6 +127,87 @@ describe("the window's rows", () => {
 
   it("applyMemberPrice never goes below zero", () => {
     expect(applyMemberPrice(4000, { mode: "FLAT_OFF", value: 5000 })).toBe(0);
+  });
+});
+
+/**
+ * The UI must show exactly what checkout charges. The backend (finances
+ * MemberPricingResolver, core applyOverrideToPrice) floors a percent off:
+ * Math.floor(price * (100 - v) / 100).
+ */
+describe("member price rounding mirrors checkout", () => {
+  it("1255 cents at 30% off is 878 (floored), not 879", () => {
+    expect(applyMemberPrice(1255, { mode: "PERCENT_OFF", value: 30 })).toBe(878);
+  });
+
+  it("FREE is 0, FLAT_OFF is price minus amount (never below 0), FIXED_PRICE is the value as is", () => {
+    expect(applyMemberPrice(1255, { mode: "FREE", value: 0 })).toBe(0);
+    expect(applyMemberPrice(1255, { mode: "FLAT_OFF", value: 255 })).toBe(1000);
+    expect(applyMemberPrice(1255, { mode: "FIXED_PRICE", value: 1500 })).toBe(1500);
+    expect(applyMemberPrice(999, { mode: "PERCENT_OFF", value: 33 })).toBe(669);
+    expect(applyMemberPrice(4000, { mode: "PERCENT_OFF", value: 100 })).toBe(0);
+  });
+
+  it("every place that shows a member price uses it: the ticket's Prices line, the result line, the VAT preview", () => {
+    const rows = [{ segmentId: "seg-creators", mode: "PERCENT_OFF" as const, value: 30 }];
+    expect(inheritedPricesLine(rows, SEGMENTS, t({ price: "12.55" }))).toBe("Creators membership €8.78");
+    const res = resultLine({ segmentId: "seg-creators", on: true, kind: "percent", value: "30" }, { name: "Standard", priceMinor: 1255 }, "EUR");
+    expect(res?.after).toBe(878);
+    const [row] = buildRowsFromOverrides([{ id: "seg-creators", name: "Creators membership" }], [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 30 }], "EUR");
+    const preview = memberPricePreview(row!, { ...blankTier("EUR", 1), price: "12.55" } as any, 23);
+    expect(preview?.net).toBe(878);
+  });
+});
+
+describe("an inherited amount off that makes a ticket free", () => {
+  const rows = [
+    { segmentId: "seg-coach", mode: "FLAT_OFF" as const, value: 3000 },
+    { segmentId: "seg-creators", mode: "PERCENT_OFF" as const, value: 20 },
+  ];
+
+  it("names the membership when the amount off is at least the ticket's price", () => {
+    expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "30" }))).toEqual(["Pathseekers Coach"]);
+    expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "25" }))).toEqual(["Pathseekers Coach"]);
+    expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "40" }))).toEqual([]);
+  });
+
+  it("the board's copy, in full and short for the row", () => {
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "20" }))).toEqual({
+      full: "Pathseekers Coach would get this ticket free. Lower the amount off or give this ticket its own member prices.",
+      short: "Pathseekers Coach would get this ticket free",
+    });
+  });
+
+  it("not for a ticket on its own prices, a free ticket or one with no price yet", () => {
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "20", memberPricingSource: "OWN" }))).toBeNull();
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "0" }))).toBeNull();
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "" }))).toBeNull();
+  });
+});
+
+describe("a ticket's own prices in the flat list", () => {
+  const own = (o: any) => ({ segmentId: "seg-creators", segmentName: "Creators membership", enabled: true, mode: "PERCENT_OFF", value: "20", priority: "0", ...o });
+
+  it("reads PERCENT_OFF and FLAT_OFF as typed, FREE as 100% off, FIXED_PRICE as the amount off on this ticket", () => {
+    expect(ownRowToDraftRow(own({}), 8000, "EUR")).toMatchObject({ on: true, kind: "percent", value: "20" });
+    expect(ownRowToDraftRow(own({ mode: "FLAT_OFF", value: "5" }), 8000, "EUR")).toMatchObject({ kind: "amount", value: "5" });
+    expect(ownRowToDraftRow(own({ mode: "FREE", value: "" }), 8000, "EUR")).toMatchObject({ kind: "percent", value: "100" });
+    // VIP €80 with a fixed €60: €20 off, so members still pay €60.
+    expect(ownRowToDraftRow(own({ mode: "FIXED_PRICE", value: "60" }), 8000, "EUR")).toMatchObject({ kind: "amount", value: "20" });
+  });
+
+  it("an edit writes PERCENT_OFF or FLAT_OFF back, as typed", () => {
+    expect(draftRowToOwnRowPatch({ segmentId: "s", on: true, kind: "amount", value: "20" })).toEqual({ enabled: true, mode: "FLAT_OFF", value: "20" });
+    expect(draftRowToOwnRowPatch({ segmentId: "s", on: false, kind: "percent", value: "" })).toEqual({ enabled: false, mode: "PERCENT_OFF", value: "" });
+  });
+
+  it("Save refuses an amount off above the ticket's price, but never judges a row left as it was", () => {
+    const vip = { name: "VIP", price: "80", currency: "EUR" };
+    expect(ownRowsFirstError([own({ mode: "FLAT_OFF", value: "90" })], vip))
+      .toBe("Creators membership: VIP is €80, so the discount can go up to €80.");
+    expect(ownRowsFirstError([own({ value: "" })], vip)).toBe("Creators membership: Enter a discount above 0.");
+    const untouched = own({ mode: "FLAT_OFF", value: "90", initial: { enabled: true, mode: "FLAT_OFF", value: "90", priority: "0" } });
+    expect(ownRowsFirstError([untouched], vip)).toBeNull();
   });
 });
 

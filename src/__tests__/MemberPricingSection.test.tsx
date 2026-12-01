@@ -145,7 +145,10 @@ describe("MemberPricingSection (presentational)", () => {
         currencySymbol="€"
       />,
     );
-    const valueInput = screen.getByPlaceholderText("—") as HTMLInputElement;
+    // The first number field is the value (the second is the priority).
+    const valueInput = screen.getAllByRole("spinbutton")[0] as HTMLInputElement;
     expect(valueInput).toBeDisabled();
+    // No em dash standing in for "nothing to type" (house copy rule).
+    expect(valueInput.placeholder).not.toContain("—");
   });
 });

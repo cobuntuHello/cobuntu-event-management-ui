@@ -5,6 +5,7 @@ export type {
   EventCreateWizardNavigation,
   EventCreateWizardHrefs,
   EventCreateWizardResult,
+  ItemPricesNotSavedReason,
   EventCreateWizardExtraStep,
   EventCreateWizardTheme,
   EventCreateWizardCommunity,
