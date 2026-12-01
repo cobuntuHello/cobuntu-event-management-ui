@@ -117,6 +117,29 @@ describe("EventForm: Member prices for the whole event", () => {
     expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
   });
 
+  it("an inherited amount off LARGER than a ticket's price is an error on its row, and the wizard is told (memberPricingError)", async () => {
+    const { emitted } = setup([ticket({ name: "Standard", price: "40" }), ticket({ name: "Early bird", price: "8" })], {
+      itemMemberPricing: [{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 }],
+    });
+    const notes = await screen.findAllByTestId("ticket-flat-off-over");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach gets €10 off, more than Early bird costs (€8)");
+    expect(screen.queryByTestId("ticket-flat-off-free")).not.toBeInTheDocument();
+    await waitFor(() => expect(emitted[emitted.length - 1]?.memberPricingError).toBe(
+      "Pathseekers Coach gets €10 off, more than Early bird costs (€8). Lower the amount off or give this ticket its own member prices.",
+    ));
+  });
+
+  it("EQUAL is a warning only: nothing for the wizard to refuse", async () => {
+    const { emitted } = setup([ticket({ name: "Early bird", price: "10" })], {
+      itemMemberPricing: [{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 }],
+    });
+    await screen.findAllByTestId("ticket-flat-off-free");
+    expect(screen.queryByTestId("ticket-flat-off-over")).not.toBeInTheDocument();
+    await waitFor(() => expect(emitted.length).toBeGreaterThan(0));
+    expect(emitted[emitted.length - 1]?.memberPricingError ?? null).toBeNull();
+  });
+
   it("a ticket on its own prices is not warned about the event's amount off", async () => {
     setup([ticket({ name: "Early bird", price: "10", memberPricingSource: "OWN", draftMemberPricing: [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 10 }] })], {
       itemMemberPricing: [{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 }],

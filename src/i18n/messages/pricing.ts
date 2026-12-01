@@ -526,6 +526,9 @@ export const PRICING_MESSAGES_EN = {
         "summaryAmountOff": "{amount} off",
         "flatOffFree": "{name} would get this ticket free. Lower the amount off or give this ticket its own member prices.",
         "flatOffFreeShort": "{name} would get this ticket free",
+        "flatOffOver": "{name} gets {amount} off, more than {ticket} costs ({price}). Lower the amount off or give this ticket its own member prices.",
+        "flatOffOverShort": "{name} gets {amount} off, more than {ticket} costs ({price})",
+        "aTicket": "this ticket",
         "freeResult": "Free",
         "forMembership": "for {name}"
       }

@@ -11,6 +11,7 @@ import {
   draftRowError,
   draftRowToOwnRowPatch,
   flatOffFreeWarning,
+  flatOffOverPriceError,
   inheritedPricesLine,
   ownRowToDraftRow,
   resultLine,
@@ -19,7 +20,7 @@ import {
   type ItemMemberPrice,
   type ItemPriceDraftRow,
 } from "../itemMemberPricing";
-import { MemberPriceError, MemberPriceFlatList } from "../MemberPriceFlatList";
+import { MemberPriceError, MemberPriceFlatList, MemberPriceWarning } from "../MemberPriceFlatList";
 import { MemberPricingScopeContext } from "../MemberPricingSection";
 import type { CommunitySegment, MemberPricingRow, MemberPricingTierState } from "./member-pricing";
 import type { DraftTier, MemberPricingSource, VatOptions } from "./types";
@@ -96,9 +97,16 @@ export function TierMemberPricesSection({
     { value: "OWN", label: tx("sourceOwn") },
   ];
   const inherited = inheritedPricesLine(item.rows, item.segments, t, ti) ?? tx("inheritedOff");
-  // An inherited amount off at or above this ticket's price makes it free for
-  // those members; the backend would charge them nothing without a word.
-  const freeWarning = source === "ITEM" ? flatOffFreeWarning(item.rows, item.segments, t, ti) : null;
+  // An inherited amount off LARGER than this ticket's price is refused by the
+  // backend: an error, and PriceEditModal's Save refuses it too. EQUAL makes
+  // the ticket free for those members: allowed, so only a warning.
+  const overError = source === "ITEM" ? flatOffOverPriceError(item.rows, item.segments, t, ti) : null;
+  const freeWarning = source === "ITEM" && !overError ? flatOffFreeWarning(item.rows, item.segments, t, ti) : null;
+  const flatOffNote = overError
+    ? <MemberPriceError testId="tier-flat-off-over">{overError.full}</MemberPriceError>
+    : freeWarning
+      ? <MemberPriceWarning testId="tier-flat-off-free">{freeWarning.full}</MemberPriceWarning>
+      : null;
   const ownList = (
     <OwnMemberPrices
       t={t}
@@ -142,7 +150,7 @@ export function TierMemberPricesSection({
           ) : (
             ownList
           )}
-          {freeWarning && <MemberPriceError testId="tier-flat-off-free">{freeWarning.full}</MemberPriceError>}
+          {flatOffNote}
         </div>
       </div>
     );
@@ -178,7 +186,7 @@ export function TierMemberPricesSection({
       ) : (
         ownList
       )}
-      {freeWarning && <MemberPriceError testId="tier-flat-off-free">{freeWarning.full}</MemberPriceError>}
+      {flatOffNote}
     </div>
   );
 }

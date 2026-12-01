@@ -347,8 +347,10 @@ export interface EventCreateWizardProps {
   sellerPremium?: boolean;
   /**
    * The event's member prices (T-448) staged on the tickets step were NOT
-   * saved. The wizard already tells the host in place (they can set them in the
-   * event's Pricing tab); this lets the app log it or remind them later.
+   * saved. The wizard already tells the host in place ("failed": set them in
+   * the event's Pricing tab; "notListed": send the listing request first, as
+   * that tab only prices a listed event); this lets the app log it or remind
+   * them later.
    *   "failed":    the write after create was refused or did not reach core.
    *   "notListed": a host's own event left the flow without asking the
    *                community to list it; member prices only exist for an

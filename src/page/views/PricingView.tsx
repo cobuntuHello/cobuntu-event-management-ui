@@ -21,7 +21,7 @@ import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
 import { ItemMemberPricesModal } from "../../components/ItemMemberPricesModal";
 import {
-  flatOffFreeWarning, hasPaidTicket, itemMemberPricingSummary, loadItemMemberPricing, saveItemMemberPricing,
+  flatOffFreeWarning, flatOffOverPriceError, hasPaidTicket, itemMemberPricingSummary, loadItemMemberPricing, saveItemMemberPricing,
   tierMemberPricingSource, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice,
 } from "../../components/itemMemberPricing";
 import type { CommunitySegment } from "../../components/PriceEditModal/member-pricing";
@@ -286,14 +286,20 @@ export function PricingView({
               // T-448: a paid ticket that keeps its own member prices says so.
               const ownPrices = memberPricingOn && (minor > 0 || t?.priceMode === "pwyw")
                 && tierMemberPricingSource({ memberPricingSource: t?.memberPricingSource }) === "OWN";
-              // An inherited amount off at or above this ticket's price makes it
-              // free for those members: the row says so, in the error colour.
-              const freeNote = memberPricingOn && itemPrices && segments && minor > 0
-                ? flatOffFreeWarning(itemPrices, segments, {
-                    price: String(major),
-                    currency: cur,
-                    memberPricingSource: t?.memberPricingSource === "OWN" ? "OWN" : "ITEM",
-                  }, tim)?.short ?? null
+              // An inherited amount off LARGER than this ticket's price is an
+              // error (the backend refuses it), in red; EQUAL makes the ticket
+              // free for those members, which is allowed: a warning, in amber.
+              const priced = {
+                name: String(t?.name ?? ""),
+                price: String(major),
+                currency: cur,
+                memberPricingSource: (t?.memberPricingSource === "OWN" ? "OWN" : "ITEM") as "OWN" | "ITEM",
+              };
+              const overNote = memberPricingOn && itemPrices && segments && minor > 0
+                ? flatOffOverPriceError(itemPrices, segments, priced, tim)?.short ?? null
+                : null;
+              const freeNote = !overNote && memberPricingOn && itemPrices && segments && minor > 0
+                ? flatOffFreeWarning(itemPrices, segments, priced, tim)?.short ?? null
                 : null;
               // Same reader as AddAttendeesModal (see tierFacts), so the
               // two cannot disagree about whether a form is linked.
@@ -320,7 +326,8 @@ export function PricingView({
                       </p>
                       <p className="text-[12px] text-zinc-400 mt-0.5 truncate">
                         {ownPrices ? `${price} · ${tim("ownMemberPrices")}` : price}
-                        {freeNote && <> · <span style={{ color: "#b42318" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
+                        {overNote && <> · <span style={{ color: "#b42318" }} data-testid="ticket-flat-off-over">{overNote}</span></>}
+                        {freeNote && <> · <span style={{ color: "#b45309" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
                       </p>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />

@@ -228,14 +228,16 @@ function WizardInner({
    *
    * The event exists either way, but prices the host set must never vanish
    * without a word: a refused write, or a host's own event that leaves the
-   * flow without its listing request, shows the "Member prices were not saved"
-   * notice (set them in the event's Pricing tab) and calls
-   * onItemPricesNotSaved for the app.
+   * flow without its listing request, shows a notice and calls
+   * onItemPricesNotSaved for the app. A refused write ("failed") points to the
+   * event's Pricing tab; an unlisted event ("notListed") cannot use that tab
+   * until it is listed, so its notice says to send the listing request first.
    */
   const pendingItemPrices = useRef<{ eventId: string; rows: ItemMemberPrice[] } | null>(null);
-  const [itemPricesNotSaved, setItemPricesNotSaved] = useState(false);
+  // Why they were not saved, which picks the notice's copy; null while nothing is wrong.
+  const [itemPricesNotSaved, setItemPricesNotSaved] = useState<ItemPricesNotSavedReason | null>(null);
   function reportItemPricesNotSaved(reason: ItemPricesNotSavedReason) {
-    setItemPricesNotSaved(true);
+    setItemPricesNotSaved(reason);
     try { onItemPricesNotSaved?.(reason); } catch { /* the app's callback never breaks the flow */ }
   }
   async function flushItemPrices() {
@@ -252,7 +254,7 @@ function WizardInner({
           pending.rows,
         );
       }
-      setItemPricesNotSaved(false);
+      setItemPricesNotSaved(null);
     } catch (e) {
       console.warn("[create event] member prices save failed", e);
       reportItemPricesNotSaved("failed");
@@ -874,9 +876,11 @@ function WizardInner({
      * reworded: there is no "need a configured tier" rule to express here,
      * because there isn't one.
      */
-    if (step === "members") {
-      // A ticked tier with no amount, or a percentage over 100 (EventForm's
-      // memberPricingError): the price would be refused, so stay and say which.
+    // v2's ids ride the v1 type (see v2Steps), so "tickets" compares as a string.
+    if (step === "members" || (step as string) === "tickets") {
+      // EventForm's memberPricingError: an amount off for the whole event
+      // larger than a paid ticket's price (T-448). The backend would refuse
+      // it, so stay on the step that shows it and say which ticket.
       const mv = formDataRef.current?.memberPricingError;
       if (mv) { setShowErrors(true); setError(mv); return; }
     }
@@ -918,10 +922,14 @@ function WizardInner({
       if (d?.name?.trim()) setError(v);
       return;
     }
-    if (d?.memberPricingError && steps.includes("members")) {
+    // The step that shows the member-price problem: v2's tickets, v1's members.
+    const pricingStep: CreateStepId | null = steps.includes("tickets" as CreateStepId)
+      ? ("tickets" as CreateStepId)
+      : steps.includes("members") ? "members" : null;
+    if (d?.memberPricingError && pricingStep) {
       setShowErrors(true);
       setError(d.memberPricingError);
-      if (step !== "members") goToStep("members");
+      if (step !== pricingStep) goToStep(pricingStep);
       return;
     }
     for (const s of extraSteps) {
@@ -1288,8 +1296,8 @@ function WizardInner({
       {v2 && created && itemPricesNotSaved && (
         <FormNoticeBanner
           className="mb-6"
-          title={t("memberPricesNotSavedTitle")}
-          body={t("memberPricesNotSavedBody")}
+          title={t(itemPricesNotSaved === "notListed" ? "memberPricesNotListedTitle" : "memberPricesNotSavedTitle")}
+          body={t(itemPricesNotSaved === "notListed" ? "memberPricesNotListedBody" : "memberPricesNotSavedBody")}
         />
       )}
 
@@ -1621,8 +1629,8 @@ function WizardInner({
           {itemPricesNotSaved && (
             <FormNoticeBanner
               className="mb-6"
-              title={t("memberPricesNotSavedTitle")}
-              body={t("memberPricesNotSavedBody")}
+              title={t(itemPricesNotSaved === "notListed" ? "memberPricesNotListedTitle" : "memberPricesNotSavedTitle")}
+              body={t(itemPricesNotSaved === "notListed" ? "memberPricesNotListedBody" : "memberPricesNotSavedBody")}
             />
           )}
           {donationsSaveFailed && (

@@ -53,7 +53,7 @@ import { type StepId } from "./PriceEditModal/steps";
 import { useEventT } from "../create-wizard/i18n";
 import { TierEditView } from "./PriceEditModal/TierEditView";
 import { ItemMemberPricingContext } from "./PriceEditModal/TierMemberPricesSection";
-import { ownRowsFirstError, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice } from "./itemMemberPricing";
+import { flatOffOverPriceError, ownRowsFirstError, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice } from "./itemMemberPricing";
 import { DeleteTicketButton, DeleteTicketConfirm, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
 import { typedPriceFromStored, vatRateFor } from "./PriceEditModal/vat";
 import { StepView } from "./PriceEditModal/StepView";
@@ -898,6 +898,16 @@ export function PriceEditModal({
           // to the field it is about.
           setActiveTier(t.localId);
           throw new Error(err);
+        }
+        // An inherited amount off LARGER than this ticket's price (T-448): the
+        // backend refuses the event's row, so Save refuses first, on the ticket
+        // it is about. Equal (members get it free) is allowed and only warned.
+        if (itemPricingForTiers) {
+          const over = flatOffOverPriceError(itemPricingForTiers.rows, itemPricingForTiers.segments, t, tim);
+          if (over) {
+            setActiveTier(t.localId);
+            throw new Error(over.full);
+          }
         }
       }
 

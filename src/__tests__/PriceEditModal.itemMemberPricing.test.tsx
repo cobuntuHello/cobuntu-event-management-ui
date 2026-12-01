@@ -114,6 +114,47 @@ describe("create wizard (draftMode)", () => {
     expect(warning.textContent).toBe("VIPs would get this ticket free. Lower the amount off or give this ticket its own member prices.");
   });
 
+  it("an inherited amount off EQUAL to the price is only a warning: Save still commits", async () => {
+    const user = userEvent.setup();
+    mockFetch(routes());
+    const onDraftCommit = vi.fn();
+    renderWithConfig(<PriceEditModal {...props({ onDraftCommit, itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 1000 }] } })} />);
+    await screen.findByTestId("tier-flat-off-free");
+    expect(screen.queryByTestId("tier-flat-off-over")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onDraftCommit).toHaveBeenCalled());
+  });
+
+  it("an inherited amount off LARGER than the price is an error naming the ticket, and blocks Save", async () => {
+    const user = userEvent.setup();
+    mockFetch(routes());
+    const onDraftCommit = vi.fn();
+    renderWithConfig(<PriceEditModal {...props({ onDraftCommit, itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 1200 }] } })} />);
+    const error = await screen.findByTestId("tier-flat-off-over");
+    const MSG = "VIPs gets €12 off, more than GA costs (€10). Lower the amount off or give this ticket its own member prices.";
+    expect(error.textContent).toBe(MSG);
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(screen.queryByTestId("tier-flat-off-free")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onDraftCommit).not.toHaveBeenCalled();
+  });
+
+  it("a ticket on its own prices is not held back by the event's amount off", async () => {
+    const user = userEvent.setup();
+    mockFetch(routes());
+    const onDraftCommit = vi.fn();
+    renderWithConfig(<PriceEditModal {...props({
+      onDraftCommit,
+      itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 1200 }] },
+      initialDraftTiers: [{ ...blankTier(), localId: "l-ga", name: "GA", price: "10", memberPricingSource: "OWN" }],
+    })} />);
+    await screen.findByTestId("tier-own-member-prices");
+    expect(screen.queryByTestId("tier-flat-off-over")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onDraftCommit).toHaveBeenCalled());
+  });
+
   it("no warning while the amount off is below the ticket's price", async () => {
     mockFetch(routes());
     renderWithConfig(<PriceEditModal {...props({ itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 999 }] } })} />);

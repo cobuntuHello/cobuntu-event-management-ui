@@ -104,6 +104,19 @@ export function applyMemberPrice(priceMinor: number, row: Pick<MemberPricingUpse
   }
 }
 
+/**
+ * The whole percent a typed "% off" stands for, or null while it is not a
+ * number. The backend stores a whole percent, so 12.5 is 13% off and 99.6 is
+ * 100% (Free). Every place that shows a percent off (the result line, the
+ * preview, the summaries) and every place that saves one goes through here, so
+ * the screen and the saved row never disagree: parseInt used to save 12.5 as
+ * 12 while the result line showed 13.
+ */
+export function percentOffValue(typed: string | number | null | undefined): number | null {
+  const n = typeof typed === "number" ? typed : parseFloat(String(typed ?? "").trim().replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
 /** Builds the initial row set from the segments list + any existing
  *  overrides fetched from the backend. Mirrors what MemberPricingSection
  *  used to do on its own useEffect. Amounts are before VAT, like every price,
@@ -161,7 +174,9 @@ export function findFirstValidationError(rows: MemberPricingRow[]): string | nul
     if (isNaN(v) || v < 0) {
       return `${r.segmentName}: value must be a non-negative number.`;
     }
-    if (r.mode === "PERCENT_OFF" && (v < 1 || v > 100)) {
+    // Judged as saved: the whole percent percentOffValue keeps.
+    const pct = r.mode === "PERCENT_OFF" ? percentOffValue(r.value) : null;
+    if (r.mode === "PERCENT_OFF" && (pct == null || pct < 1 || pct > 100)) {
       return `${r.segmentName}: percent off must be between 1 and 100.`;
     }
   }
@@ -202,8 +217,9 @@ export function memberPricePreview(
 
   let value = 0;
   if (r.mode === "PERCENT_OFF") {
-    value = parseInt(r.value, 10);
-    if (!Number.isFinite(value)) return null;
+    const pct = percentOffValue(r.value);
+    if (pct == null) return null;
+    value = pct;
   } else if (r.mode !== "FREE") {
     const typed = parseFloat(r.value);
     if (!Number.isFinite(typed)) return null;
@@ -223,7 +239,8 @@ export function buildUpsertBody(
 ): MemberPricingUpsert {
   let backendValue = 0;
   if (r.mode === "PERCENT_OFF") {
-    backendValue = parseInt(r.value, 10);
+    // The whole percent the screen shows (see percentOffValue).
+    backendValue = percentOffValue(r.value) ?? 0;
   } else if (r.mode === "FLAT_OFF" || r.mode === "FIXED_PRICE") {
     backendValue = toSmallestUnit(parseFloat(r.value), currencyCode);
   }
