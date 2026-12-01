@@ -31,6 +31,8 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "connectStripe": "Connect Stripe",
       "memberPricesNotSavedTitle": "Member prices were not saved",
       "memberPricesNotSavedBody": "Your event was created, but its member prices could not be saved. You can set them in the event's Pricing tab.",
+      "memberPricesNotListedTitle": "Member prices not saved yet",
+      "memberPricesNotListedBody": "Member prices only apply once your event is listed in a community. Send the listing request and set them again on the event's Pricing tab.",
       "donationsNotSavedTitle": "Donations were not saved",
       "donationsNotSavedBody": "Your event was created, but the donation settings could not be saved because there's no connected Stripe account to receive them yet. Connect one, then set donations up again from the event's pricing settings.",
       "creating": "Creating…",

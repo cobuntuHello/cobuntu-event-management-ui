@@ -24,7 +24,7 @@ import type { CommunitySegment } from "./PriceEditModal/member-pricing";
 import { ticketTakesMemberPricing } from "./memberPricesRow";
 import { ItemMemberPricesModal } from "./ItemMemberPricesModal";
 import {
-  flatOffFreeWarning, hasPaidTicket, itemMemberPricingSummary, tierMemberPricingSource, ITEM_MEMBER_PRICES_NS,
+  firstFlatOffOverPriceError, flatOffFreeWarning, flatOffOverPriceError, hasPaidTicket, itemMemberPricingSummary, tierMemberPricingSource, ITEM_MEMBER_PRICES_NS,
   type ItemMemberPrice, type MemberPricingSource,
 } from "./itemMemberPricing";
 import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
@@ -352,9 +352,11 @@ export interface EventFormData {
   buyTierIds: string[];
   tiers: TierItem[];
   /**
-   * Always null now. It held the first problem on the retired "Member prices"
-   * step; kept on the type so hosts that read it still compile, and the
-   * wizard's Next/submit check on it stays a no-op.
+   * The first member-price problem the wizard must refuse on, or null: an
+   * amount off for the whole event LARGER than a paid ticket's price (T-448),
+   * which the backend refuses ("Creators membership gets €45 off, more than
+   * Standard costs (€40). ..."). The wizard's Next on the tickets step and its
+   * create both stay put and show it. Derived on every change, never stored.
    */
   memberPricingError?: string | null;
   /**
@@ -964,12 +966,23 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   // Tickets that keep their own member prices say so on their row (decision 3).
   const ownMemberPricesNote = (t: TierItem) =>
     showMemberPricing && ticketTakesMemberPricing(t) && tierMemberPricingSource(t) === "OWN" ? tim("ownMemberPrices") : null;
-  // An inherited amount off at or above a ticket's price (one added or
-  // re-priced after the event's prices were set) makes it free for those
-  // members; its row says so first, in the error colour.
-  const flatOffFreeNote = (t: TierItem) =>
-    showMemberPricing ? flatOffFreeWarning(itemPrices, pricingSegments, t, tim)?.short ?? null : null;
-  const memberPricingError: string | null = null;
+  /*
+   * An inherited amount off vs a ticket's price (one added or re-priced after
+   * the event's prices were set), said first on the ticket's row:
+   *   - LARGER: the backend refuses the event's row, so it is an error, in red,
+   *     and memberPricingError makes the wizard's Next and create refuse too;
+   *   - EQUAL: those members get the ticket free, which is allowed: a warning.
+   */
+  const flatOffNote = (t: TierItem): { text: string; error: boolean } | null => {
+    if (!showMemberPricing) return null;
+    const over = flatOffOverPriceError(itemPrices, pricingSegments, t, tim);
+    if (over) return { text: over.short, error: true };
+    const free = flatOffFreeWarning(itemPrices, pricingSegments, t, tim);
+    return free ? { text: free.short, error: false } : null;
+  };
+  const memberPricingError: string | null = showMemberPricing
+    ? firstFlatOffOverPriceError(itemPrices, pricingSegments, tiers, tim)
+    : null;
   /**
    * A tier being added but not yet committed.
    *
@@ -1615,15 +1628,20 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 const form = tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : null;
                 const blank = (t.price ?? "").trim() === "";
                 const facts = [limit, form, ownMemberPricesNote(t), published ? null : tf("draft")].filter(Boolean).join(" · ");
-                const freeNote = flatOffFreeNote(t);
+                const flatOff = flatOffNote(t);
                 return (
                   <V2TicketRow
                     key={t.localId}
                     icon={<Ticket size={19} strokeWidth={1.9} />}
                     name={t.name || tf("unnamedTier")}
-                    sub={freeNote ? (
+                    sub={flatOff ? (
                       <>
-                        <span style={{ color: "#b42318" }} data-testid="ticket-flat-off-free">{freeNote}</span>
+                        <span
+                          style={{ color: flatOff.error ? "#b42318" : "#b45309" }}
+                          data-testid={flatOff.error ? "ticket-flat-off-over" : "ticket-flat-off-free"}
+                        >
+                          {flatOff.text}
+                        </span>
                         {facts ? ` · ${facts}` : null}
                       </>
                     ) : facts}

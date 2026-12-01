@@ -81,6 +81,19 @@ describe("PricingView: the event's member prices", () => {
     expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
   });
 
+  it("an inherited amount off LARGER than a ticket's price is an error on its card, naming the ticket", async () => {
+    render(event({
+      tiers: [
+        { id: "tier-std", name: "Standard", capacity: null, publishedAt: null, products: { price: 4000, currency: "EUR" }, memberPricingSource: "ITEM" },
+        { id: "tier-late", name: "Last minute", capacity: null, publishedAt: null, products: { price: 1200, currency: "EUR" }, memberPricingSource: "ITEM" },
+      ],
+    }), [{ id: "r1", segmentId: "seg-coach", mode: "FLAT_OFF", value: 1500 }]);
+    const notes = await screen.findAllByTestId("ticket-flat-off-over");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach gets €15 off, more than Last minute costs (€12)");
+    expect(screen.queryByTestId("ticket-flat-off-free")).not.toBeInTheDocument();
+  });
+
   it("the window shows Free / Paid membership from the segments route's isFree", async () => {
     render(event(), [], [
       { method: "GET", url: /\/api\/communities\/demo\/member-pricing\/segments(\?scope=community)?$/, body: [

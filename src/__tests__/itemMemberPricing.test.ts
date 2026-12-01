@@ -7,6 +7,8 @@ import {
   draftRowToOwnRowPatch,
   flatOffFreeSegmentNames,
   flatOffFreeWarning,
+  flatOffOverPriceError,
+  firstFlatOffOverPriceError,
   hasPaidTicket,
   inheritedPricesLine,
   inheritingTiers,
@@ -22,7 +24,7 @@ import {
   tierMemberPricingSource,
 } from "../components/itemMemberPricing";
 import { draftTiersToCreatePayload, blankTier } from "../components/PriceEditModal/helpers";
-import { buildRowsFromOverrides, memberPricePreview } from "../components/PriceEditModal/member-pricing";
+import { buildRowsFromOverrides, buildUpsertBody, findFirstValidationError, memberPricePreview, percentOffValue } from "../components/PriceEditModal/member-pricing";
 
 /**
  * The event's member prices (T-448): the rules behind the "Member prices"
@@ -159,29 +161,120 @@ describe("member price rounding mirrors checkout", () => {
   });
 });
 
-describe("an inherited amount off that makes a ticket free", () => {
+describe("an inherited amount off EQUAL to a ticket's price: a warning (members get it free)", () => {
   const rows = [
     { segmentId: "seg-coach", mode: "FLAT_OFF" as const, value: 3000 },
     { segmentId: "seg-creators", mode: "PERCENT_OFF" as const, value: 20 },
   ];
 
-  it("names the membership when the amount off is at least the ticket's price", () => {
+  it("names the membership only when the amount off is exactly the ticket's price", () => {
     expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "30" }))).toEqual(["Pathseekers Coach"]);
-    expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "25" }))).toEqual(["Pathseekers Coach"]);
+    // Larger is the error below, not this warning.
+    expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "25" }))).toEqual([]);
     expect(flatOffFreeSegmentNames(rows, SEGMENTS, t({ price: "40" }))).toEqual([]);
   });
 
-  it("the board's copy, in full and short for the row", () => {
-    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "20" }))).toEqual({
+  it("the board's copy, in full and short for the row; equal is never the error", () => {
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "30" }))).toBeNull();
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "30" }))).toEqual({
       full: "Pathseekers Coach would get this ticket free. Lower the amount off or give this ticket its own member prices.",
       short: "Pathseekers Coach would get this ticket free",
     });
   });
 
   it("not for a ticket on its own prices, a free ticket or one with no price yet", () => {
-    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "20", memberPricingSource: "OWN" }))).toBeNull();
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "30", memberPricingSource: "OWN" }))).toBeNull();
     expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "0" }))).toBeNull();
     expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "" }))).toBeNull();
+  });
+});
+
+describe("an inherited amount off LARGER than a ticket's price: an error (the backend refuses it)", () => {
+  const rows = [
+    { segmentId: "seg-coach", mode: "FLAT_OFF" as const, value: 4500 },
+    { segmentId: "seg-creators", mode: "FLAT_OFF" as const, value: 5000 },
+  ];
+
+  it("names the first membership in the community's order, its amount, the ticket and its price", () => {
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "40" }))).toEqual({
+      full: "Creators membership gets €50 off, more than Standard costs (€40). Lower the amount off or give this ticket its own member prices.",
+      short: "Creators membership gets €50 off, more than Standard costs (€40)",
+    });
+    expect(flatOffOverPriceError([rows[0]!], SEGMENTS, t({ name: "Early bird", price: "12.50" }))?.full)
+      .toBe("Pathseekers Coach gets €45 off, more than Early bird costs (€12.50). Lower the amount off or give this ticket its own member prices.");
+    // Not the "would get this ticket free" warning as well.
+    expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "40" }))).toBeNull();
+  });
+
+  it("not when the amount off fits, for a ticket on its own prices, a free ticket or one with no price yet", () => {
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "50" }))).toBeNull();
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "40", memberPricingSource: "OWN" }))).toBeNull();
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "0" }))).toBeNull();
+    expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "" }))).toBeNull();
+    expect(flatOffOverPriceError([{ segmentId: "seg-coach", mode: "PERCENT_OFF", value: 100 }], SEGMENTS, t({ price: "1" }))).toBeNull();
+  });
+
+  it("across the tickets: the first live ticket the amount off exceeds, else null", () => {
+    const tiers = [
+      t({ name: "VIP", price: "80" }),
+      t({ name: "Gone", price: "5", deleted: true }),
+      t({ name: "Own", price: "5", memberPricingSource: "OWN" }),
+      t({ name: "Student", price: "30" }),
+    ];
+    expect(firstFlatOffOverPriceError([rows[0]!], SEGMENTS, tiers))
+      .toBe("Pathseekers Coach gets €45 off, more than Student costs (€30). Lower the amount off or give this ticket its own member prices.");
+    expect(firstFlatOffOverPriceError([rows[0]!], SEGMENTS, [t({ name: "VIP", price: "80" }), t({ name: "Equal", price: "45" })])).toBeNull();
+    expect(firstFlatOffOverPriceError([], SEGMENTS, tiers)).toBeNull();
+  });
+
+  it("the whole-event window: the row's error names its membership and the cheapest inheriting ticket; equal is allowed", () => {
+    const lowest = { name: "Standard", priceMinor: 4000 };
+    expect(draftRowError({ segmentId: "seg-coach", on: true, kind: "amount", value: "45" }, lowest, "EUR", undefined, "Pathseekers Coach"))
+      .toBe("Pathseekers Coach gets €45 off, more than Standard costs (€40). Lower the amount off or give this ticket its own member prices.");
+    expect(draftRowError({ segmentId: "seg-coach", on: true, kind: "amount", value: "40" }, lowest, "EUR", undefined, "Pathseekers Coach")).toBeNull();
+  });
+});
+
+describe("a percent off is the whole percent the screen shows, saved the same", () => {
+  const own = (value: string) => ({ segmentId: "seg-creators", segmentName: "Creators membership", enabled: true, mode: "PERCENT_OFF" as const, value, priority: "0" });
+
+  it("percentOffValue rounds: 12.5 is 13, 99.6 is 100, 12,5 reads as 12.5; not a number is null", () => {
+    expect(percentOffValue("12.5")).toBe(13);
+    expect(percentOffValue("12.4")).toBe(12);
+    expect(percentOffValue("99.6")).toBe(100);
+    expect(percentOffValue("12,5")).toBe(13);
+    expect(percentOffValue("")).toBeNull();
+    expect(percentOffValue("abc")).toBeNull();
+  });
+
+  it("12.5 shows 13% off and saves 13, through the window and the ticket's own rows alike", () => {
+    const first = { name: "Standard", priceMinor: 4000 };
+    const row = { segmentId: "seg-creators", on: true, kind: "percent" as const, value: "12.5" };
+    // 40 at 13% off is 34.80.
+    expect(resultLine(row, first, "EUR")?.after).toBe(3480);
+    expect(draftRowsToItemPrices([row], "EUR")).toEqual([{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 13 }]);
+    expect(buildUpsertBody(own("12.5"), "EUR").value).toBe(13);
+    const preview = memberPricePreview(own("12.5") as any, { ...blankTier("EUR", 1), price: "40" } as any, 23);
+    expect(preview?.net).toBe(3480);
+  });
+
+  it("99.6 shows Free and saves 100", () => {
+    const first = { name: "Standard", priceMinor: 4000 };
+    const row = { segmentId: "seg-creators", on: true, kind: "percent" as const, value: "99.6" };
+    expect(resultLine(row, first, "EUR")?.after).toBe(0);
+    expect(draftRowsToItemPrices([row], "EUR")[0]?.value).toBe(100);
+    expect(buildUpsertBody(own("99.6"), "EUR").value).toBe(100);
+    expect(draftRowError(row, first, "EUR")).toBeNull();
+    expect(findFirstValidationError([own("99.6")])).toBeNull();
+  });
+
+  it("validation judges the saved percent: 100.4 saves 100 (fine), 0.4 saves 0 (refused)", () => {
+    const first = { name: "Standard", priceMinor: 4000 };
+    expect(draftRowError({ segmentId: "s", on: true, kind: "percent", value: "100.4" }, first, "EUR")).toBeNull();
+    expect(draftRowError({ segmentId: "s", on: true, kind: "percent", value: "100.6" }, first, "EUR")).toBe("A discount can go up to 100%.");
+    expect(draftRowError({ segmentId: "s", on: true, kind: "percent", value: "0.4" }, first, "EUR")).toBe("Enter a discount above 0.");
+    expect(findFirstValidationError([own("0.4")])).toMatch(/between 1 and 100/);
+    expect(findFirstValidationError([own("100.4")])).toBeNull();
   });
 });
 

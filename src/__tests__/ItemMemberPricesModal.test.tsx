@@ -79,14 +79,39 @@ describe("ItemMemberPricesModal", () => {
     expect(save()).toBeDisabled();
   });
 
-  it("€ off above the lowest inheriting price shows the board's message and holds Save", () => {
+  it("€ off above the lowest inheriting price is an error naming the membership and the ticket, and holds Save", () => {
     open();
     fireEvent.click(toggle("Pathseekers Coach"));
     const row = screen.getByTestId("item-price-row-seg-coach");
     fireEvent.click(within(row).getByRole("button", { name: "€ off" }));
     fireEvent.change(value("Pathseekers Coach"), { target: { value: "45" } });
-    expect(within(row).getByRole("alert")).toHaveTextContent("Standard is €40, so the discount can go up to €40.");
+    expect(within(row).getByRole("alert")).toHaveTextContent(
+      "Pathseekers Coach gets €45 off, more than Standard costs (€40). Lower the amount off or give this ticket its own member prices.",
+    );
     expect(save()).toBeDisabled();
+  });
+
+  it("€ off EQUAL to the lowest inheriting price is allowed (members get it free): no error, Save on", () => {
+    open();
+    fireEvent.click(toggle("Pathseekers Coach"));
+    const row = screen.getByTestId("item-price-row-seg-coach");
+    fireEvent.click(within(row).getByRole("button", { name: "€ off" }));
+    fireEvent.change(value("Pathseekers Coach"), { target: { value: "40" } });
+    expect(within(row).queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → Free for members");
+    expect(save()).toBeEnabled();
+  });
+
+  it("a decimal percent shows and saves the same whole percent: 12.5 is 13% off", async () => {
+    const { onSave } = open();
+    fireEvent.click(toggle("Creators membership"));
+    fireEvent.change(value("Creators membership"), { target: { value: "12.5" } });
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €34.80");
+    fireEvent.change(value("Creators membership"), { target: { value: "99.6" } });
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → Free for members");
+    fireEvent.click(save());
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toEqual([{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 100 }]);
   });
 
   it("Save hands back the rows in the API's shape", async () => {

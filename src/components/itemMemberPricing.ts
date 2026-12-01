@@ -16,13 +16,13 @@
  * a product say and check the same things.
  */
 import type { DraftTier } from "./PriceEditModal/types";
-import { applyMemberPrice, rowIsDirty, type CommunitySegment, type MemberPricingMode, type MemberPricingRow, type MemberPricingUpsert } from "./PriceEditModal/member-pricing";
+import { applyMemberPrice, percentOffValue, rowIsDirty, type CommunitySegment, type MemberPricingMode, type MemberPricingRow, type MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { getSymbol, toDisplay, toSmallestUnit, tierMemberPricingSource } from "./PriceEditModal/helpers";
 import { getEventT, type NamespacedT } from "../create-wizard/i18n";
 import type { MemberPricingSource } from "./PriceEditModal/types";
 
 export type { MemberPricingSource };
-export { applyMemberPrice };
+export { applyMemberPrice, percentOffValue };
 export { tierMemberPricingSource };
 
 export const ITEM_MEMBER_PRICES_NS = "eventsUi.manageUi.itemMemberPrices";
@@ -141,13 +141,25 @@ export function inheritedPricesLine(
     .join(" · ");
 }
 
+/** The event's FLAT_OFF rows this ticket inherits, in the community's order, with its price. */
+function inheritedFlatOffs(
+  rows: ItemMemberPrice[],
+  segments: Pick<CommunitySegment, "id" | "name">[],
+  t: Pick<PricedTicket, "price" | "currency" | "memberPricingSource" | "draftMemberPricing">,
+): { price: number; rows: ItemMemberPrice[] } | null {
+  if (tierMemberPricingSource(t) !== "ITEM") return null;
+  const price = tierPriceMinor(t);
+  if (price == null) return null;
+  return { price, rows: orderBySegments(rows.filter((r) => !!r?.segmentId && r.mode === "FLAT_OFF"), segments) };
+}
+
 /**
  * The memberships an inherited amount off makes free on this ticket, in the
- * community's order: a FLAT_OFF row whose amount is at least the ticket's
- * price. The whole-event window caps an amount off at the cheapest ticket it
- * knows of, but a ticket added or re-priced later can still fall under it, and
- * the backend then charges those members nothing without a word. Empty when the
- * ticket keeps its own prices or has no price yet.
+ * community's order: a FLAT_OFF row whose amount is EXACTLY the ticket's price.
+ * That is allowed (the backend takes it too) but worth a word, since those
+ * members then pay nothing. An amount off LARGER than the price is an error
+ * instead (flatOffOverPriceError). Empty when the ticket keeps its own prices
+ * or has no price yet.
  */
 export function flatOffFreeSegmentNames(
   rows: ItemMemberPrice[],
@@ -155,18 +167,18 @@ export function flatOffFreeSegmentNames(
   t: Pick<PricedTicket, "price" | "currency" | "memberPricingSource" | "draftMemberPricing">,
   tx: NamespacedT = defaultT(),
 ): string[] {
-  if (tierMemberPricingSource(t) !== "ITEM") return [];
-  const price = tierPriceMinor(t);
-  if (price == null) return [];
-  return orderBySegments(rows.filter((r) => !!r?.segmentId), segments)
-    .filter((r) => r.mode === "FLAT_OFF" && Number(r.value ?? 0) >= price)
+  const inh = inheritedFlatOffs(rows, segments, t);
+  if (!inh) return [];
+  return inh.rows
+    .filter((r) => Number(r.value ?? 0) === inh.price)
     .map((r) => segmentName(segments, r.segmentId, tx));
 }
 
 /**
  * "Creators membership would get this ticket free. Lower the amount off or give
  * this ticket its own member prices." for the ticket's member section, or null.
- * `short` is the first sentence alone, for the ticket's row.
+ * `short` is the first sentence alone, for the ticket's row. A warning only:
+ * nothing is blocked by it.
  */
 export function flatOffFreeWarning(
   rows: ItemMemberPrice[],
@@ -178,6 +190,62 @@ export function flatOffFreeWarning(
   if (names.length === 0) return null;
   const name = names.join(", ");
   return { full: tx("flatOffFree", { name }), short: tx("flatOffFreeShort", { name }) };
+}
+
+/**
+ * An inherited amount off LARGER than this ticket's price: the backend refuses
+ * the event's FLAT_OFF row when it is greater than the cheapest inheriting paid
+ * ticket, so the wizard, the ticket editor and the whole-event window refuse it
+ * first, in the error colour, naming the ticket: "Creators membership gets €45
+ * off, more than Standard costs (€40). Lower the amount off or give this ticket
+ * its own member prices." The first such membership in the community's order;
+ * null when there is none, when the ticket keeps its own prices or has no price.
+ * `short` is the first sentence alone, for the ticket's row.
+ */
+export function flatOffOverPriceError(
+  rows: ItemMemberPrice[],
+  segments: Pick<CommunitySegment, "id" | "name">[],
+  t: Pick<PricedTicket, "name" | "price" | "currency" | "memberPricingSource" | "draftMemberPricing">,
+  tx: NamespacedT = defaultT(),
+): { full: string; short: string } | null {
+  const inh = inheritedFlatOffs(rows, segments, t);
+  if (!inh) return null;
+  const over = inh.rows.find((r) => Number(r.value ?? 0) > inh.price);
+  if (!over) return null;
+  return flatOffOverCopy(segmentName(segments, over.segmentId, tx), Number(over.value ?? 0), t.name?.trim() || tx("aTicket"), inh.price, t.currency || "EUR", tx);
+}
+
+function flatOffOverCopy(
+  name: string,
+  offMinor: number,
+  ticket: string,
+  priceMinor: number,
+  currency: string,
+  tx: NamespacedT,
+): { full: string; short: string } {
+  const values = { name, amount: shortMoney(offMinor, currency), ticket, price: shortMoney(priceMinor, currency) };
+  return { full: tx("flatOffOver", values), short: tx("flatOffOverShort", values) };
+}
+
+/**
+ * The first inherited amount off larger than a live ticket's price, across the
+ * tickets in list order (see flatOffOverPriceError), as the full message, or
+ * null. What the create wizard's Next / create and the ticket editor's Save
+ * refuse on.
+ */
+export function firstFlatOffOverPriceError(
+  rows: ItemMemberPrice[],
+  segments: Pick<CommunitySegment, "id" | "name">[],
+  tiers: PricedTicket[],
+  tx: NamespacedT = defaultT(),
+): string | null {
+  if (rows.length === 0) return null;
+  for (const t of tiers) {
+    if (t.deleted || !t.name?.trim()) continue;
+    const err = flatOffOverPriceError(rows, segments, t, tx);
+    if (err) return err.full;
+  }
+  return null;
 }
 
 // ─── The whole-event window's own state ────────────────────────────────────
@@ -226,7 +294,8 @@ export function draftRowToItemPrice(row: ItemPriceDraftRow, currency: string): I
   const n = parseFloat(row.value);
   if (!Number.isFinite(n)) return null;
   const mode: MemberPricingMode = row.kind === "percent" ? "PERCENT_OFF" : "FLAT_OFF";
-  const value = row.kind === "percent" ? Math.round(n) : toSmallestUnit(n, currency);
+  // A percent is saved as the whole percent the screen shows (percentOffValue).
+  const value = row.kind === "percent" ? percentOffValue(n)! : toSmallestUnit(n, currency);
   return { segmentId: row.segmentId, mode, value, ...(row.id ? { id: row.id } : {}) };
 }
 
@@ -262,10 +331,18 @@ export function lowestInheriting(tiers: InheritingTier[]): InheritingTier | null
 }
 
 /**
- * The row's error, or null. Over 100% is never a price; an amount off larger
- * than the cheapest inheriting ticket would take that ticket below zero, which
- * the board words as "Standard is €40, so the discount can go up to €40." An
- * empty value is not an error yet (the person has just switched the row on);
+ * The row's error, or null. Over 100% is never a price, and a percent is judged
+ * as the whole percent it saves as (0.4 is 0%, so not a discount). An amount
+ * off larger than the price it comes off is refused, equal is allowed (members
+ * then pay nothing):
+ *   - a ticket's own rows (no `membership`): "VIP is €30, so the discount can
+ *     go up to €30." about the ticket itself;
+ *   - the whole-event window (`membership` = the row's membership name), with
+ *     `lowest` the cheapest inheriting ticket: the backend refuses exactly this,
+ *     and the message names the ticket and the way out: "Creators membership
+ *     gets €45 off, more than Standard costs (€40). Lower the amount off or give
+ *     this ticket its own member prices."
+ * An empty value is not an error yet (the person has just switched the row on);
  * it only keeps Save off.
  */
 export function draftRowError(
@@ -273,15 +350,22 @@ export function draftRowError(
   lowest: InheritingTier | null,
   currency: string,
   tx: NamespacedT = defaultT(),
+  membership?: string,
 ): string | null {
   if (!row.on || row.value.trim() === "") return null;
   const n = parseFloat(row.value);
   if (!Number.isFinite(n) || n <= 0) return tx("errPositive");
   if (row.kind === "percent") {
-    if (n > 100) return tx("errPercent");
+    const pct = percentOffValue(n)!;
+    if (pct <= 0) return tx("errPositive");
+    if (pct > 100) return tx("errPercent");
     return null;
   }
-  if (lowest && toSmallestUnit(n, currency) > lowest.priceMinor) {
+  const off = toSmallestUnit(n, currency);
+  if (lowest && off > lowest.priceMinor) {
+    if (membership !== undefined) {
+      return flatOffOverCopy(membership || tx("aTier"), off, lowest.name, lowest.priceMinor, currency, tx).full;
+    }
     const price = shortMoney(lowest.priceMinor, currency);
     return tx("errAmount", { name: lowest.name, price });
   }

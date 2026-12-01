@@ -311,6 +311,11 @@ describe("EventCreateWizard v2: a host that pins community ownership (admin)", (
 describe("EventCreateWizard v2: the event's member prices", () => {
   const ROWS = [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 20 }];
   const NOTICE = "Member prices were not saved";
+  const FAILED_BODY = "Your event was created, but its member prices could not be saved. You can set them in the event's Pricing tab.";
+  // Leaving before the listing request: the Pricing tab refuses an unlisted
+  // event, so this notice says to send the request first.
+  const NOT_LISTED = "Member prices not saved yet";
+  const NOT_LISTED_BODY = "Member prices only apply once your event is listed in a community. Send the listing request and set them again on the event's Pricing tab.";
 
   async function createOwn() {
     await waitFor(() => expect(page()).toBe("details"));
@@ -346,8 +351,11 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     const { navigate, onDone } = renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
     await createOwn();
     press("Not now");
-    expect(await screen.findByText(NOTICE)).toBeTruthy();
-    expect(screen.getByText("Your event was created, but its member prices could not be saved. You can set them in the event's Pricing tab.")).toBeTruthy();
+    expect(await screen.findByText(NOT_LISTED)).toBeTruthy();
+    expect(screen.getByText(NOT_LISTED_BODY)).toBeTruthy();
+    // Not the refused-write copy, which points straight at the Pricing tab.
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByText(FAILED_BODY)).toBeNull();
     expect(onItemPricesNotSaved).toHaveBeenCalledWith("notListed");
     expect(navigate).not.toHaveBeenCalled();
     press("Not now");
@@ -363,14 +371,14 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     renderWizard({ transport: transport({ saveItemMemberPricing }) });
     await createOwn();
     press("Not now");
-    await screen.findByText(NOTICE);
+    await screen.findByText(NOT_LISTED);
     press("Continue");
     await waitFor(() => expect(screen.getAllByText("Choose").length).toBe(2));
     fireEvent.click(screen.getAllByText("Choose")[0]!);
     await waitFor(() => expect(button("Request listing")?.hasAttribute("disabled")).toBe(false));
     press("Request listing");
     await waitFor(() => expect(saveItemMemberPricing).toHaveBeenCalledWith("ev-1", ROWS));
-    await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(NOT_LISTED)).toBeNull());
   });
 
   it("a refused write after the listing request shows the notice and reports 'failed'", async () => {
@@ -386,6 +394,9 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     press("Request listing");
     await waitFor(() => expect(screen.getAllByText("Request sent").length).toBeGreaterThan(0));
     expect(await screen.findByText(NOTICE)).toBeTruthy();
+    // The refused-write copy is unchanged.
+    expect(screen.getByText(FAILED_BODY)).toBeTruthy();
+    expect(screen.queryByText(NOT_LISTED)).toBeNull();
     expect(onItemPricesNotSaved).toHaveBeenCalledWith("failed");
   });
 
@@ -408,5 +419,35 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     // Nothing is pending any more, so Done leaves at once.
     press("Done");
     expect(navigate).toHaveBeenCalled();
+  });
+});
+
+/*
+ * An amount off for the whole event LARGER than a paid ticket's price (T-448):
+ * the backend refuses it, so the tickets step does not move on (EventForm's
+ * memberPricingError), and says which ticket.
+ */
+describe("EventCreateWizard v2: an amount off larger than a ticket's price", () => {
+  const ERR = "Creators membership gets €45 off, more than Standard costs (€40). Lower the amount off or give this ticket its own member prices.";
+
+  it("Next on the tickets step stays and shows the error", async () => {
+    h.fake = fake({ memberPricingError: ERR });
+    const { tr } = renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+    press("Next");
+    expect(await screen.findByText(ERR)).toBeTruthy();
+    expect(page()).toBe("tickets");
+    expect(tr.createEvent).not.toHaveBeenCalled();
+  });
+
+  it("with no error the tickets step moves on", async () => {
+    renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
   });
 });

@@ -9,6 +9,8 @@ import { shortMoney, ITEM_MEMBER_PRICES_NS, type ItemPriceDraftRow } from "./ite
 const BORDER = "#efe6dd";
 const ACCENT = "#cc8450";
 const ERROR = "#b42318";
+/** The boards' amber (their "keeps its own member prices" icon). */
+export const WARNING = "#b45309";
 
 /** One membership in the list, with what the host typed and what it comes to. */
 export interface MemberPriceFlatListItem {
@@ -129,6 +131,20 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
 export function MemberPriceError({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return (
     <p role="alert" data-testid={testId} className="flex items-start gap-1.5 text-[13px] m-0 mb-1.5" style={{ color: ERROR }}>
+      <CircleAlert size={15} aria-hidden className="shrink-0 mt-[2px]" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/**
+ * A note that blocks nothing (an amount off that makes a ticket exactly free):
+ * the boards' amber, the colour of their "keeps its own member prices" line, so
+ * it never reads as the red error that does block.
+ */
+export function MemberPriceWarning({ children, testId }: { children: React.ReactNode; testId?: string }) {
+  return (
+    <p data-testid={testId} className="flex items-start gap-1.5 text-[13px] m-0 mb-1.5" style={{ color: WARNING }}>
       <CircleAlert size={15} aria-hidden className="shrink-0 mt-[2px]" />
       <span>{children}</span>
     </p>
