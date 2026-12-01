@@ -1,7 +1,7 @@
 "use client";
 
 import { MediaManager, type FramedPhoto, type ManagedMedia } from "@cobuntu/management-ui-shared";
-import { MAX_EVENT_IMAGES, type EventImageRules, type UploadEventImage } from "../lib/eventImages";
+import { MAX_EVENT_IMAGES, eventImageAspectOf, type EventImageRules, type UploadEventImage } from "../lib/eventImages";
 
 /**
  * AN EVENT'S IMAGES: the cover first, then a square gallery (backend
@@ -18,7 +18,9 @@ import { MAX_EVENT_IMAGES, type EventImageRules, type UploadEventImage } from ".
  *     the notice, the tick, the size floor, refusing AI-labelled files;
  *   - WITHOUT `upload` (a host app that has not wired the route) it is the
  *     single inline cover it always was: one photo, kept as a data URL in
- *     `bannerUrl`, so no consumer breaks by upgrading.
+ *     `bannerUrl`, so no consumer breaks by upgrading;
+ *   - the frame's shape (`aspect`, width / height): square unless the host
+ *     app chose another (config.eventImageAspect; TEJÁ House frames 4:5).
  */
 
 export interface EventImage {
@@ -35,13 +37,15 @@ let nextKey = 0;
 export const imageKey = () => `img-${++nextKey}`;
 
 export function EventImagesEditor({
-  images, onChange, rules, upload, disabled,
+  images, onChange, rules, upload, disabled, aspect,
 }: {
   images: EventImage[];
   onChange: (next: EventImage[]) => void;
   rules?: EventImageRules | null;
   upload?: UploadEventImage;
   disabled?: boolean;
+  /** The frame, width / height (0.8 = 4:5 portrait). Unset or invalid = 1, square. */
+  aspect?: number;
   /** Kept for callers of 0.106; the shared manager has no stock photos. */
   allowStockPhotos?: boolean;
 }) {
@@ -57,7 +61,7 @@ export function EventImagesEditor({
     <MediaManager
       items={items}
       onChange={(next) => onChange(next.map((m) => ({ key: m.id, url: m.preview, source: m.source, uploading: m.uploading })))}
-      aspect={1}
+      aspect={eventImageAspectOf(aspect)}
       maxItems={upload ? MAX_EVENT_IMAGES : 1}
       commit={commit}
       rules={upload && rules ? rules : null}

@@ -324,6 +324,12 @@ export interface EventCreateWizardCommunity {
    * Applied by the image editor before upload; the backend applies them again.
    */
   eventImageRules?: EventImageRules | null;
+  /**
+   * The shape the photos editor frames every event image to, width / height
+   * (0.8 = 4:5 portrait, Instagram's portrait post). Absent = square, as
+   * event images always were. Becomes config.eventImageAspect.
+   */
+  eventImageAspect?: number;
 }
 
 /** Why the event's member prices were not saved (see onItemPricesNotSaved). */

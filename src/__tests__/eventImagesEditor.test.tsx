@@ -42,9 +42,9 @@ const TEJA: EventImageRules = {
   blockAiLabelled: true,
 };
 
-function Harness(props: { initial?: EventImage[]; rules?: EventImageRules | null; upload?: any; onChange?: (n: EventImage[]) => void }) {
+function Harness(props: { initial?: EventImage[]; rules?: EventImageRules | null; upload?: any; onChange?: (n: EventImage[]) => void; aspect?: number }) {
   const [images, setImages] = React.useState<EventImage[]>(props.initial ?? []);
-  return <EventImagesEditor images={images} onChange={(n) => { setImages(n); props.onChange?.(n); }} rules={props.rules} upload={props.upload} />;
+  return <EventImagesEditor images={images} onChange={(n) => { setImages(n); props.onChange?.(n); }} rules={props.rules} upload={props.upload} aspect={props.aspect} />;
 }
 
 describe("EventImagesEditor", () => {
@@ -53,6 +53,18 @@ describe("EventImagesEditor", () => {
     expect(last.aspect).toBe(1);
     expect(last.maxItems).toBe(8);
     expect(last.rules).toEqual(TEJA);
+  });
+
+  it("frames to the host app's shape when it passes one (TEJÁ's 4:5 portrait)", () => {
+    render(<Harness rules={TEJA} upload={vi.fn()} aspect={4 / 5} />);
+    expect(last.aspect).toBe(0.8);
+  });
+
+  it("anything but a positive number keeps the square", () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      render(<Harness upload={vi.fn()} aspect={bad} />);
+      expect(last.aspect).toBe(1);
+    }
   });
 
   it("uploads each framed photo with the tick and keeps the hosted URL", async () => {

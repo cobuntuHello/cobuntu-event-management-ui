@@ -16,7 +16,7 @@ vi.mock("@cobuntu/management-ui-shared", async (orig) => {
   return {
     ...real,
     MediaManager: (p: any) => (
-      <div data-testid="media" data-max={p.maxItems} data-notice={p.rules?.notice ?? ""} data-tick={p.rules?.requireConfirmation ? "yes" : "no"}>
+      <div data-testid="media" data-max={p.maxItems} data-aspect={p.aspect} data-notice={p.rules?.notice ?? ""} data-tick={p.rules?.requireConfirmation ? "yes" : "no"}>
         <button type="button" onClick={() => p.onChange([p.items[1], p.items[0], ...p.items.slice(2)])}>swap first two</button>
       </div>
     ),
@@ -93,5 +93,15 @@ describe("EventImagesDialog", () => {
     expect(media.getAttribute("data-notice")).toBe(RULES.notice);
     expect(media.getAttribute("data-tick")).toBe("yes");
     expect(calls.some((c) => c.url.endsWith("/event-image-rules"))).toBe(false);
+  });
+
+  it("frames square unless the host app sets the event image shape", async () => {
+    setup();
+    expect((await screen.findByTestId("media")).getAttribute("data-aspect")).toBe("1");
+  });
+
+  it("frames to the host app's event image shape (TEJÁ House: 4:5)", async () => {
+    setup({ eventImageAspect: 4 / 5 });
+    expect((await screen.findByTestId("media")).getAttribute("data-aspect")).toBe("0.8");
   });
 });
