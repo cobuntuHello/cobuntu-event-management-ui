@@ -100,7 +100,7 @@ export function DonationsSummaryCard(props: Props) {
                         </>
                     ) : (
                         <>
-                            <p className="mt-1 text-2xl font-semibold text-zinc-300 tabular-nums">—</p>
+                            <p className="mt-1 text-2xl font-semibold text-zinc-300 tabular-nums">-</p>
                             <p className="mt-1 text-[13px] text-zinc-500">{t("empty")}</p>
                         </>
                     )}

@@ -300,3 +300,113 @@ describe("EventCreateWizard v2: a host that pins community ownership (admin)", (
     expect(screen.getByText("How it works")).toBeTruthy();
   });
 });
+
+/*
+ * The event's member prices staged on the tickets step (T-448) are written
+ * once the event exists, and for a host's own event only once it is listed.
+ * They must never vanish without a word: a refused write, or leaving before
+ * the listing request, shows "Member prices were not saved" in the wizard and
+ * calls onItemPricesNotSaved for the app.
+ */
+describe("EventCreateWizard v2: the event's member prices", () => {
+  const ROWS = [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 20 }];
+  const NOTICE = "Member prices were not saved";
+
+  async function createOwn() {
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
+  }
+
+  it("a host's own event: written after the listing request, with no notice", async () => {
+    h.fake = fake({ itemMemberPricing: ROWS });
+    const saveItemMemberPricing = vi.fn(async () => ({}));
+    const onItemPricesNotSaved = vi.fn();
+    const { tr } = renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await createOwn();
+    expect(saveItemMemberPricing).not.toHaveBeenCalled();
+    press("Continue");
+    await waitFor(() => expect(screen.getAllByText("Choose").length).toBe(2));
+    fireEvent.click(screen.getAllByText("Choose")[0]!);
+    await waitFor(() => expect(button("Request listing")?.hasAttribute("disabled")).toBe(false));
+    press("Request listing");
+    await waitFor(() => expect(tr.requestListing).toHaveBeenCalled());
+    await waitFor(() => expect(saveItemMemberPricing).toHaveBeenCalledWith("ev-1", ROWS));
+    await waitFor(() => expect(screen.getAllByText("Request sent").length).toBeGreaterThan(0));
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(onItemPricesNotSaved).not.toHaveBeenCalled();
+  });
+
+  it("Not now before the listing request: the notice shows in place, the app hears 'notListed', and a second press leaves", async () => {
+    h.fake = fake({ itemMemberPricing: ROWS });
+    const saveItemMemberPricing = vi.fn(async () => ({}));
+    const onItemPricesNotSaved = vi.fn();
+    const { navigate, onDone } = renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await createOwn();
+    press("Not now");
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    expect(screen.getByText("Your event was created, but its member prices could not be saved. You can set them in the event's Pricing tab.")).toBeTruthy();
+    expect(onItemPricesNotSaved).toHaveBeenCalledWith("notListed");
+    expect(navigate).not.toHaveBeenCalled();
+    press("Not now");
+    expect(onDone).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith("/events/long-table-dinner/manage");
+    expect(saveItemMemberPricing).not.toHaveBeenCalled();
+    expect(onItemPricesNotSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("after the Not now notice the host can still send the request, which saves them", async () => {
+    h.fake = fake({ itemMemberPricing: ROWS });
+    const saveItemMemberPricing = vi.fn(async () => ({}));
+    renderWizard({ transport: transport({ saveItemMemberPricing }) });
+    await createOwn();
+    press("Not now");
+    await screen.findByText(NOTICE);
+    press("Continue");
+    await waitFor(() => expect(screen.getAllByText("Choose").length).toBe(2));
+    fireEvent.click(screen.getAllByText("Choose")[0]!);
+    await waitFor(() => expect(button("Request listing")?.hasAttribute("disabled")).toBe(false));
+    press("Request listing");
+    await waitFor(() => expect(saveItemMemberPricing).toHaveBeenCalledWith("ev-1", ROWS));
+    await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
+  });
+
+  it("a refused write after the listing request shows the notice and reports 'failed'", async () => {
+    h.fake = fake({ itemMemberPricing: ROWS });
+    const saveItemMemberPricing = vi.fn(async () => { throw new Error("nope"); });
+    const onItemPricesNotSaved = vi.fn();
+    renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await createOwn();
+    press("Continue");
+    await waitFor(() => expect(screen.getAllByText("Choose").length).toBe(2));
+    fireEvent.click(screen.getAllByText("Choose")[0]!);
+    await waitFor(() => expect(button("Request listing")?.hasAttribute("disabled")).toBe(false));
+    press("Request listing");
+    await waitFor(() => expect(screen.getAllByText("Request sent").length).toBeGreaterThan(0));
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    expect(onItemPricesNotSaved).toHaveBeenCalledWith("failed");
+  });
+
+  it("a community's own event: a refused write at create shows the notice on the live step", async () => {
+    h.fake = fake({ itemMemberPricing: ROWS });
+    const saveItemMemberPricing = vi.fn(async () => { throw new Error("nope"); });
+    const onItemPricesNotSaved = vi.fn();
+    const { navigate } = renderWizard({ canCreateForCommunity: true, transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText("Cobuntu")[0]!.closest("button")!);
+    press("Next");
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(screen.getByText("Congratulations, it's live")).toBeTruthy());
+    expect(saveItemMemberPricing).toHaveBeenCalledWith("ev-1", ROWS);
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    expect(onItemPricesNotSaved).toHaveBeenCalledWith("failed");
+    // Nothing is pending any more, so Done leaves at once.
+    press("Done");
+    expect(navigate).toHaveBeenCalled();
+  });
+});

@@ -107,6 +107,24 @@ describe("EventForm: Member prices for the whole event", () => {
     await waitFor(() => expect(row()).toBeInTheDocument());
   });
 
+  it("a ticket added later under an inherited amount off it cannot cover says on its row that members get it free", async () => {
+    setup([ticket({ name: "Standard", price: "40" }), ticket({ name: "Early bird", price: "10" })], {
+      itemMemberPricing: [{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 }],
+    });
+    const notes = await screen.findAllByTestId("ticket-flat-off-free");
+    // Only Early bird (€10 under €10 off); Standard (€40) is fine.
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
+  });
+
+  it("a ticket on its own prices is not warned about the event's amount off", async () => {
+    setup([ticket({ name: "Early bird", price: "10", memberPricingSource: "OWN", draftMemberPricing: [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 10 }] })], {
+      itemMemberPricing: [{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 }],
+    });
+    await screen.findByText(/Own member prices/);
+    expect(screen.queryByTestId("ticket-flat-off-free")).not.toBeInTheDocument();
+  });
+
   it("a ticket on its own member prices says so on its row", async () => {
     setup([ticket({ name: "Early bird", price: "30", memberPricingSource: "OWN", draftMemberPricing: [{ segmentId: "seg-creators", mode: "FIXED_PRICE", value: 2000 }] })]);
     expect(await screen.findByText(/Own member prices/)).toBeInTheDocument();

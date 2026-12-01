@@ -186,7 +186,7 @@ export function MemberPricingSection({
                     type="number" min="0" step={r.mode === "PERCENT_OFF" ? "1" : "0.01"}
                     value={r.value}
                     onChange={(e) => onRowChange(idx, { value: e.target.value })}
-                    placeholder={r.mode === "PERCENT_OFF" ? "20" : r.mode === "FREE" ? "—" : `${currencySymbol}10`}
+                    placeholder={r.mode === "PERCENT_OFF" ? "20" : r.mode === "FREE" ? "" : `${currencySymbol}10`}
                     disabled={r.mode === "FREE"}
                     className="w-full h-9 px-3 text-[12px] text-zinc-900 placeholder:text-zinc-400 border border-zinc-200 rounded-lg bg-white focus:outline-none focus:border-zinc-400 disabled:bg-zinc-50 disabled:text-zinc-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />

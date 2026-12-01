@@ -16,12 +16,13 @@
  * a product say and check the same things.
  */
 import type { DraftTier } from "./PriceEditModal/types";
-import type { CommunitySegment, MemberPricingMode, MemberPricingUpsert } from "./PriceEditModal/member-pricing";
+import { applyMemberPrice, rowIsDirty, type CommunitySegment, type MemberPricingMode, type MemberPricingRow, type MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { getSymbol, toDisplay, toSmallestUnit, tierMemberPricingSource } from "./PriceEditModal/helpers";
 import { getEventT, type NamespacedT } from "../create-wizard/i18n";
 import type { MemberPricingSource } from "./PriceEditModal/types";
 
 export type { MemberPricingSource };
+export { applyMemberPrice };
 export { tierMemberPricingSource };
 
 export const ITEM_MEMBER_PRICES_NS = "eventsUi.manageUi.itemMemberPrices";
@@ -78,22 +79,6 @@ export function shortMoney(minor: number, currency: string): string {
   const major = toDisplay(minor, currency);
   const text = Number.isInteger(major) ? String(major) : major.toFixed(2);
   return `${getSymbol(currency)}${text}`;
-}
-
-/** What a member pays on `priceMinor` under one row, never below 0. */
-export function applyMemberPrice(priceMinor: number, row: Pick<MemberPricingUpsert, "mode" | "value">): number {
-  const v = Number(row.value ?? 0);
-  switch (row.mode) {
-    case "FREE":
-      return 0;
-    case "PERCENT_OFF":
-      return Math.max(0, Math.round(priceMinor * (1 - v / 100)));
-    case "FLAT_OFF":
-      return Math.max(0, priceMinor - v);
-    case "FIXED_PRICE":
-    default:
-      return Math.max(0, v);
-  }
 }
 
 function orderBySegments<T extends { segmentId: string }>(rows: T[], segments: Pick<CommunitySegment, "id">[]): T[] {
@@ -154,6 +139,45 @@ export function inheritedPricesLine(
       return `${segmentName(segments, r.segmentId, tx)} ${after === 0 ? tx("free") : shortMoney(after, currency)}`;
     })
     .join(" · ");
+}
+
+/**
+ * The memberships an inherited amount off makes free on this ticket, in the
+ * community's order: a FLAT_OFF row whose amount is at least the ticket's
+ * price. The whole-event window caps an amount off at the cheapest ticket it
+ * knows of, but a ticket added or re-priced later can still fall under it, and
+ * the backend then charges those members nothing without a word. Empty when the
+ * ticket keeps its own prices or has no price yet.
+ */
+export function flatOffFreeSegmentNames(
+  rows: ItemMemberPrice[],
+  segments: Pick<CommunitySegment, "id" | "name">[],
+  t: Pick<PricedTicket, "price" | "currency" | "memberPricingSource" | "draftMemberPricing">,
+  tx: NamespacedT = defaultT(),
+): string[] {
+  if (tierMemberPricingSource(t) !== "ITEM") return [];
+  const price = tierPriceMinor(t);
+  if (price == null) return [];
+  return orderBySegments(rows.filter((r) => !!r?.segmentId), segments)
+    .filter((r) => r.mode === "FLAT_OFF" && Number(r.value ?? 0) >= price)
+    .map((r) => segmentName(segments, r.segmentId, tx));
+}
+
+/**
+ * "Creators membership would get this ticket free. Lower the amount off or give
+ * this ticket its own member prices." for the ticket's member section, or null.
+ * `short` is the first sentence alone, for the ticket's row.
+ */
+export function flatOffFreeWarning(
+  rows: ItemMemberPrice[],
+  segments: Pick<CommunitySegment, "id" | "name">[],
+  t: Pick<PricedTicket, "price" | "currency" | "memberPricingSource" | "draftMemberPricing">,
+  tx: NamespacedT = defaultT(),
+): { full: string; short: string } | null {
+  const names = flatOffFreeSegmentNames(rows, segments, t, tx);
+  if (names.length === 0) return null;
+  const name = names.join(", ");
+  return { full: tx("flatOffFree", { name }), short: tx("flatOffFreeShort", { name }) };
 }
 
 // ─── The whole-event window's own state ────────────────────────────────────
@@ -274,6 +298,66 @@ export function resultLine(
   const p = draftRowToItemPrice(row, currency);
   if (!p) return null;
   return { before: `${first.name} ${shortMoney(first.priceMinor, currency)}`, after: applyMemberPrice(first.priceMinor, p) };
+}
+
+// ─── A ticket's own prices, in the same flat list ──────────────────────────
+
+/**
+ * A ticket's own row (the modal-level MemberPricingRow state) as the flat list
+ * shows it: "% off" or "€ off" and one value. A FREE row reads as 100% off. A
+ * FIXED_PRICE row (written by the old per-ticket editor or the API) reads as
+ * the amount off it is on this ticket's price, so the member pays the same; it
+ * is only re-written once the host edits that row.
+ */
+export function ownRowToDraftRow(
+  r: Pick<MemberPricingRow, "segmentId" | "enabled" | "mode" | "value" | "id">,
+  priceMinor: number | null,
+  currency: string,
+): ItemPriceDraftRow {
+  const base = { segmentId: r.segmentId, on: r.enabled, ...(r.id ? { id: r.id } : {}) };
+  switch (r.mode) {
+    case "FREE":
+      return { ...base, kind: "percent", value: "100" };
+    case "PERCENT_OFF":
+      return { ...base, kind: "percent", value: r.value };
+    case "FLAT_OFF":
+      return { ...base, kind: "amount", value: r.value };
+    case "FIXED_PRICE":
+    default: {
+      const typed = parseFloat(r.value);
+      if (priceMinor == null || !Number.isFinite(typed)) return { ...base, kind: "amount", value: r.value };
+      const off = Math.max(0, priceMinor - toSmallestUnit(typed, currency));
+      return { ...base, kind: "amount", value: String(toDisplay(off, currency)) };
+    }
+  }
+}
+
+/** The flat list's row written back as the ticket's own row: PERCENT_OFF or FLAT_OFF, as typed. */
+export function draftRowToOwnRowPatch(row: ItemPriceDraftRow): Pick<MemberPricingRow, "enabled" | "mode" | "value"> {
+  return { enabled: row.on, mode: row.kind === "percent" ? "PERCENT_OFF" : "FLAT_OFF", value: row.value };
+}
+
+/**
+ * The first error on the ticket's own rows the host changed, or null: the same
+ * rules as the whole-event window, with the ticket itself as the price an
+ * amount off may not pass. Rows left as they were are not judged, so an old
+ * row never blocks saving something else.
+ */
+export function ownRowsFirstError(
+  rows: MemberPricingRow[],
+  t: { name: string; price: string; currency: string },
+  tx: NamespacedT = defaultT(),
+): string | null {
+  const currency = t.currency || "EUR";
+  const priceMinor = tierPriceMinor(t);
+  const self = priceMinor == null ? null : { name: t.name.trim(), priceMinor };
+  for (const r of rows) {
+    if (!r.enabled || !rowIsDirty(r)) continue;
+    const draft = ownRowToDraftRow(r, priceMinor, currency);
+    const err = draft.value.trim() === "" ? tx("errPositive") : draftRowError(draft, self, currency, tx);
+    if (err) return `${r.segmentName}: ${err}`;
+  }
+  return null;
 }
 
 function sameTerms(a: ItemMemberPrice, b: ItemMemberPrice): boolean {

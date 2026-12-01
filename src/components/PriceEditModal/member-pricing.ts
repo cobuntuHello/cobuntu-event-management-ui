@@ -40,6 +40,13 @@ export interface CommunitySegment {
   id: string;
   name: string;
   color?: string | null;
+  /**
+   * GET /member-pricing/segments answers whether the membership is free (no
+   * paid plan) beside its name; the member-price lists show it as the muted
+   * "Free membership" / "Paid membership" line. Absent from an older core, and
+   * the line is then left out rather than guessed.
+   */
+  isFree?: boolean | null;
 }
 
 export interface MemberPricingRow {
@@ -70,6 +77,32 @@ export type MemberPricingTierState =
   | { loading: true; error: null; rows: never[] }
   | { loading: false; error: string; rows: never[] }
   | { loading: false; error: null; rows: MemberPricingRow[] };
+
+/**
+ * What a member pays on `priceMinor` under one row: exactly what checkout
+ * charges. Mirrors the backend's applyOverrideToPrice (finances
+ * MemberPricingResolver.ts, core memberPriceForPublicApi.ts and the
+ * member-pricing routes' applyOverride), rounding included: a percent off is
+ * FLOORED to the smallest unit (the seller eats the sub-cent, never the buyer),
+ * so 1255 cents at 30% off is 878, not the 879 Math.round would show. Keep
+ * the four cases in step with the backend; every member price this package
+ * shows goes through here.
+ */
+export function applyMemberPrice(priceMinor: number, row: Pick<MemberPricingUpsert, "mode" | "value">): number {
+  const v = Number(row.value ?? 0);
+  switch (row.mode) {
+    case "FREE":
+      return 0;
+    case "PERCENT_OFF":
+      // Never below 0: a value over 100 is refused before it gets here.
+      return Math.max(0, Math.floor((priceMinor * (100 - v)) / 100));
+    case "FLAT_OFF":
+      return Math.max(0, priceMinor - v);
+    case "FIXED_PRICE":
+    default:
+      return v;
+  }
+}
 
 /** Builds the initial row set from the segments list + any existing
  *  overrides fetched from the backend. Mirrors what MemberPricingSection
@@ -167,19 +200,16 @@ export function memberPricePreview(
   if (!Number.isFinite(typedList)) return null;
   const list = toSmallestUnit(typedList, t.currency);
 
-  let net: number;
-  if (r.mode === "FREE") {
-    net = 0;
-  } else if (r.mode === "PERCENT_OFF") {
-    const percent = parseInt(r.value, 10);
-    if (!Number.isFinite(percent)) return null;
-    net = Math.floor((list * (100 - percent)) / 100);
-  } else {
+  let value = 0;
+  if (r.mode === "PERCENT_OFF") {
+    value = parseInt(r.value, 10);
+    if (!Number.isFinite(value)) return null;
+  } else if (r.mode !== "FREE") {
     const typed = parseFloat(r.value);
     if (!Number.isFinite(typed)) return null;
-    const amount = toSmallestUnit(typed, t.currency);
-    net = r.mode === "FLAT_OFF" ? Math.max(0, list - amount) : amount;
+    value = toSmallestUnit(typed, t.currency);
   }
+  const net = applyMemberPrice(list, { mode: r.mode, value });
   const vat = vatOnNetMinor(net, rate);
   return { gross: net + vat, net, vat };
 }

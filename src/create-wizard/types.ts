@@ -132,7 +132,8 @@ export interface EventCreateWizardTransport {
    * Write the event's member prices (T-448) once it exists: POST each row to
    * /api/communities/:tag/events/:eventId/member-pricing. Optional: without it
    * the wizard posts them itself through the config's apiBaseUrl (same origin
-   * by default). Best effort: a throw only warns.
+   * by default). A throw tells the host in the wizard that the prices were
+   * not saved (and calls onItemPricesNotSaved("failed")); the event stands.
    */
   saveItemMemberPricing?(eventId: string, rows: Array<{ segmentId: string; mode: string; value?: number }>): Promise<unknown>;
   /**
@@ -325,6 +326,9 @@ export interface EventCreateWizardCommunity {
   eventImageRules?: EventImageRules | null;
 }
 
+/** Why the event's member prices were not saved (see onItemPricesNotSaved). */
+export type ItemPricesNotSavedReason = "failed" | "notListed";
+
 export interface EventCreateWizardProps {
   community: EventCreateWizardCommunity;
   /** The signed-in member, for the ownership card's avatar. */
@@ -335,6 +339,16 @@ export interface EventCreateWizardProps {
    * host knows it (users.isPremium); omitted, the member pays the Free fee.
    */
   sellerPremium?: boolean;
+  /**
+   * The event's member prices (T-448) staged on the tickets step were NOT
+   * saved. The wizard already tells the host in place (they can set them in the
+   * event's Pricing tab); this lets the app log it or remind them later.
+   *   "failed":    the write after create was refused or did not reach core.
+   *   "notListed": a host's own event left the flow without asking the
+   *                community to list it; member prices only exist for an
+   *                event listed in that community.
+   */
+  onItemPricesNotSaved?: (reason: ItemPricesNotSavedReason) => void;
   transport: EventCreateWizardTransport;
   navigation: EventCreateWizardNavigation;
   copy?: EventCreateWizardCopy;

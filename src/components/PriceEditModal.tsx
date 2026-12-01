@@ -53,7 +53,7 @@ import { type StepId } from "./PriceEditModal/steps";
 import { useEventT } from "../create-wizard/i18n";
 import { TierEditView } from "./PriceEditModal/TierEditView";
 import { ItemMemberPricingContext } from "./PriceEditModal/TierMemberPricesSection";
-import type { ItemMemberPrice } from "./itemMemberPricing";
+import { ownRowsFirstError, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice } from "./itemMemberPricing";
 import { DeleteTicketButton, DeleteTicketConfirm, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
 import { typedPriceFromStored, vatRateFor } from "./PriceEditModal/vat";
 import { StepView } from "./PriceEditModal/StepView";
@@ -248,6 +248,7 @@ export function PriceEditModal({
 }: PriceEditModalProps) {
   // `t` names a tier draft throughout this file, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.priceEditModal");
+  const tim = useEventT(ITEM_MEMBER_PRICES_NS);
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   // Same ownership test PricingView already uses for `showMemberPricing`
@@ -925,6 +926,10 @@ export function PriceEditModal({
           // slot → nothing the user could have configured; leave the draft's
           // existing draftMemberPricing untouched.
           if (!state || state.loading || state.error) return d;
+          // A ticket's own prices in the flat list (T-448) follow that list's
+          // rules: an amount off no larger than the ticket's price.
+          const ownErr = itemMemberPricing && tierMemberPricingSource(d) === "OWN" ? ownRowsFirstError(state.rows, d, tim) : null;
+          if (ownErr) throw new Error(ownErr);
           // Same validation the manage path runs before its network writes.
           const valErr = findFirstValidationError(state.rows);
           if (valErr) throw new Error(valErr);
@@ -985,9 +990,11 @@ export function PriceEditModal({
       let sentForReview = false;
       for (const [tierId, tierState] of memberPricingByTier) {
         if (tierState.loading || tierState.error) continue;
+        const tier = drafts.find((d) => d.id === tierId);
+        const ownErr = tier && itemMemberPricing && tierMemberPricingSource(tier) === "OWN" ? ownRowsFirstError(tierState.rows, tier, tim) : null;
+        if (ownErr) throw new Error(ownErr);
         const valErr = findFirstValidationError(tierState.rows);
         if (valErr) throw new Error(valErr);
-        const tier = drafts.find((d) => d.id === tierId);
         // A ticket on the event's member prices keeps its own rows untouched
         // (switching back restores them). Writing one would also flip it to
         // OWN server-side, undoing the choice the host just made. Only where

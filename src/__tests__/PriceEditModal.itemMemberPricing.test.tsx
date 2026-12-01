@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PriceEditModal } from "../components/PriceEditModal";
 import { renderWithConfig, mockFetch } from "./test-utils";
@@ -50,16 +50,75 @@ describe("create wizard (draftMode)", () => {
     expect(onOpen).toHaveBeenCalled();
   });
 
-  it("switching to Its own shows the ticket's editor and commits OWN", async () => {
+  it("switching to Its own shows the whole-event window's flat list (board T448-EditTicketOwn) and commits OWN", async () => {
     const user = userEvent.setup();
     mockFetch(routes());
     const onDraftCommit = vi.fn();
     renderWithConfig(<PriceEditModal {...props({ onDraftCommit, itemMemberPricing: { rows: ITEM_ROWS } })} />);
     await pick(user, "Its own");
-    expect(await screen.findByLabelText(/Offer member pricing for VIPs/)).toBeInTheDocument();
+    // The flat list, not the old checkbox / mode select / priority editor.
+    const list = await screen.findByTestId("tier-own-member-prices");
+    expect(screen.queryByLabelText(/Offer member pricing for VIPs/)).toBeNull();
+    expect(screen.queryByText("Priority")).toBeNull();
+    await user.click(within(list).getByRole("switch", { name: "Member price for VIPs" }));
+    expect(within(list).getByRole("button", { name: "% off" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(list).getByRole("button", { name: "€ off" })).toBeInTheDocument();
+    fireEvent.change(within(list).getByLabelText("Discount for VIPs"), { target: { value: "15" } });
+    // GA €10 at 15% off: "GA €10 → €8.50 for VIPs".
+    expect(within(list).getByTestId("item-price-result").textContent).toBe("GA €10 → €8.50 for VIPs");
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(onDraftCommit).toHaveBeenCalled());
-    expect(onDraftCommit.mock.calls[0][0].tiers[0].memberPricingSource).toBe("OWN");
+    const committed = onDraftCommit.mock.calls[0][0].tiers[0];
+    expect(committed.memberPricingSource).toBe("OWN");
+    expect(committed.draftMemberPricing).toEqual([{ segmentId: "seg-1", mode: "PERCENT_OFF", value: 15, priority: 0 }]);
+  });
+
+  it("Its own: € off reads as an amount, and above the ticket's price shows the error and blocks Save", async () => {
+    const user = userEvent.setup();
+    mockFetch(routes());
+    const onDraftCommit = vi.fn();
+    renderWithConfig(<PriceEditModal {...props({ onDraftCommit, itemMemberPricing: { rows: ITEM_ROWS } })} />);
+    await pick(user, "Its own");
+    const list = await screen.findByTestId("tier-own-member-prices");
+    await user.click(within(list).getByRole("switch", { name: "Member price for VIPs" }));
+    await user.click(within(list).getByRole("button", { name: "€ off" }));
+    fireEvent.change(within(list).getByLabelText("Discount for VIPs"), { target: { value: "4" } });
+    expect(within(list).getByTestId("item-price-result").textContent).toBe("GA €10 → €6 for VIPs");
+    fireEvent.change(within(list).getByLabelText("Discount for VIPs"), { target: { value: "12" } });
+    expect(within(list).getByRole("alert").textContent).toBe("GA is €10, so the discount can go up to €10.");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onDraftCommit).not.toHaveBeenCalled();
+  });
+
+  it("Its own: the muted Free / Paid membership line comes from the segments route's isFree", async () => {
+    const user = userEvent.setup();
+    mockFetch([
+      {
+        method: "GET",
+        url: /\/api\/communities\/c-1\/member-pricing\/segments\?scope=community$/,
+        body: [{ id: "seg-1", name: "VIPs", isFree: false }, { id: "seg-2", name: "Friends", isFree: true }],
+      },
+    ]);
+    renderWithConfig(<PriceEditModal {...props({ itemMemberPricing: { rows: ITEM_ROWS } })} />);
+    await pick(user, "Its own");
+    const list = await screen.findByTestId("tier-own-member-prices");
+    expect(within(within(list).getByTestId("item-price-row-seg-1")).getByText("Paid membership")).toBeInTheDocument();
+    expect(within(within(list).getByTestId("item-price-row-seg-2")).getByText("Free membership")).toBeInTheDocument();
+  });
+
+  it("an inherited amount off at or above the ticket's price warns on its member section", async () => {
+    mockFetch(routes());
+    renderWithConfig(<PriceEditModal {...props({ itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 1000 }] } })} />);
+    const warning = await screen.findByTestId("tier-flat-off-free");
+    expect(warning.textContent).toBe("VIPs would get this ticket free. Lower the amount off or give this ticket its own member prices.");
+  });
+
+  it("no warning while the amount off is below the ticket's price", async () => {
+    mockFetch(routes());
+    renderWithConfig(<PriceEditModal {...props({ itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 999 }] } })} />);
+    await screen.findByTestId("tier-inherited-prices");
+    expect(screen.queryByTestId("tier-flat-off-free")).toBeNull();
   });
 
   it("without the event's prices from the host the ticket's own editor shows as before", async () => {
@@ -123,14 +182,33 @@ describe("manage page (saved tickets)", () => {
     const fetchFn = mockFetch(routes("ITEM"));
     renderWithConfig(<PriceEditModal {...props()} />);
     await pick(user, "Its own");
-    await user.click(await screen.findByLabelText(/Offer member pricing for VIPs/));
-    const valueInput = screen.getAllByPlaceholderText(/20|10|—/).find((el) => (el as HTMLInputElement).type === "number") as HTMLInputElement;
-    fireEvent.change(valueInput, { target: { value: "15" } });
+    const list = await screen.findByTestId("tier-own-member-prices");
+    await user.click(within(list).getByRole("switch", { name: "Member price for VIPs" }));
+    fireEvent.change(within(list).getByLabelText("Discount for VIPs"), { target: { value: "15" } });
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(calls(fetchFn, /\/tiers\/tier-1\/member-pricing-source$/, "PUT")).toHaveLength(1));
     const put = calls(fetchFn, /\/tiers\/tier-1\/member-pricing-source$/, "PUT")[0];
     expect(JSON.parse(put[1].body)).toEqual({ source: "OWN" });
-    expect(calls(fetchFn, /\/tiers\/tier-1\/member-pricing$/, "POST")).toHaveLength(1);
+    const posts = calls(fetchFn, /\/tiers\/tier-1\/member-pricing$/, "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0][1].body)).toEqual({ segmentId: "seg-1", mode: "PERCENT_OFF", value: 15, priority: 0 });
+  });
+
+  it("an older FIXED_PRICE own row reads as the amount off on this ticket and is not re-written untouched", async () => {
+    const fetchFn = mockFetch([
+      { method: "GET", url: /\/api\/communities\/c-1\/tiers\/tier-1\/member-pricing$/, body: [{ id: "ov-1", segmentId: "seg-1", mode: "FIXED_PRICE", value: 600, priority: 0 }] },
+      ...routes("OWN"),
+    ]);
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    renderWithConfig(<PriceEditModal {...props({ onSaved })} />);
+    const list = await screen.findByTestId("tier-own-member-prices");
+    await waitFor(() => expect(within(list).getByLabelText("Discount for VIPs")).toHaveValue("4"));
+    expect(within(list).getByRole("button", { name: "€ off" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(list).getByTestId("item-price-result").textContent).toBe("GA €10 → €6 for VIPs");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(calls(fetchFn, /\/tiers\/tier-1\/member-pricing$/, "POST")).toHaveLength(0);
   });
 
   it("OWN → The event's member prices: PUTs { source: ITEM } and writes no own row", async () => {

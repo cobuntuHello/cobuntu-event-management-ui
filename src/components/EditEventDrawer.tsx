@@ -332,7 +332,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
               <Toggle checked={tempAccessibility === "MEMBERS_ONLY"} onChange={v => setTempAccessibility(v ? "MEMBERS_ONLY" : "PUBLIC")} />
             </div>
             <p className="text-[12px] text-zinc-500 leading-relaxed">
-              Capacity is configured per ticket tier — visit the Tiers page to set tier capacity.
+              Capacity is configured per ticket tier. Visit the Tiers page to set tier capacity.
             </p>
           </div>
           <ModalFooter onCancel={() => closeSubModal(false)} onSave={() => closeSubModal(true)} />

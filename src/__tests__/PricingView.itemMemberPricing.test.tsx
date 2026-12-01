@@ -68,6 +68,34 @@ describe("PricingView: the event's member prices", () => {
     expect(fetchFn.mock.calls.some(([u]: any) => String(u).endsWith("/api/communities/demo/events/evt-1/member-pricing"))).toBe(true);
   });
 
+  it("an inherited amount off at or above a ticket's price says on its card that members get it free", async () => {
+    render(event({
+      tiers: [
+        { id: "tier-std", name: "Standard", capacity: null, publishedAt: null, products: { price: 4000, currency: "EUR" }, memberPricingSource: "ITEM" },
+        { id: "tier-late", name: "Last minute", capacity: null, publishedAt: null, products: { price: 1500, currency: "EUR" }, memberPricingSource: "ITEM" },
+        { id: "tier-own", name: "Early bird", capacity: null, publishedAt: null, products: { price: 1000, currency: "EUR" }, memberPricingSource: "OWN" },
+      ],
+    }), [{ id: "r1", segmentId: "seg-coach", mode: "FLAT_OFF", value: 1500 }]);
+    const notes = await screen.findAllByTestId("ticket-flat-off-free");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
+  });
+
+  it("the window shows Free / Paid membership from the segments route's isFree", async () => {
+    render(event(), [], [
+      { method: "GET", url: /\/api\/communities\/demo\/member-pricing\/segments(\?scope=community)?$/, body: [
+        { id: "seg-creators", name: "Creators membership", isFree: false },
+        { id: "seg-coach", name: "Pathseekers Coach", isFree: true },
+      ] },
+    ]);
+    const row = await screen.findByTestId("item-member-prices-row");
+    await waitFor(() => expect(row).toBeEnabled());
+    fireEvent.click(row);
+    const modal = await screen.findByTestId("item-member-prices");
+    await waitFor(() => expect(within(within(modal).getByTestId("item-price-row-seg-coach")).getByText("Free membership")).toBeInTheDocument());
+    expect(within(within(modal).getByTestId("item-price-row-seg-creators")).getByText("Paid membership")).toBeInTheDocument();
+  });
+
   it("a ticket on its own member prices says so on its card", async () => {
     render();
     expect(await screen.findByText(/Own member prices/)).toBeInTheDocument();

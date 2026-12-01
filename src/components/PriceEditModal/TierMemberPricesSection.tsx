@@ -7,7 +7,20 @@ import { useEventT } from "../../create-wizard/i18n";
 import { MembersStep } from "./steps/MembersStep";
 import { tierMemberPricingSource } from "./helpers";
 import { ticketTakesMemberPricing } from "../memberPricesRow";
-import { inheritedPricesLine, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice } from "../itemMemberPricing";
+import {
+  draftRowError,
+  draftRowToOwnRowPatch,
+  flatOffFreeWarning,
+  inheritedPricesLine,
+  ownRowToDraftRow,
+  resultLine,
+  tierPriceMinor,
+  ITEM_MEMBER_PRICES_NS,
+  type ItemMemberPrice,
+  type ItemPriceDraftRow,
+} from "../itemMemberPricing";
+import { MemberPriceError, MemberPriceFlatList } from "../MemberPriceFlatList";
+import { MemberPricingScopeContext } from "../MemberPricingSection";
 import type { CommunitySegment, MemberPricingRow, MemberPricingTierState } from "./member-pricing";
 import type { DraftTier, MemberPricingSource, VatOptions } from "./types";
 
@@ -41,9 +54,10 @@ export interface TierMemberPricesSectionProps {
 
 /**
  * "Member prices" on one ticket: "This ticket uses" the event's member prices
- * (the default, a read-only line of what members pay) or its own (the
- * per-ticket editor that existed before). A free ticket never gets a member
- * price from either, so the section is not shown on one.
+ * (the default, a read-only line of what members pay) or its own (board
+ * T448-EditTicketOwn: the same flat list as the whole-event window, with this
+ * ticket's price in the result line). A free ticket never gets a member price
+ * from either, so the section is not shown on one.
  *
  * Without the event's prices from the host (no ItemMemberPricingContext) the
  * choice is not offered and the ticket's own editor shows as it always did.
@@ -82,6 +96,18 @@ export function TierMemberPricesSection({
     { value: "OWN", label: tx("sourceOwn") },
   ];
   const inherited = inheritedPricesLine(item.rows, item.segments, t, ti) ?? tx("inheritedOff");
+  // An inherited amount off at or above this ticket's price makes it free for
+  // those members; the backend would charge them nothing without a word.
+  const freeWarning = source === "ITEM" ? flatOffFreeWarning(item.rows, item.segments, t, ti) : null;
+  const ownList = (
+    <OwnMemberPrices
+      t={t}
+      state={memberPricingState}
+      onRowChange={onMemberPricingRowChange}
+      segments={item.segments}
+      draftMode={draftMode}
+    />
+  );
 
   if (variant === "v2") {
     return (
@@ -114,8 +140,9 @@ export function TierMemberPricesSection({
               {item.onOpen && <ChevronRight className="h-4 w-4 text-zinc-400" />}
             </button>
           ) : (
-            ownEditor
+            ownList
           )}
+          {freeWarning && <MemberPriceError testId="tier-flat-off-free">{freeWarning.full}</MemberPriceError>}
         </div>
       </div>
     );
@@ -149,12 +176,84 @@ export function TierMemberPricesSection({
           {item.onOpen && <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300" />}
         </button>
       ) : (
-        ownEditor
+        ownList
       )}
+      {freeWarning && <MemberPriceError testId="tier-flat-off-free">{freeWarning.full}</MemberPriceError>}
     </div>
   );
 }
 
 function V2SectionHead({ children }: { children: React.ReactNode }) {
   return <div className="cw2-wsec"><span className="cw2-sq"><BadgePercent /></span>{children}</div>;
+}
+
+/**
+ * The ticket's own member prices (source OWN), board T448-EditTicketOwn: the
+ * whole-event window's flat list, driven by the modal-level row state (the
+ * rows survive leaving the ticket and coming back), so Save still writes the
+ * ticket's own rows and memberPricingSource OWN as before. Each edit writes the
+ * row back as PERCENT_OFF or FLAT_OFF; a row the host leaves alone is not
+ * re-written (see ownRowToDraftRow for how an older FREE / FIXED_PRICE row reads).
+ */
+function OwnMemberPrices({
+  t, state, onRowChange, segments, draftMode,
+}: {
+  t: DraftTier;
+  state?: MemberPricingTierState;
+  onRowChange?: (idx: number, patch: Partial<MemberPricingRow>) => void;
+  segments: CommunitySegment[];
+  draftMode?: boolean;
+}) {
+  const tm = useEventT("eventsUi.manageUi.membersStep");
+  const ti = useEventT(ITEM_MEMBER_PRICES_NS);
+  const scope = React.useContext(MemberPricingScopeContext);
+  // On the manage page an unsaved ticket has no id to hang rows on yet.
+  if (!t.id && !draftMode) {
+    return (
+      <div className="px-4 py-6 rounded-xl border border-dashed border-zinc-300 text-center">
+        <p className="text-[13px] font-medium text-zinc-700">{tm("saveTierFirst")}</p>
+        <p className="text-[12px] text-zinc-500 mt-1">{tm("saveTierFirstBody")}</p>
+      </div>
+    );
+  }
+  if (!state) return null;
+  if (state.loading) return <p className="text-[14px] text-zinc-500">{ti("loading")}</p>;
+  if (state.error) return <p className="text-[14px]" style={{ color: "#b42318" }}>{state.error}</p>;
+  const rows = state.rows;
+  if (rows.length === 0) {
+    return (
+      <p className="text-[14px] text-zinc-500">
+        {scope === "seller" ? ti("noPublicMemberships") : ti("noMemberships")}
+      </p>
+    );
+  }
+  const currency = t.currency || "EUR";
+  const priceMinor = tierPriceMinor(t);
+  const self = priceMinor == null ? null : { name: t.name.trim(), priceMinor };
+  const drafts: ItemPriceDraftRow[] = rows.map((r) => ownRowToDraftRow(r, priceMinor, currency));
+  const onPatch = (segmentId: string, patch: Partial<ItemPriceDraftRow>) => {
+    const idx = drafts.findIndex((d) => d.segmentId === segmentId);
+    if (idx < 0) return;
+    onRowChange?.(idx, draftRowToOwnRowPatch({ ...drafts[idx]!, ...patch }));
+  };
+  return (
+    <MemberPriceFlatList
+      testId="tier-own-member-prices"
+      currency={currency}
+      resultSuffix="for"
+      onPatch={onPatch}
+      items={rows.map((r, i) => {
+        const row = drafts[i]!;
+        const seg = segments.find((s) => s.id === r.segmentId);
+        const error = draftRowError(row, self, currency, ti);
+        return {
+          row,
+          name: seg?.name || r.segmentName,
+          isFree: seg?.isFree,
+          error,
+          result: error ? null : resultLine(row, self, currency),
+        };
+      })}
+    />
+  );
 }

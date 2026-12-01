@@ -224,7 +224,7 @@ export const FORM_MESSAGES_EN = {
         addPlace: "Add place",
         addOnlineLink: "Add online link",
         noLocationYet: "No location yet. Add a place or an online link.",
-        mapsNotConfigured: "Google Maps not configured — addresses are manual, without a map pin.",
+        mapsNotConfigured: "Google Maps is not set up, so addresses are typed in by hand, without a map pin.",
         inPerson: "In person",
         online: "Online",
         primary: "Primary",

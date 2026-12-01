@@ -24,7 +24,7 @@ import type { CommunitySegment } from "./PriceEditModal/member-pricing";
 import { ticketTakesMemberPricing } from "./memberPricesRow";
 import { ItemMemberPricesModal } from "./ItemMemberPricesModal";
 import {
-  hasPaidTicket, itemMemberPricingSummary, tierMemberPricingSource, ITEM_MEMBER_PRICES_NS,
+  flatOffFreeWarning, hasPaidTicket, itemMemberPricingSummary, tierMemberPricingSource, ITEM_MEMBER_PRICES_NS,
   type ItemMemberPrice, type MemberPricingSource,
 } from "./itemMemberPricing";
 import { capacityOutcome } from "./PriceEditModal/EventCapacitySection";
@@ -962,6 +962,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   // Tickets that keep their own member prices say so on their row (decision 3).
   const ownMemberPricesNote = (t: TierItem) =>
     showMemberPricing && ticketTakesMemberPricing(t) && tierMemberPricingSource(t) === "OWN" ? tim("ownMemberPrices") : null;
+  // An inherited amount off at or above a ticket's price (one added or
+  // re-priced after the event's prices were set) makes it free for those
+  // members; its row says so first, in the error colour.
+  const flatOffFreeNote = (t: TierItem) =>
+    showMemberPricing ? flatOffFreeWarning(itemPrices, pricingSegments, t, tim)?.short ?? null : null;
   const memberPricingError: string | null = null;
   /**
    * A tier being added but not yet committed.
@@ -1605,12 +1610,19 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
                 const form = tierFormMode(t) === "own" ? tf("ownForm") : sharedForm ? tf("eventsForm") : null;
                 const blank = (t.price ?? "").trim() === "";
+                const facts = [limit, form, ownMemberPricesNote(t), published ? null : tf("draft")].filter(Boolean).join(" · ");
+                const freeNote = flatOffFreeNote(t);
                 return (
                   <V2TicketRow
                     key={t.localId}
                     icon={<Ticket size={19} strokeWidth={1.9} />}
                     name={t.name || tf("unnamedTier")}
-                    sub={[limit, form, ownMemberPricesNote(t), published ? null : tf("draft")].filter(Boolean).join(" · ")}
+                    sub={freeNote ? (
+                      <>
+                        <span style={{ color: "#b42318" }} data-testid="ticket-flat-off-free">{freeNote}</span>
+                        {facts ? ` · ${facts}` : null}
+                      </>
+                    ) : facts}
                     price={blank ? tf("priceNeeded") : parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}
                     priceNeeded={blank}
                     onClick={() => openTierEditor(t.localId)}

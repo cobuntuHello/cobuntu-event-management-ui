@@ -224,7 +224,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
                     {attendee.email}
                   </a>
                 ) : (
-                  <span className="text-sm text-zinc-400">—</span>
+                  <span className="text-sm text-zinc-400">-</span>
                 )}
               </InfoRow>
               {phoneFromForm && (
@@ -370,7 +370,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 
 function FormAnswerValue({ field, value }: { field: FormField; value: unknown }) {
   if (value == null || value === "") {
-    return <p className="text-sm text-zinc-400">—</p>;
+    return <p className="text-sm text-zinc-400">-</p>;
   }
 
   switch (field.type) {
