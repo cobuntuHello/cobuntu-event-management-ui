@@ -327,9 +327,16 @@ describe("ownershipMode communityOnly", () => {
     expect(screen.queryByText(/Before you host your first event/)).toBeNull();
   });
 
-  it("still shows the first-time pop-up in choice mode (control for the test above)", async () => {
+  it("skips the first-time pop-up in choice mode too: the two cards already say it", async () => {
     try { localStorage.removeItem("us-first-time-creator-seen::orbis::event"); } catch { /* ignore */ }
     renderWizard({ initialDrafts: [], canCreateForCommunity: true });
+    await screen.findByTestId("event-form");
+    expect(screen.queryByText(/Before you host your first event/)).toBeNull();
+  });
+
+  it("still shows the pop-up to a member with no ownership choice (control)", async () => {
+    try { localStorage.removeItem("us-first-time-creator-seen::orbis::event"); } catch { /* ignore */ }
+    renderWizard({ initialDrafts: [], canCreateForCommunity: false });
     await screen.findByTestId("event-form");
     expect(await screen.findByText(/Before you host your first event/)).toBeTruthy();
   });

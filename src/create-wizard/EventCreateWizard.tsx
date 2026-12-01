@@ -1122,9 +1122,11 @@ function WizardInner({
       {(!created || v2) && (
         <>
 
-      {/* Not for communityOnly: its three points ("It's yours", your payouts,
-          the community's commission) describe hosting as yourself. */}
-      {!communityOnly && (
+      {/* Only for someone with no ownership choice to make (a member hosting as
+          themselves). A leader picks between two cards that already say who is
+          paid, what the commission is and whether it is reviewed, so the same
+          three points in a popup before that pick said it twice. */}
+      {!isLeaderHere && (
         <FirstTimeCreatorModal
           communityTag={communityTag}
           communityName={communityName}
@@ -1213,6 +1215,8 @@ function WizardInner({
                 viewer={viewer}
                 disabled={creating}
                 platformFeeRate={platformFeeRate}
+                communityTag={communityTag}
+                requiresReview={memberRequireApproval === true || memberFeeModel === "DYNAMIC"}
                 {...(ownershipMode === "personalOnly"
                   ? { singleOption: "personal" as const, perksNote: community.ownershipPerksNote }
                   : communityOnly

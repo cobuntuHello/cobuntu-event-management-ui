@@ -138,6 +138,18 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "communityCobuntuFee": "Cobuntu takes <b>{rate}</b>",
       "communityCobuntuFeeUnknown": "Cobuntu's <b>platform fee</b> applies",
       "personalCobuntuFee": "Cobuntu takes <b>4% + €0.30</b> of your share",
+      "rowPayouts": "Payouts",
+      "rowCommission": "Commission",
+      "rowCobuntuFee": "Cobuntu fee",
+      "rowStripeFee": "Stripe fee",
+      "rowFeeFallback": "Per sale",
+      "valCommunityStripe": "Community's Stripe",
+      "valYourStripe": "Your Stripe",
+      "valNoCommission": "None",
+      "valCommunityRate": "Community's rate",
+      "statusLive": "Live as soon as you create it",
+      "statusReview": "Leaders review it first",
+      "feesNote": "Cobuntu's fee is on your share, none with Premium. Stripe's fee applies to every card payment.",
       "communityOptions": "You also choose <b>who can see it and who can get a ticket</b>",
       "personalOptions": "You pick <b>which arrangement</b>, if the community offers more than one"
     }
