@@ -194,7 +194,7 @@ describe("writes (contract)", () => {
     const f = vi.fn(async () => ok({ memberPricingSource: "OWN", sentForReview: true }));
     const { eventId: _e, ...e } = endpoint(f);
     expect(await saveTierMemberPricingSource(e, "tier-1", "OWN")).toEqual({ sentForReview: true });
-    expect(f.mock.calls[0][0]).toBe("http://api.test/api/communities/pbn/tiers/tier-1/member-pricing-source");
+    expect((f.mock.calls[0] as any)[0]).toBe("http://api.test/api/communities/pbn/tiers/tier-1/member-pricing-source");
     expect((f.mock.calls[0] as any)[1].method).toBe("PUT");
     expect(JSON.parse(String((f.mock.calls[0] as any)[1].body))).toEqual({ source: "OWN" });
   });
