@@ -31,6 +31,7 @@ import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { blankTier, blankDonation, formSummary, tierFormMode } from "./PriceEditModal/helpers";
 import { DonationsField } from "./PriceEditModal/DonationsField";
 import { EventCapacityWindow } from "./EventCapacityWindow";
+import { EventLocationWindow } from "./EventLocationWindow";
 import {
   SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, V2WindowProvider, WizardMotionStyles,
 } from "@cobuntu/management-ui-shared";
@@ -2638,6 +2639,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
         a form you can open, change your mind about, and want out of without
         reading to the end of it.
       */}
+      {!v2Slices && (
       <Dialog open={isLocationOpen} onOpenChange={setIsLocationOpen}>
         <DialogContent className="sm:max-w-xl" mobileDrawer scrollBody>
           {/*
@@ -2696,6 +2698,18 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
+      {/* In the creation wizard the location is a window like capacity and the
+          sign-up form (EventLocationWindow); everywhere else the dialog above
+          is unchanged. */}
+      {v2Slices && isLocationOpen && (
+        <EventLocationWindow
+          value={locations}
+          onChange={setLocations}
+          onSave={() => { setLocationSubmitted(false); setIsLocationOpen(false); }}
+          onClose={() => { setLocationSubmitted(false); setIsLocationOpen(false); }}
+        />
+      )}
 
       {isValueLinesOpen && (
         <ValueLinesModal
