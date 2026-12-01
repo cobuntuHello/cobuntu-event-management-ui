@@ -201,6 +201,48 @@ describe("EventCreateWizard v2: a leader", () => {
     expect(button("Continue")).toBeUndefined();
     expect(button("Done")).toBeTruthy();
   });
+
+  async function createCommunityOwned(tr: ReturnType<typeof renderWizard>["tr"]) {
+    await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText("Cobuntu")[0]!.closest("button")!);
+    press("Next");
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next"); press("Next");
+    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+  }
+
+  it("follows the SERVER: a community-owned create the server says is PENDING is not shown as live", async () => {
+    const { tr } = renderWizard({
+      canCreateForCommunity: true,
+      transport: transport({
+        createEvent: vi.fn(async () => ({
+          ok: true as const,
+          event: { id: "ev-1", slug: "long-table-dinner", listing: { communityId: "c1", status: "PENDING", isSelfListing: false } },
+        })) as any,
+      }),
+    });
+    await createCommunityOwned(tr);
+    await waitFor(() => expect(screen.getByText("Waiting for review")).toBeTruthy());
+    expect(screen.queryByText("Congratulations, it's live")).toBeNull();
+    expect(button("Done")).toBeTruthy();
+  });
+
+  it("an ACTIVE listing from the server is live", async () => {
+    const { tr } = renderWizard({
+      canCreateForCommunity: true,
+      transport: transport({
+        createEvent: vi.fn(async () => ({
+          ok: true as const,
+          event: { id: "ev-1", slug: "long-table-dinner", listing: { communityId: "c1", status: "ACTIVE", isSelfListing: true } },
+        })) as any,
+      }),
+    });
+    await createCommunityOwned(tr);
+    await waitFor(() => expect(screen.getByText("Congratulations, it's live")).toBeTruthy());
+    expect(screen.queryByText("Waiting for review")).toBeNull();
+  });
 });
 
 /*

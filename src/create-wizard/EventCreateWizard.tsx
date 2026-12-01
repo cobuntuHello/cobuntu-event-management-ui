@@ -13,7 +13,7 @@ import {
   fromTierAccessValue, PackagePicker, type TierAccessValue,
   PortalContainerProvider, memberFeeFor,
   resolveCreateStepsV2, previousStepV2, createStepOf, stepCounterV2, type CreateStepV2,
-  CreatedStep, LiveStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
+  CreatedStep, LiveStep, WaitingStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
   useSharedT,
 } from "@cobuntu/management-ui-shared";
 import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
@@ -476,7 +476,7 @@ function WizardInner({
     setStep(target);
   }
 
-  const [created, setCreated] = useState<{ id: string; slug: string; name: string; outcome: CreateOutcome } | null>(null);
+  const [created, setCreated] = useState<{ id: string; slug: string; name: string; outcome: CreateOutcome; waiting?: boolean } | null>(null);
   /*
    * The event itself always creates fine even when the donations PUT that
    * follows it fails (see handleSubmit) — it is a best-effort sidecar call,
@@ -962,13 +962,24 @@ function WizardInner({
       }
 
       // The outcome is NOT the button: a member submission lands PENDING however it was sent.
-      const outcome = resolveCreateOutcome({
-        requestedPublish: publish === true,
-        canSelfList: isLeaderHere,
-        requestedListing: effectiveOwnership === "personal" ? false : undefined,
-      });
+      /*
+       * What the SERVER did to the listing beats what the browser believes about
+       * the creator's role. The create response carries `listing.status`; a
+       * community's own event that came back PENDING is waiting for review, so
+       * the last screen says so instead of "live". A backend that predates the
+       * field sends nothing, and the role-derived outcome stands.
+       */
+      const listingStatus = (event as { listing?: { status?: string } })?.listing?.status;
+      const waiting = effectiveOwnership === "community" && listingStatus === "PENDING";
+      const outcome = waiting
+        ? "pending"
+        : resolveCreateOutcome({
+            requestedPublish: publish === true,
+            canSelfList: isLeaderHere,
+            requestedListing: effectiveOwnership === "personal" ? false : undefined,
+          });
       const name = (formDataRef.current?.name || "").trim();
-      setCreated({ id: event.id, slug: target, name, outcome });
+      setCreated({ id: event.id, slug: target, name, outcome, ...(waiting ? { waiting: true } : {}) });
       setCreating(false);
       // v2: the flow goes on. onDone fires when the host leaves it (finishV2).
       if (v2) {
@@ -1032,6 +1043,12 @@ function WizardInner({
         note: sc("created.footerNote"),
         left: <WizardButton onClick={() => finishV2(hrefs.manageEvent(created.slug))}>{sc("created.notNow")}</WizardButton>,
         right: <WizardButton primary onClick={() => goToStep("package" as CreateStepId)}>{sc("created.continue")}</WizardButton>,
+      };
+    }
+    if (at === "live" && created?.waiting) {
+      return {
+        note: sc("sent.footerNote"),
+        right: <WizardButton primary onClick={() => finishV2(hrefs.manageEvent(created.slug))}>{sc("live.done")}</WizardButton>,
       };
     }
     if (at === "live" && created) {
@@ -1111,9 +1128,9 @@ function WizardInner({
         <StepProgressV2
           n={stepCounterV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2).n}
           total={activeSteps.length}
-          title={t(v2Short(at))}
+          title={t(v2Short(created?.waiting && at === "live" ? "sent" : at))}
           next={v2NextOf(activeSteps, step) ? t("v2Next", { step: t(v2Short(v2NextOf(activeSteps, step) as string)) }) : null}
-          icon={v2Icon(at)}
+          icon={v2Icon(created?.waiting && at === "live" ? "sent" : at)}
         />
       ) : (
         <CreateStepRail steps={steps} current={railCurrent} kind="event" extraLabels={extraLabels} onStepClick={created ? undefined : goToStep} />
@@ -1377,7 +1394,16 @@ function WizardInner({
               onManage={() => finishV2(hrefs.manageEvent(created.slug))}
             />
           )}
-          {v2 && created && at === "live" && (
+          {v2 && created && at === "live" && created.waiting && (
+            <WaitingStep
+              kind="event"
+              name={created.name}
+              communityName={communityName}
+              preview={<EventPreview d={formDataRef.current} />}
+              onManage={() => finishV2(hrefs.manageEvent(created.slug))}
+            />
+          )}
+          {v2 && created && at === "live" && !created.waiting && (
             <LiveStep
               kind="event"
               name={created.name}
