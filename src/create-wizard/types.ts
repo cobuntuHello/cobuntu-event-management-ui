@@ -129,6 +129,13 @@ export interface EventCreateWizardTransport {
   /** PUT donation settings on the new event. Best effort: a throw only warns. */
   saveDonations(eventId: string, payload: Record<string, unknown>): Promise<void>;
   /**
+   * Write the event's member prices (T-448) once it exists: POST each row to
+   * /api/communities/:tag/events/:eventId/member-pricing. Optional: without it
+   * the wizard posts them itself through the config's apiBaseUrl (same origin
+   * by default). Best effort: a throw only warns.
+   */
+  saveItemMemberPricing?(eventId: string, rows: Array<{ segmentId: string; mode: string; value?: number }>): Promise<unknown>;
+  /**
    * Upload one cropped event image (a data URL) under the community's image
    * rules: backend POST /communities/:tag/event-images, or v1
    * me/event-images for Embed. `confirmed` is the uploader's tick. Optional:
@@ -353,13 +360,10 @@ export interface EventCreateWizardProps {
    */
   ownershipMode?: "choice" | "personalOnly" | "communityOnly";
   /**
-   * Add the "Member prices" step right after Pricing: a lower price per
-   * membership tier on each ticket that charges (EventForm memberPricesStep).
-   *
-   * Opt-in so a host that has not asked for it (an embedded venue flow) keeps
-   * its steps exactly as they are. The community app turns it on: member
-   * pricing at the bottom of each ticket's editor, and then as a row under the
-   * tickets, were both missed by the sellers looking for it (2026-11-12).
+   * No-op, kept so hosts that pass it still compile. It added a "Member
+   * prices" step after Pricing; member prices are now set once for the whole
+   * event from the tickets step's "Member prices" row (T-448), and each ticket
+   * can keep its own, so a separate step would be a second place to set them.
    */
   withMemberPricesStep?: boolean;
   extraSteps?: EventCreateWizardExtraStep<any>[];

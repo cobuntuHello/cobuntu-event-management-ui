@@ -1,39 +1,50 @@
 import { describe, it, expect } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
-import { EventForm, type TierItem } from "../components/EventForm";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { EventForm, type EventFormData, type TierItem } from "../components/EventForm";
 import { renderWithConfig, mockFetch } from "./test-utils";
 import { memberPricingSummary, ticketTakesMemberPricing } from "../components/memberPricesRow";
 
 /**
- * The "Member prices" row on the event create wizard's tickets step.
- *
- * Member pricing was reachable while creating an event only at the bottom of
- * each ticket's editor, below its price and billing setup; sellers did not
- * find it (2026-11-10). The row puts it on the step, says what is set, and
- * opens the ticket's editor at that section.
+ * The "Member prices" row for the WHOLE event (T-448, boards T448-TicketsSet,
+ * T448-TicketsOff, T448-TicketsAllFree): one row under "For the whole event"
+ * whose prices every paid ticket inherits, in place of a row per ticket.
  */
 
 const SEGMENTS = [
-  { id: "seg-community", name: "Community" },
-  { id: "seg-member", name: "Member" },
+  { id: "seg-creators", name: "Creators membership" },
+  { id: "seg-coach", name: "Pathseekers Coach" },
 ];
 
 const ticket = (o: Partial<TierItem> = {}): TierItem => ({
-  localId: crypto.randomUUID(), name: "Standard", description: "", price: "275", currency: "EUR",
+  localId: crypto.randomUUID(), name: "Standard", description: "", price: "40", currency: "EUR",
   capacity: "", isRecurring: false, recurringInterval: "monthly", publishedAt: new Date().toISOString(), ...o,
 });
 
-function setup(tiers: TierItem[], { segments = SEGMENTS, scope = "seller" as "seller" | "community" } = {}) {
+function setup(
+  tiers: TierItem[],
+  {
+    segments = SEGMENTS,
+    scope = "community" as "seller" | "community",
+    page = "tickets" as "tickets" | "commerce",
+    itemMemberPricing = [] as EventFormData["itemMemberPricing"],
+    memberPricesStep = false,
+  } = {},
+) {
   const fetchSpy = mockFetch([
     { url: /\/stripe\/connected/, body: { connected: true } },
     { url: /\/member-pricing\/segments(\?scope=community)?$/, body: segments },
   ]);
+  const emitted: EventFormData[] = [];
   renderWithConfig(
-    <EventForm communityTag="pbn" page="commerce" showMemberPricing memberPricingScope={scope}
-      initialData={{ tiers } as any} />,
+    <EventForm communityTag="pbn" page={page} showMemberPricing memberPricingScope={scope}
+      memberPricesStep={memberPricesStep}
+      initialData={{ tiers, itemMemberPricing } as any}
+      onChange={(d) => emitted.push(d)} />,
   );
-  return fetchSpy;
+  return { fetchSpy, emitted };
 }
+
+const row = () => screen.getByTestId("item-member-prices-row");
 
 describe("memberPricesRow helpers (events)", () => {
   it("a ticket that charges takes member pricing; a free one does not", () => {
@@ -43,54 +54,98 @@ describe("memberPricesRow helpers (events)", () => {
     expect(ticketTakesMemberPricing({ price: "0", priceMode: "pwyw" })).toBe(true);
   });
 
-  it("summarises each override against the tier's name", () => {
+  it("summarises a ticket's own overrides against the tier's name", () => {
     expect(memberPricingSummary({
       currency: "EUR",
       draftMemberPricing: [
-        { segmentId: "seg-community", mode: "FIXED_PRICE", value: 6500 },
-        { segmentId: "seg-member", mode: "FLAT_OFF", value: 1000 },
+        { segmentId: "seg-creators", mode: "FIXED_PRICE", value: 6500 },
+        { segmentId: "seg-coach", mode: "FLAT_OFF", value: 1000 },
       ],
-    }, SEGMENTS)).toBe("Community €65.00 · Member €10.00 off");
-    expect(memberPricingSummary({ currency: "EUR", draftMemberPricing: [] }, SEGMENTS)).toBeNull();
+    }, SEGMENTS)).toBe("Creators membership €65.00 · Pathseekers Coach €10.00 off");
   });
 });
 
-describe("EventForm — Member prices row", () => {
-  it("shows for a paid ticket, from the seller's tier list", async () => {
-    const fetchSpy = setup([ticket()]);
-    expect(await screen.findByText("Add member prices")).toBeInTheDocument();
-    expect(fetchSpy.mock.calls.map((c) => String(c[0])).some((u) => u.endsWith("/api/communities/pbn/member-pricing/segments"))).toBe(true);
+describe("EventForm: Member prices for the whole event", () => {
+  it("T448-TicketsSet: summarises the event's prices as '20% off'", async () => {
+    setup([ticket()], {
+      itemMemberPricing: [
+        { segmentId: "seg-creators", mode: "PERCENT_OFF", value: 20 },
+        { segmentId: "seg-coach", mode: "PERCENT_OFF", value: 30 },
+      ],
+    });
+    expect(await screen.findByText("Creators membership 20% off · Pathseekers Coach 30% off")).toBeInTheDocument();
+    expect(within(row()).getByText("Member prices")).toBeInTheDocument();
   });
 
-  it("summarises what is already set", async () => {
-    setup([ticket({ draftMemberPricing: [{ segmentId: "seg-community", mode: "FIXED_PRICE", value: 6500 }] })]);
-    expect(await screen.findByText("Community €65.00")).toBeInTheDocument();
-    expect(screen.getByText("Member prices")).toBeInTheDocument();
+  it("T448-TicketsOff: says it is off when nothing is set", async () => {
+    setup([ticket()]);
+    await waitFor(() => expect(within(row()).getByText("Off. Members pay the full price.")).toBeInTheDocument());
   });
 
-  it("one row per paid ticket when there are several", async () => {
-    setup([ticket(), ticket({ name: "VIP", price: "400" })]);
-    expect(await screen.findByText("Member prices · Standard")).toBeInTheDocument();
-    expect(screen.getByText("Member prices · VIP")).toBeInTheDocument();
+  it("T448-TicketsAllFree: greyed with 'Add a paid ticket first' while every ticket is free", async () => {
+    setup([ticket({ price: "0" })]);
+    await waitFor(() => expect(within(row()).getByText("Add a paid ticket first")).toBeInTheDocument());
+    expect(row()).toBeDisabled();
+    fireEvent.click(row());
+    expect(screen.queryByTestId("item-member-prices")).not.toBeInTheDocument();
   });
 
-  it("hidden for a free event", async () => {
-    const fetchSpy = setup([ticket({ price: "0" })]);
-    await waitFor(() => expect(fetchSpy.mock.calls.some((c) => /segments$/.test(String(c[0])))).toBe(true));
-    expect(screen.queryByText("Add member prices")).not.toBeInTheDocument();
+  it("sits under 'For the whole event', one row however many tickets", async () => {
+    setup([ticket(), ticket({ name: "VIP", price: "80" })]);
+    await waitFor(() => expect(screen.getAllByTestId("item-member-prices-row")).toHaveLength(1));
+    expect(screen.queryByText("Member prices · Standard")).not.toBeInTheDocument();
   });
 
-  it("hidden when the community has no tier to price for", async () => {
-    const fetchSpy = setup([ticket()], { segments: [] });
-    await waitFor(() => expect(fetchSpy.mock.calls.some((c) => /segments$/.test(String(c[0])))).toBe(true));
-    expect(screen.queryByText("Add member prices")).not.toBeInTheDocument();
+  it("hidden when the community has no membership to price for", async () => {
+    const { fetchSpy } = setup([ticket()], { segments: [] });
+    await waitFor(() => expect(fetchSpy.mock.calls.some((c) => /segments/.test(String(c[0])))).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId("item-member-prices-row")).not.toBeInTheDocument());
   });
 
-  it("a leader's community-owned event reads every tier with scope=community, not the leaders' admin list", async () => {
-    const fetchSpy = setup([ticket()], { scope: "community" });
-    await screen.findByText("Add member prices");
+  it("memberPricesStep no longer hides the row (the prop is a no-op)", async () => {
+    setup([ticket()], { memberPricesStep: true });
+    await waitFor(() => expect(row()).toBeInTheDocument());
+  });
+
+  it("a ticket on its own member prices says so on its row", async () => {
+    setup([ticket({ name: "Early bird", price: "30", memberPricingSource: "OWN", draftMemberPricing: [{ segmentId: "seg-creators", mode: "FIXED_PRICE", value: 2000 }] })]);
+    expect(await screen.findByText(/Own member prices/)).toBeInTheDocument();
+  });
+
+  it("saving the window stages the rows on the form data (the wizard writes them after create)", async () => {
+    const { emitted } = setup([ticket()]);
+    await waitFor(() => expect(within(row()).getByText("Off. Members pay the full price.")).toBeInTheDocument());
+    fireEvent.click(row());
+    const modal = await screen.findByTestId("item-member-prices");
+    fireEvent.click(within(modal).getByRole("switch", { name: "Member price for Creators membership" }));
+    fireEvent.change(within(modal).getByLabelText("Discount for Creators membership"), { target: { value: "20" } });
+    expect(within(modal).getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €32");
+    fireEvent.click(screen.getByTestId("item-member-prices-save"));
+    await waitFor(() => expect(screen.queryByTestId("item-member-prices")).not.toBeInTheDocument());
+    expect(emitted[emitted.length - 1].itemMemberPricing).toEqual([
+      { segmentId: "seg-creators", mode: "PERCENT_OFF", value: 20 },
+    ]);
+    expect(within(row()).getByText("Creators membership 20% off")).toBeInTheDocument();
+  });
+
+  it("T448-EditTicketEvent: a ticket's editor offers the event's member prices, with what members pay", async () => {
+    setup([ticket()], { itemMemberPricing: [{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 20 }] });
+    await screen.findByText("Creators membership 20% off");
+    fireEvent.click(screen.getByText("Standard"));
+    const uses = await screen.findByRole("combobox", { name: "This ticket uses" });
+    expect(uses.textContent).toContain("The event's member prices");
+    await waitFor(() => expect(screen.getByTestId("tier-inherited-prices").textContent).toContain("Creators membership €32"));
+  });
+
+  it("a leader's community-owned event reads every tier with scope=community", async () => {
+    const { fetchSpy } = setup([ticket()], { scope: "community" });
+    await waitFor(() => expect(fetchSpy.mock.calls.some((c) => /segments/.test(String(c[0])))).toBe(true));
     const urls = fetchSpy.mock.calls.map((c) => String(c[0]));
     expect(urls.some((u) => u.endsWith("/api/communities/pbn/member-pricing/segments?scope=community"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/api/communities/pbn/segments"))).toBe(false);
+  });
+
+  it("the single-page form (commerce) shows the same one row", async () => {
+    setup([ticket()], { page: "commerce", scope: "seller" });
+    await waitFor(() => expect(within(row()).getByText("Off. Members pay the full price.")).toBeInTheDocument());
   });
 });

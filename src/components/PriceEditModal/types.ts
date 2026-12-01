@@ -114,6 +114,14 @@ export interface DraftTier {
    * the exact backend payload object (money in smallest unit).
    */
   draftMemberPricing?: MemberPricingUpsert[] | null;
+  /**
+   * Where this ticket's member prices come from (T-448): "ITEM" = the event's
+   * member prices (set once for the whole event), "OWN" = its own rows above /
+   * on the server. Undefined on a ticket that predates the choice; read it
+   * through tierMemberPricingSource(), which treats a ticket that already has
+   * rows of its own as OWN so nothing it was sold at changes.
+   */
+  memberPricingSource?: MemberPricingSource;
   /** Non-refunded sales — drives sold display + lock UI. */
   salesCount: number;
   /** 'fixed' = listed price is the price. 'pwyw' = listed price is
@@ -197,10 +205,15 @@ export interface DonationDraft {
  *  whether the host changed something attendees should be notified
  *  about (name or price). New tiers and changes to non-material fields
  *  like description or capacity don't enter this map. */
+/** ITEM: the event's member prices. OWN: the ticket's own (T-448). */
+export type MemberPricingSource = "ITEM" | "OWN";
+
 export interface OriginalTierSnapshot {
   name: string;
   price: string;
   currency: string;
+  /** As loaded, so Save writes the source only when the host changed it. */
+  memberPricingSource?: MemberPricingSource;
   vatCategory?: VatCategory | null;
   vatPriceEntry?: VatPriceEntry;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClipboardList, Copy, Plus, Ticket, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
@@ -40,6 +40,7 @@ import {
   loadDonationFromEvent,
   nonEmptyForm,
   tierFormMode,
+  tierMemberPricingSource,
   toDisplay,
   validateDonation,
   validateTier,
@@ -51,6 +52,8 @@ import { Switch, StepFade } from "./PriceEditModal/_primitives";
 import { type StepId } from "./PriceEditModal/steps";
 import { useEventT } from "../create-wizard/i18n";
 import { TierEditView } from "./PriceEditModal/TierEditView";
+import { ItemMemberPricingContext } from "./PriceEditModal/TierMemberPricesSection";
+import type { ItemMemberPrice } from "./itemMemberPricing";
 import { DeleteTicketButton, DeleteTicketConfirm, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
 import { typedPriceFromStored, vatRateFor } from "./PriceEditModal/vat";
 import { StepView } from "./PriceEditModal/StepView";
@@ -212,6 +215,15 @@ export interface PriceEditModalProps {
    * hosts never found it.
    */
   focusMemberPricing?: boolean;
+  /**
+   * The event's member prices (T-448), from the host that owns them: the
+   * create wizard's staged rows, or the manage page's saved ones. With it each
+   * paid ticket chooses "The event's member prices" (the default) or "Its
+   * own", and shows what members pay under the event's. `onOpen` opens the
+   * whole-event window from the ticket. Without it the editor offers only the
+   * ticket's own prices, as before.
+   */
+  itemMemberPricing?: { rows: ItemMemberPrice[]; onOpen?: () => void } | null;
 }
 
 export function PriceEditModal({
@@ -232,6 +244,7 @@ export function PriceEditModal({
   openNewTier,
   focusMemberPricing,
   openEventForm,
+  itemMemberPricing,
 }: PriceEditModalProps) {
   // `t` names a tier draft throughout this file, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.priceEditModal");
@@ -399,6 +412,15 @@ export function PriceEditModal({
     [],
   );
 
+  // The event's member prices for the ticket editor (T-448), named with the
+  // community's memberships this modal already reads. Null without a host value.
+  const itemPricingRows = itemMemberPricing?.rows;
+  const itemPricingOpen = itemMemberPricing?.onOpen;
+  const itemPricingForTiers = useMemo(
+    () => (itemPricingRows ? { rows: itemPricingRows, segments: memberPricingSegments, onOpen: itemPricingOpen } : null),
+    [itemPricingRows, itemPricingOpen, memberPricingSegments],
+  );
+
   function updateDonation(patch: Partial<DonationDraft>) {
     setDonationDirty(true);
     setDonation(d => ({ ...d, ...patch }));
@@ -466,7 +488,12 @@ export function PriceEditModal({
             const priceDisplay = t.priceMode === "pwyw" && !t.products.price
               ? ""
               : typedPriceFromStored(t.products.price, t.products.currency);
-            snapshot.set(t.id, { name: t.name, price: priceDisplay, currency: t.products.currency, vatCategory, vatPriceEntry });
+            // T-448: a core that predates the field sends none; undefined then
+            // reads as ITEM (or OWN with rows, see tierMemberPricingSource).
+            const memberPricingSource = (t as any).memberPricingSource === "OWN" || (t as any).memberPricingSource === "ITEM"
+              ? ((t as any).memberPricingSource as "OWN" | "ITEM")
+              : undefined;
+            snapshot.set(t.id, { name: t.name, price: priceDisplay, currency: t.products.currency, vatCategory, vatPriceEntry, memberPricingSource });
             return {
               localId: t.id,   // saved tiers reuse their backend id as the dnd key
               id: t.id,
@@ -501,6 +528,7 @@ export function PriceEditModal({
               opensAfterTierId: t.opensAfterTierId ?? null,
               vatCategory,
               vatPriceEntry,
+              memberPricingSource,
             };
           }));
           setOriginalTiers(snapshot);
@@ -960,6 +988,13 @@ export function PriceEditModal({
         const valErr = findFirstValidationError(tierState.rows);
         if (valErr) throw new Error(valErr);
         const tier = drafts.find((d) => d.id === tierId);
+        // A ticket on the event's member prices keeps its own rows untouched
+        // (switching back restores them). Writing one would also flip it to
+        // OWN server-side, undoing the choice the host just made. Only where
+        // the choice is offered (itemMemberPricing): a host without it edits
+        // the ticket's own rows directly, and writing them makes it OWN, as
+        // the backend does for every client that only knows per-ticket prices.
+        if (tier && itemMemberPricing && tierMemberPricingSource(tier) === "ITEM") continue;
         const dirtyRows = tierState.rows.filter(rowIsDirty);
         if (dirtyRows.length === 0) continue;
 
@@ -995,6 +1030,24 @@ export function PriceEditModal({
         }
         memberPricingResets.push([tierId, resetRowsBaseline(tierState.rows)]);
       }
+      // Where each saved ticket's member prices come from (T-448), only when
+      // the host changed it. After the row writes: writing an own row already
+      // makes a ticket OWN, and ITEM must be the last word for one switched back.
+      for (const t of drafts) {
+        if (!t.id || t.deleted || t.memberPricingSource === undefined) continue;
+        const was = originalTiers.get(t.id)?.memberPricingSource;
+        if (was === t.memberPricingSource) continue;
+        const res = await fetch(
+          `${apiBaseUrl}/api/communities/${communityTag}/tiers/${t.id}/member-pricing-source`,
+          { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ source: t.memberPricingSource }) },
+        );
+        if (!res.ok) {
+          const e = await res.json().catch(() => ({}));
+          throw new Error(e.error || tx("failedToUpdateTier", { name: t.name }));
+        }
+        if ((await res.json().catch(() => null))?.sentForReview) sentForReview = true;
+      }
+
       // Reset dirty baselines once all writes succeed so subsequent
       // Save clicks don't redundantly POST the same rows.
       if (memberPricingResets.length > 0) {
@@ -1269,6 +1322,7 @@ export function PriceEditModal({
         when the body overflows. */}
     <Shell onClose={onClose} width="w-full sm:w-[600px]" {...shellProps}>
       <MemberPricingScopeContext.Provider value={memberPricingScope}>
+      <ItemMemberPricingContext.Provider value={itemPricingForTiers}>
       <FooterSlotContext.Provider value={footerSlot}>
       <PendingCommitContext.Provider value={registerPendingCommit}>
       <div className="relative flex flex-col max-h-[78vh]">
@@ -1596,6 +1650,7 @@ export function PriceEditModal({
       </div>
       </PendingCommitContext.Provider>
       </FooterSlotContext.Provider>
+      </ItemMemberPricingContext.Provider>
       </MemberPricingScopeContext.Provider>
     </Shell>
 

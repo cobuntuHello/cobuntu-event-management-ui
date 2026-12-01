@@ -342,7 +342,13 @@ export const PRICING_MESSAGES_EN = {
         "eventsForm": "The event's form",
         "ownForm": "Its own form",
         "questions": "Questions",
-        "noQuestions": "No questions yet"
+        "noQuestions": "No questions yet",
+        "memberPrices": "Member prices",
+        "ticketUses": "This ticket uses",
+        "sourceItem": "The event's member prices",
+        "sourceOwn": "Its own",
+        "inheritedPrices": "Prices",
+        "inheritedOff": "Off. Members pay the full price."
       },
       "sharedFormSection": {
         "row": "Registration form",
@@ -480,7 +486,44 @@ export const PRICING_MESSAGES_EN = {
         "ownForm": "Its own form",
         "registrationForm": "Registration form",
         "registrationFormEmpty": "No questions yet. Every ticket asks it.",
-        "registrationFormOwn": "{count, plural, one {{tickets} has its own} other {{tickets} have their own}}"
+        "registrationFormOwn": "{count, plural, one {{tickets} has its own} other {{tickets} have their own}}",
+        "ownMemberPrices": "Own member prices"
+      },
+      "itemMemberPrices": {
+        "row": "Member prices",
+        "rowOff": "Off. Members pay the full price.",
+        "rowNeedsPaid": "Add a paid ticket first",
+        "rowLoading": "Loading member prices…",
+        "ownMemberPrices": "Own member prices",
+        "title": "Member prices",
+        "subtitle": "Every paid ticket, now and later. Tickets with their own prices keep them.",
+        "sellerNote": "The community approves your member prices along with your listing.",
+        "turnOff": "Turn off",
+        "save": "Save",
+        "saving": "Saving…",
+        "saveFailed": "Member prices did not save. Try again.",
+        "saved": "Member prices saved",
+        "savedSentForReview": "Member prices saved. Your listing went back to the community for review.",
+        "loading": "Loading member prices…",
+        "noMemberships": "This community has no memberships yet, so there is no member price to set.",
+        "noPublicMemberships": "This community hasn't published any memberships yet, so there is no member price to set.",
+        "freeMembership": "Free membership",
+        "paidMembership": "Paid membership",
+        "toggleLabel": "Member price for {name}",
+        "kindLabel": "Discount type",
+        "percentOff": "% off",
+        "amountOff": "{symbol} off",
+        "valueLabel": "Discount for {name}",
+        "errPositive": "Enter a discount above 0.",
+        "errPercent": "A discount can go up to 100%.",
+        "errAmount": "{name} is {price}, so the discount can go up to {price}.",
+        "freeForMembers": "Free for members",
+        "keepsOwn": "{name} keeps its own member prices.",
+        "edit": "Edit",
+        "aTier": "A membership",
+        "free": "free",
+        "summaryPercentOff": "{value}% off",
+        "summaryAmountOff": "{amount} off"
       }
     }
   }

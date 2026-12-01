@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { BadgePercent, ChevronRight, ClipboardList } from "lucide-react";
 import { formSummary, type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
@@ -19,6 +19,12 @@ import { useEventManagementConfig, useJsonHeaders } from "../../config";
 import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
+import { ItemMemberPricesModal } from "../../components/ItemMemberPricesModal";
+import {
+  hasPaidTicket, itemMemberPricingSummary, loadItemMemberPricing, saveItemMemberPricing,
+  tierMemberPricingSource, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice,
+} from "../../components/itemMemberPricing";
+import type { CommunitySegment } from "../../components/PriceEditModal/member-pricing";
 
 /**
  * PRICING TAB — the tier list, as the create wizard shows it.
@@ -203,6 +209,48 @@ export function PricingView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canEdit, editingTier, eventId, communityTag, apiBaseUrl]);
 
+  /*
+   * THE EVENT'S MEMBER PRICES (T-448): one set for the whole event that every
+   * paid ticket on ITEM inherits. Same gate as the ticket editor's member
+   * pricing (a community-owned event, or the host's own event submitted here).
+   * Its own window and its own endpoint, like donations; read again whenever
+   * the ticket editor closes, since a ticket's choice there changes the window.
+   */
+  const memberPricingOn = canEdit && (!!event?.communityId || !!sellerMemberPricing);
+  const memberPricingScope = event?.communityId ? "community" : "seller";
+  const tim = useEventT(ITEM_MEMBER_PRICES_NS);
+  const itemEndpoint = {
+    apiBaseUrl,
+    communityTag,
+    // The event's ID, never `eventId`: the page is often opened by its slug.
+    eventId: event?.id ?? eventId,
+    headers: () => jsonHeaders(),
+  };
+  const [segments, setSegments] = useState<CommunitySegment[] | null>(null);
+  const [itemPrices, setItemPrices] = useState<ItemMemberPrice[] | null>(null);
+  const [itemPricesError, setItemPricesError] = useState<string | null>(null);
+  const [itemPricesOpen, setItemPricesOpen] = useState(false);
+  useEffect(() => {
+    if (!memberPricingOn) return;
+    let cancelled = false;
+    const path = memberPricingScope === "seller" ? "member-pricing/segments" : "member-pricing/segments?scope=community";
+    fetch(`${apiBaseUrl}/api/communities/${communityTag}/${path}`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!cancelled) setSegments(Array.isArray(d) ? d : []); })
+      .catch(() => { if (!cancelled) setSegments([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberPricingOn, memberPricingScope, communityTag, apiBaseUrl]);
+  useEffect(() => {
+    if (!memberPricingOn || editingTier !== null) return;
+    let cancelled = false;
+    loadItemMemberPricing(itemEndpoint)
+      .then((rows) => { if (!cancelled) { setItemPrices(rows); setItemPricesError(null); } })
+      .catch((e: any) => { if (!cancelled) { setItemPrices([]); setItemPricesError(e?.message || tim("saveFailed")); } });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberPricingOn, editingTier, event?.id, communityTag, apiBaseUrl]);
+
   const close = () => setEditingTier(null);
   const saved = () => {
     setEditingTier(null);
@@ -235,6 +283,9 @@ export function PricingView({
                 ? tx("payWhatYouWant")
                 : minor > 0 ? `${getSymbol(cur)}${major.toFixed(2)}` : tx("free");
               const cap = t?.capacity != null ? Number(t.capacity) : null;
+              // T-448: a paid ticket that keeps its own member prices says so.
+              const ownPrices = memberPricingOn && (minor > 0 || t?.priceMode === "pwyw")
+                && tierMemberPricingSource({ memberPricingSource: t?.memberPricingSource }) === "OWN";
               // Same reader as AddAttendeesModal (see tierFacts), so the
               // two cannot disagree about whether a form is linked.
               const hasForm = tierHasForm(t);
@@ -258,7 +309,7 @@ export function PricingView({
                       <p className="text-[14px] font-semibold text-zinc-800 truncate">
                         {t?.name || tx("unnamedTier")}
                       </p>
-                      <p className="text-[12px] text-zinc-400 mt-0.5 truncate">{price}</p>
+                      <p className="text-[12px] text-zinc-400 mt-0.5 truncate">{ownPrices ? `${price} · ${tim("ownMemberPrices")}` : price}</p>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
                   </div>
@@ -326,6 +377,33 @@ export function PricingView({
                 <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
                   {formSummary(shared.formData) || tx("registrationFormEmpty")}
                   {own.length > 0 ? ` · ${tx("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
+            </button>
+          );
+        })()}
+
+        {/* The event's member prices (T-448), for every paid ticket now and later. */}
+        {memberPricingOn && segments !== null && segments.length > 0 && (() => {
+          const anyPaid = hasPaidTicket(tiers.map((t: any) => {
+            const { minor, currency } = tierPrice(t);
+            return { name: String(t?.name ?? "") || "-", price: minor > 0 ? String(toDisplay(minor, currency)) : "0", currency, priceMode: t?.priceMode === "pwyw" ? "pwyw" as const : "fixed" as const };
+          }));
+          const summary = itemPrices ? itemMemberPricingSummary(itemPrices, segments, tierPrice(tiers[0]).currency, tim) : null;
+          return (
+            <button
+              type="button"
+              onClick={() => anyPaid && setItemPricesOpen(true)}
+              disabled={!anyPaid}
+              className="mt-3 group w-full flex items-center gap-3 rounded-xl bg-zinc-50 border border-zinc-100 px-4 py-3 text-left enabled:cursor-pointer enabled:hover:bg-zinc-100 enabled:hover:border-zinc-200 transition-all duration-150 disabled:opacity-60"
+              data-testid="item-member-prices-row"
+            >
+              <span className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0" style={{ background: "#fef3c7", color: "#b45309" }}><BadgePercent className="h-4 w-4" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold text-zinc-800">{tim("row")}</span>
+                <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
+                  {!anyPaid ? tim("rowNeedsPaid") : itemPrices === null ? tim("rowLoading") : summary ?? tim("rowOff")}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
@@ -407,6 +485,41 @@ export function PricingView({
              Same gate as DetailsView; this view is shared by both host apps. */
           showMemberPricing={!!event?.communityId || !!sellerMemberPricing}
           memberPricingScope={event?.communityId ? "community" : "seller"}
+          // T-448: each ticket uses the event's member prices or its own.
+          itemMemberPricing={memberPricingOn && itemPrices ? { rows: itemPrices, onOpen: () => setItemPricesOpen(true) } : null}
+        />
+      )}
+
+      {/* After the ticket editor, so it stacks above it when opened from a ticket. */}
+      {itemPricesOpen && memberPricingOn && (
+        <ItemMemberPricesModal
+          segments={segments ?? []}
+          value={itemPrices ?? []}
+          currency={tierPrice(tiers[0]).currency}
+          scope={memberPricingScope}
+          loading={itemPrices === null || segments === null}
+          loadError={itemPricesError}
+          tiers={tiers.map((t: any) => {
+            const { minor, currency } = tierPrice(t);
+            return {
+              key: t.id,
+              name: String(t?.name ?? ""),
+              price: minor > 0 ? String(toDisplay(minor, currency)) : "",
+              currency,
+              priceMode: t?.priceMode === "pwyw" ? "pwyw" as const : "fixed" as const,
+              memberPricingSource: t?.memberPricingSource === "OWN" ? "OWN" as const : "ITEM" as const,
+            };
+          }).filter((t) => t.price !== "" || t.priceMode === "pwyw")}
+          onSave={async (next) => {
+            const { sentForReview } = await saveItemMemberPricing(itemEndpoint, itemPrices ?? [], next);
+            setItemPrices(await loadItemMemberPricing(itemEndpoint).catch(() => next));
+            setItemPricesOpen(false);
+            showToast(sentForReview ? tim("savedSentForReview") : tim("saved"));
+            onUpdate();
+          }}
+          onClose={() => setItemPricesOpen(false)}
+          // From the page: open that ticket. From inside its editor: back to it.
+          onEditTier={(id) => { setItemPricesOpen(false); if (editingTier === null) openTier(id); }}
         />
       )}
     </div>

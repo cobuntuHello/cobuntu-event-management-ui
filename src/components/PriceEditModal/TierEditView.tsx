@@ -10,6 +10,7 @@ import { PlacesField } from "./PlacesField";
 import { parseCapacity } from "./capacity";
 import { TIER_NAME_MAX, TIER_DESCRIPTION_MAX, type DraftTier, type VatOptions } from "./types";
 import { VatSection } from "./VatSection";
+import { TierMemberPricesSection } from "./TierMemberPricesSection";
 import { isTierLocked } from "./helpers";
 import { BasicsStep } from "./steps/BasicsStep";
 import type { StepId } from "./steps";
@@ -532,9 +533,10 @@ function TierEditV2({
         <ChevronRight className={`h-4 w-4 text-zinc-400 transition-transform ${morePricing ? "rotate-90" : ""}`} />
       </button>
       <div className={morePricing ? "mt-3 space-y-5 rounded-2xl bg-[#fff] p-4" : "hidden"}>
+        {/* Member prices are a section of their own below (T-448), not a
+            pricing option hidden in here. */}
         <BasicsStep
-          t={t} onUpdate={onUpdate} communityTag={communityTag} showMemberPricing={showMemberPricing}
-          memberPricingState={memberPricingState} onMemberPricingRowChange={onMemberPricingRowChange}
+          t={t} onUpdate={onUpdate} communityTag={communityTag} showMemberPricing={false}
           showToast={showToast} draftMode={draftMode} vatOptions={vatOptions}
         />
         {(t.priceMode === "pwyw" || parseFloat(t.price) > 0 || !!t.vatCategory) && (
@@ -582,6 +584,20 @@ function TierEditV2({
           <ChevronRight className="h-4 w-4 text-zinc-400" />
         </button>
       </div>
+
+      {/* Member prices (boards T448-EditTicketEvent / T448-EditTicketOwn). */}
+      {showMemberPricing && (
+        <TierMemberPricesSection
+          t={t}
+          onUpdate={onUpdate}
+          variant="v2"
+          memberPricingState={memberPricingState}
+          onMemberPricingRowChange={onMemberPricingRowChange}
+          showToast={showToast}
+          draftMode={draftMode}
+          vatOptions={vatOptions}
+        />
+      )}
     </div>
   );
 }
