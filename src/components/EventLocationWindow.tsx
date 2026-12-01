@@ -91,7 +91,7 @@ export function EventLocationWindow({
           {tile("ONLINE", <Globe className="h-5 w-5" />, t("locationOnlineTitle"), t("locationOnlineHint"))}
         </div>
         <div className="mt-5">
-          <EventLocationsField value={value} onChange={onChange} hideAddButtons errors={errors} />
+          <EventLocationsField value={value} onChange={onChange} hideAddButtons bare errors={errors} />
         </div>
       </div>
     </SharedModalShell>
