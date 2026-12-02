@@ -377,7 +377,17 @@ export function EventManagePage({
      * on this event, resolved by the backend) decides what each surface lets
      * them change. Absent on an older API: everything follows canEdit.
      */
-    <ManageAccessProvider canEdit={effectiveCanEdit} capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}>
+    /*
+     * `endedOnly`: read-only here ONLY because the event ended - the viewer
+     * could edit it otherwise. Delete stays open for them (useCanDelete): an
+     * ended event with no paid sales can be removed, and the backend refuses
+     * one that had them.
+     */
+    <ManageAccessProvider
+      canEdit={effectiveCanEdit}
+      capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}
+      endedOnly={canEdit && hasEnded && !forceModerator}
+    >
       <div>
         {header ?? (headerProps ? <EventManageHeader {...headerProps} /> : null)}
         {!effectiveCanEdit && (

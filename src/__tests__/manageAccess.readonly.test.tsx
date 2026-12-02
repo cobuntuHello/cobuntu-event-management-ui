@@ -159,7 +159,7 @@ describe("an ended event is locked", () => {
 
   it("folds it into the access gate, not into one view", () => {
     expect(page).toContain("const effectiveCanEdit = canEdit && (!hasEnded || !!forceModerator);");
-    expect(page).toContain("<ManageAccessProvider canEdit={effectiveCanEdit}");
+    expect(page).toMatch(/<ManageAccessProvider\s+canEdit=\{effectiveCanEdit\}/);
   });
 
   it("lets a moderator through regardless — oversight isn't a writer the rule means to lock out", () => {

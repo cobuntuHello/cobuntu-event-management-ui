@@ -8,11 +8,19 @@ interface Props {
   event: any;
   isPaid: boolean;
   attendeeCount: number;
+  /**
+   * The event has ended. Deleting it is then NOT a cancellation: the backend
+   * sends no "event cancelled" email and runs no refunds (it happened, and an
+   * ended event with paid sales cannot be deleted at all). So the two warnings
+   * that promise those are left out - only "this is permanent" applies.
+   * Default false: callers that do not pass it are unchanged.
+   */
+  isPast?: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }
 
-export function DeleteModal({ event, isPaid, attendeeCount, onClose, onConfirm }: Props) {
+export function DeleteModal({ event, isPaid, attendeeCount, isPast = false, onClose, onConfirm }: Props) {
   const startDate = event?.startDate ? new Date(event.startDate) : null;
   const t = useEventT("eventsUi.manageUi.deleteModal");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
@@ -30,10 +38,10 @@ export function DeleteModal({ event, isPaid, attendeeCount, onClose, onConfirm }
             <p className="text-xs text-zinc-500">{startDate ? startDate.toLocaleDateString(eventDateLocale(), { weekday: "short", month: "short", day: "numeric" }) : ""}</p>
           </div>
         </div>
-        {attendeeCount > 0 && (
+        {!isPast && attendeeCount > 0 && (
           <WarnCard color="amber" title={t("registeredCount", { count: attendeeCount })} subtitle={t("attendeesNotified")} />
         )}
-        {isPaid && (
+        {!isPast && isPaid && (
           <WarnCard color="blue" title={t("autoRefundsTitle")} subtitle={t("autoRefundsBody")} />
         )}
         <WarnCard color="red" title={t("permanentTitle")} subtitle={t("permanentBody")} />

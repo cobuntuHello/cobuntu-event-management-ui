@@ -49,24 +49,38 @@ export type EventCapability =
   | "details" | "publish" | "pricing" | "agenda" | "guests" | "checkin" | "gifts"
   | "affiliates" | "reviews" | "refunds" | "team" | "listings" | "owner";
 
-const ManageAccessContext = createContext<{ canEdit: boolean; capabilities: ReadonlySet<string> | null }>({
+const ManageAccessContext = createContext<{
+  canEdit: boolean;
+  capabilities: ReadonlySet<string> | null;
+  /** Read-only ONLY because the event has ended (see useCanDelete). */
+  endedOnly: boolean;
+}>({
   canEdit: true,
   capabilities: null,
+  endedOnly: false,
 });
 
 export function ManageAccessProvider({
   canEdit,
   capabilities,
+  endedOnly = false,
   children,
 }: {
   canEdit: boolean;
   /** The viewer's capabilities on this event (`event.viewerCapabilities`); omit for "follow canEdit". */
   capabilities?: readonly string[] | null;
+  /**
+   * True when `canEdit` is false ONLY because the event has ended - the
+   * viewer could otherwise change it. Lets Delete through (useCanDelete)
+   * while every edit stays frozen. Default false: nothing changes for a
+   * consumer that does not pass it.
+   */
+  endedOnly?: boolean;
   children: React.ReactNode;
 }) {
   const set = React.useMemo(() => (Array.isArray(capabilities) ? new Set(capabilities) : null), [capabilities]);
   return (
-    <ManageAccessContext.Provider value={{ canEdit, capabilities: set }}>{children}</ManageAccessContext.Provider>
+    <ManageAccessContext.Provider value={{ canEdit, capabilities: set, endedOnly: !canEdit && endedOnly }}>{children}</ManageAccessContext.Provider>
   );
 }
 
@@ -83,6 +97,26 @@ export function useCan(capability: EventCapability): boolean {
   const { canEdit, capabilities } = useContext(ManageAccessContext);
   if (!canEdit) return false;
   return capabilities === null || capabilities.has(capability);
+}
+
+/**
+ * May the viewer DELETE this event?
+ *
+ * The one write an ended event still allows. Read-only on an ended event is
+ * about not rewriting what attendees already paid for - its details, its
+ * pricing. Removing the event entirely is a different question, and the
+ * backend answers it: an ended event can be deleted by its owner unless it had
+ * PAID ticket sales, whose records must be kept (409 EVENT_HAS_PAID_SALES; the
+ * button also locks on `_count.sales`, see hasPaidSales).
+ *
+ * So: the owner capability, exactly as useCan("owner"), and additionally when
+ * the page is read-only ONLY because the event ended. Any other read-only
+ * reason - a community that merely carries the event - still blocks it.
+ */
+export function useCanDelete(): boolean {
+  const { canEdit, capabilities, endedOnly } = useContext(ManageAccessContext);
+  if (!canEdit && !endedOnly) return false;
+  return capabilities === null || capabilities.has("owner");
 }
 
 /**
