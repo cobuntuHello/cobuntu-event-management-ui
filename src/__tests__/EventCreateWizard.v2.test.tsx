@@ -451,3 +451,61 @@ describe("EventCreateWizard v2: an amount off larger than a ticket's price", () 
     await waitFor(() => expect(page()).toBe("access"));
   });
 });
+
+/*
+ * "Continue where you left off" in the admin (TJ-089, 2 Dec 2026). A TEJÁ
+ * host saw her drafts as three faded rows under "Step 1 of 5" and could not
+ * tell what the screen was. The rows were never disabled: they inherited the
+ * admin shell's near-white text. And the counter counted a screen that is a
+ * choice made before the flow, so the next screen read "Step 1 of 4".
+ */
+describe("EventCreateWizard v2: Continue where you left off", () => {
+  const admin = {
+    canCreateForCommunity: true,
+    ownershipMode: "communityOnly" as const,
+    hideSteps: ["ownership" as const],
+  };
+  const adminHrefs = { ...hrefs, howItWorks: "", done: "/cobuntu/events" };
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+  const drafts = [
+    { id: "d-oolong", kind: "event" as const, name: "Tea High Club: Oolong Discovery", draftStep: "access", updatedAt: hoursAgo(18), communityId: "c1" },
+    { id: "d-test", kind: "event" as const, name: "Test Event", draftStep: "details", updatedAt: hoursAgo(24 * 15), communityId: "c1" },
+  ];
+  const rowFor = (name: string) => screen.getAllByRole("button").find((b) => b.textContent?.includes(name));
+
+  it("draws no step counter on the drafts screen, and the flow counts from 1 of 4 after it", async () => {
+    renderWizard({ ...admin, initialDrafts: drafts, navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(screen.getAllByText("Continue where you left off").length).toBeGreaterThan(0));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
+
+    press("Create New Event");
+    await waitFor(() => expect(screen.getByText("Step 1 of 4")).toBeTruthy());
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    expect(screen.queryByText("Continue where you left off")).toBeNull();
+  });
+
+  it("each row is an enabled button that paints its own ink, and pressing it resumes that draft", async () => {
+    const onResumeDraft = vi.fn();
+    renderWizard({ ...admin, initialDrafts: drafts, navigation: { hrefs: adminHrefs, navigate: vi.fn(), onResumeDraft } });
+    await waitFor(() => expect(rowFor("Tea High Club: Oolong Discovery")).toBeTruthy());
+
+    for (const d of drafts) {
+      const row = rowFor(d.name!)!;
+      expect(row).not.toBeDisabled();
+      // Its own ink, not the host's inherited text colour (the admin's shell is near-white).
+      expect(row.className).toContain("text-zinc-900");
+    }
+    expect(rowFor("Tea High Club: Oolong Discovery")!.textContent).toContain("Left on");
+
+    fireEvent.click(rowFor("Tea High Club: Oolong Discovery")!);
+    await waitFor(() => expect(onResumeDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "d-oolong", draftStep: "access" })));
+  });
+
+  it("with no drafts there is no drafts screen and the counter starts at 1 of 4", async () => {
+    renderWizard({ ...admin, initialDrafts: [], navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(page()).toBe("details"));
+    expect(screen.queryByText("Continue where you left off")).toBeNull();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+  });
+});
