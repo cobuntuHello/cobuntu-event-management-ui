@@ -161,7 +161,9 @@ export function InfoBanner({
   const brandBg = `color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 10%, var(--bg-color, #ffffff))`;
   const brandBorder = `color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 25%, transparent)`;
   const brandIconBg = `color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 20%, transparent)`;
-  const brandTitle = `color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 55%, var(--text-color, #111))`;
+  // Accent text: the host's --brand-text (the community colour, darkened
+  // only as far as it must be to read, TJ-090) when set, else the old mix.
+  const brandTitle = `var(--brand-text, color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 55%, var(--text-color, #111)))`;
   return (
     <div
       className={`flex items-start gap-2.5 rounded-xl px-3.5 py-3 ${className}`}
@@ -172,7 +174,7 @@ export function InfoBanner({
     >
       <span
         className="mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
-        style={{ background: brandIconBg, color: "var(--brand-color, " + BRAND_FALLBACK + ")" }}
+        style={{ background: brandIconBg, color: `var(--brand-text, var(--brand-color, ${BRAND_FALLBACK}))` }}
       >
         {icon}
       </span>

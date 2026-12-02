@@ -1440,7 +1440,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <button type="button" onClick={() => setIsLocationOpen(true)}
               className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {hasLocation ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
                 /* Colored badge only in the UNANSWERED state — the moment a
                    location is set, the brand-color checkmark above takes
@@ -1463,7 +1463,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <button type="button" onClick={() => setIsDescriptionOpen(true)}
               className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {descriptionPreview ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
                 <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-amber-100 shrink-0">
                   <FileText className="h-[13px] w-[13px] text-amber-600" />
@@ -1492,7 +1492,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <button type="button" onClick={() => setIsTagsOpen(true)}
               className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {tags.length > 0 ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
                 <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-purple-100 shrink-0">
                   <TagIcon className="h-[13px] w-[13px] text-purple-600" />
@@ -1515,7 +1515,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <button type="button" onClick={() => setIsValueLinesOpen(true)}
               className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {valueLines.length > 0 ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
                 <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-emerald-100 shrink-0">
                   <ListChecks className="h-[13px] w-[13px] text-emerald-600" />
@@ -1990,7 +1990,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               </div>
             )}
             <button type="button" onClick={addAndEditTier}
-              onMouseEnter={e => { const b = "var(--brand-color, #b8336a)"; e.currentTarget.style.color = b; e.currentTarget.style.borderColor = "color-mix(in srgb, var(--brand-color, #b8336a) 35%, transparent)"; e.currentTarget.style.background = "color-mix(in srgb, var(--brand-color, #b8336a) 6%, transparent)"; }}
+              onMouseEnter={e => { const b = "var(--brand-text, var(--brand-color, #b8336a))"; e.currentTarget.style.color = b; e.currentTarget.style.borderColor = "color-mix(in srgb, var(--brand-color, #b8336a) 35%, transparent)"; e.currentTarget.style.background = "color-mix(in srgb, var(--brand-color, #b8336a) 6%, transparent)"; }}
               onMouseLeave={e => { e.currentTarget.style.color = ""; e.currentTarget.style.borderColor = ""; e.currentTarget.style.background = ""; }}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[13px] font-medium text-zinc-500 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-all duration-150">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -2020,7 +2020,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 data-testid="item-member-prices-row"
                 className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 enabled:hover:bg-zinc-100 enabled:cursor-pointer disabled:opacity-60">
                 {itemPrices.length > 0 && anyPaidTicket ? (
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white shrink-0" style={{ background: "var(--brand-color, #18181b)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
+                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
                 ) : (
                   <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-amber-100 text-amber-600 shrink-0"><BadgePercent className="h-4 w-4" /></span>
                 )}
@@ -2222,8 +2222,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                       RadioRow uses. */}
                   {selected ? (
                     <span
-                      className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0"
-                      style={{ background: "var(--brand-color, #18181b)" }}
+                      className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0"
+                      style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}
                     >
                       <Check className="h-3 w-3" strokeWidth={3.5} />
                     </span>
@@ -2317,8 +2317,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   </span>
                   {selected ? (
                     <span
-                      className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0"
-                      style={{ background: "var(--brand-color, #18181b)" }}
+                      className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0"
+                      style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}
                     >
                       <Check className="h-3 w-3" strokeWidth={3.5} />
                     </span>

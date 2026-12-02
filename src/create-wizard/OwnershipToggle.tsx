@@ -209,7 +209,7 @@ export function OwnershipToggle({
             {...(singleOption ? {} : { type: "button", role: "radio", "aria-checked": active, disabled, onClick: () => onChange(opt.key) })}
             className={`border flex flex-col rounded-[var(--button-radius,0.75rem)] p-5 text-left transition-colors duration-150 disabled:opacity-50 ${singleOption ? "" : "cursor-pointer"}`}
             style={{
-              color: active ? "var(--brand-contrast, #fff)" : "var(--text-color)",
+              color: active ? "var(--brand-on, var(--brand-contrast, #fff))" : "var(--text-color)",
               background: active ? "var(--brand-color, #18181b)" : "transparent",
               borderColor: active ? "var(--brand-color, #18181b)" : "color-mix(in srgb, currentColor 16%, transparent)",
             }}
@@ -228,7 +228,7 @@ export function OwnershipToggle({
               className="mt-4 flex flex-1 flex-col border-t text-[13px] leading-snug opacity-80"
               style={{
                 borderColor: active
-                  ? "color-mix(in srgb, var(--brand-contrast, #fff) 24%, transparent)"
+                  ? "color-mix(in srgb, var(--brand-on, var(--brand-contrast, #fff)) 24%, transparent)"
                   : "color-mix(in srgb, currentColor 12%, transparent)",
               }}
             >
@@ -238,7 +238,7 @@ export function OwnershipToggle({
                   className="block py-2.5"
                   style={i < opt.facts.length - 1 || (singleOption && perksNote) ? {
                     borderBottom: active
-                      ? "1px solid color-mix(in srgb, var(--brand-contrast, #fff) 18%, transparent)"
+                      ? "1px solid color-mix(in srgb, var(--brand-on, var(--brand-contrast, #fff)) 18%, transparent)"
                       : "1px solid color-mix(in srgb, currentColor 9%, transparent)",
                   } : undefined}
                 >

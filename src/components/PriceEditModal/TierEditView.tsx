@@ -337,7 +337,7 @@ export function TierEditView({
                 background: "color-mix(in srgb, var(--brand-color, #71717a) 5%, transparent)",
               }}
             >
-              <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: "var(--brand-color, #71717a)" }} />
+              <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: "var(--brand-text, var(--brand-color, #71717a))" }} />
               <p className="text-[11.5px] text-zinc-600 leading-relaxed">
                 {draftMode
                   ? tx("draftModeNote")

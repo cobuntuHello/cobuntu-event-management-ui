@@ -315,6 +315,25 @@ export {
 export * from "./create-wizard";
 
 /*
+ * The community's colour as the wizard's accent (TJ-090): `accentCssVars`
+ * gives --brand-color plus the two readable foregrounds (--brand-on on the
+ * accent, --brand-text as accent text on white) for the wrapper's style, and
+ * `accentScopeCss` the same as a rule for the windows a host portals to
+ * <body>. Pure functions; also importable on their own from
+ * "@cobuntu/event-management-ui/shared/accentColors".
+ */
+export {
+  accentColors,
+  accentCssVars,
+  accentScopeCss,
+  accentTextOn,
+  readableOn,
+  contrastRatio,
+  ACCENT_PORTAL_SELECTOR,
+  type AccentColors,
+} from "./shared/accentColors";
+
+/*
  * Copy for everything outside the wizard (manage page, modals, form, pricing,
  * attendees, hosts, listings, activity). The host passes its translator as
  * EventManagementConfig.t; these are the English defaults and the key list a
