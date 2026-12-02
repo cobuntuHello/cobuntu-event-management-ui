@@ -213,7 +213,8 @@ export function EventTimestamps({
     const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 hover:-translate-y-0.5 disabled:opacity-50";
     const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, #fff)" };
     const timePill = { background: "#f6f2ee" };
-    const accentIcon = { color: "color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000)" };
+    // Accent-coloured icons on the pale pills: --brand-text when the host set one (TJ-090).
+    const accentIcon = { color: "var(--brand-text, color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000))" };
     const runs = durationLabel(startDate, startTime, endDate, endTime, t);
     const timeList = (options: string[], pick: (v: string) => void) => (
       <div className="max-h-60 overflow-y-auto">
@@ -238,7 +239,7 @@ export function EventTimestamps({
               <span aria-hidden className="absolute -top-[7px] left-7 z-[2] h-4 w-2.5 rounded-md bg-zinc-700" />
               <span aria-hidden className="absolute -top-[7px] right-7 z-[2] h-4 w-2.5 rounded-md bg-zinc-700" />
               <span className="block overflow-hidden rounded-2xl border-2 border-b-[5px] border-[#efe6dd] bg-white">
-                <span className="block py-2 text-center text-[13px] font-bold uppercase tracking-[.14em] text-white" style={{ background: "var(--brand-color, #cc8450)" }}>
+                <span className="block py-2 text-center text-[13px] font-bold uppercase tracking-[.14em]" style={{ background: "var(--brand-color, #cc8450)", color: "var(--brand-on, #fff)" }}>
                   {startDate ? format(startDate, "MMM", { locale: dateLocale }) : "–"}
                 </span>
                 <span className="block pb-2.5 pt-1.5 text-center">
@@ -481,7 +482,7 @@ function ClockFace({ time }: { time: string }) {
   const [h, m] = time.split(":").map(Number);
   const ha = (((h % 12) + m / 60) * 30 - 90) * (Math.PI / 180);
   const ma = (m * 6 - 90) * (Math.PI / 180);
-  const color = "color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000)";
+  const color = "var(--brand-text, color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000))";
   return (
     <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden style={{ flex: "none" }}>
       <circle cx={12} cy={12} r={9.5} fill="#fff" stroke={color} strokeWidth={2} />

@@ -166,8 +166,8 @@ export function CategoryPickerRow({
           />
         ) : summary ? (
           <span
-            className="flex items-center justify-center w-[22px] h-[22px] rounded-full text-white shrink-0"
-            style={{ background: "var(--brand-color, #18181b)" }}
+            className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0"
+            style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}
           >
             <Check className="h-3 w-3" strokeWidth={3.5} />
           </span>

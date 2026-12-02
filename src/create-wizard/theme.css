@@ -7,7 +7,13 @@
  *   --text-color      body text; every grey in the form is mixed from it
  *   --bg-color        page background; footers and modal panels mix toward it
  *   --brand-color     progress bar, primary buttons, selected cards, switches
- *   --brand-contrast  text on brand-coloured fills (default #fff)
+ *   --brand-contrast  text on the primary button (default #fff)
+ *   --brand-on        glyphs and text ON brand fills: step badge, progress
+ *                     knob, check marks (default #fff)
+ *   --brand-text      brand-coloured text on the white panel (default: the
+ *                     brand darkened). Derive --brand-on and --brand-text from
+ *                     one colour with accentCssVars(color), which keeps both
+ *                     at WCAG 4.5:1 (see shared/accentColors.ts)
  *   --primary-btn-bg  primary button fill (defaults to --brand-color)
  *   --button-radius   buttons, cards, rows
  *   --card-radius     the first-time explainer panel
