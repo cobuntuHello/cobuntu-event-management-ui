@@ -1210,9 +1210,14 @@ function WizardInner({
         shouldUseHistoryBack={navigation.shouldUseHistoryBack}
       />
       <div className="mx-auto max-w-2xl px-4 pt-6 md:pt-2 pb-24 max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8">
-      {/* Not drawn for a single-step flow. */}
+      {/* Not drawn for a single-step flow.
+          v2 draws no counter on "Continue where you left off": that screen is
+          a choice made BEFORE the flow, not a step of it. Counted, it read
+          "Step 1 of 5" and the very next screen, either way out of it, read
+          "Step 1 of 4" (a new event drops the step; a resumed draft opens
+          without it). */}
       {v2 ? (
-        <StepProgressV2
+        at === "resume" ? null : <StepProgressV2
           n={stepCounterV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2).n}
           total={activeSteps.length}
           title={t(v2Short(created?.waiting && at === "live" ? "sent" : at))}

@@ -77,12 +77,19 @@ export function ResumeDraftStep({
 
           return (
             <div key={draft.id} className="relative">
+            {/*
+              * The row paints its own ink (text-zinc-900, which the theme
+              * adapter maps to the host's --text-color). It used to inherit,
+              * and the admin's white panel sits inside a dark shell whose
+              * body text is near-white, so every row read as faded out
+              * (TJ-089, 2 Dec 2026), though it was never disabled.
+              */}
             <button
               type="button"
               onClick={() => onResume(draft)}
               disabled={disabled || !!resumingId}
               aria-busy={opening}
-              className={`group flex w-full items-center gap-3.5 rounded-[var(--button-radius,0.75rem)] border py-3.5 pl-4 text-left transition-colors cursor-pointer ${onDiscard ? "pr-14" : "pr-4"} ${
+              className={`group flex w-full items-center gap-3.5 rounded-[var(--button-radius,0.75rem)] border py-3.5 pl-4 text-left text-zinc-900 transition-colors cursor-pointer ${onDiscard ? "pr-14" : "pr-4"} ${
                 opening
                   ? "border-current/25 bg-current/[0.03]"
                   : "border-current/[0.12] hover:border-current/25 hover:bg-current/[0.03] disabled:opacity-40"
