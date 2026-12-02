@@ -26,7 +26,7 @@ import {
 } from "@cobuntu/event-management-ui";
 import { getEventStatus, apiBase, authHeaders } from "../helpers";
 import { useEventManagementConfig } from "../../config";
-import { useCan, useCanEdit } from "../../lib/manageAccess";
+import { useCan, useCanDelete, useCanEdit } from "../../lib/manageAccess";
 import { OverviewActionCards } from "./OverviewActionCards";
 import type { RenderShareQr } from "../../components/ShareModal";
 
@@ -81,7 +81,9 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   const canDetails = useCan("details");
   const canPublish = useCan("publish");
   const canGuests = useCan("guests");
-  const canDelete = useCan("owner");
+  // Not useCan("owner"): Delete is the one write an ENDED event still allows
+  // its owner (useCanDelete). The backend refuses it if the event had paid sales.
+  const canDelete = useCanDelete();
   const [modal, setModalState] = useState<ActionModal>(null);
   const [drawerOpen, setDrawerOpenState] = useState(false);
 
@@ -159,6 +161,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         canConfigureSettings
         readOnly={!canEdit}
         roleCan={{ settings: canDetails, duplicate: canDetails, createChat: canGuests, publish: canPublish, delete: canDelete }}
+        deleteWhileReadOnly={canDelete}
         isPublished={isPublished}
         isEventPast={!!status.isPast}
         isEventLive={!!status.isLive}
@@ -202,7 +205,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
           isPaid={status.isPaid} attendeeCount={status.attendeeCount} missingRequirements={status.missingRequirements}
           onClose={close} onDone={saved} showToast={showToast} />
       )}
-      {modal === "delete" && <DeleteModal event={event} isPaid={status.isPaid} attendeeCount={status.attendeeCount} onClose={close} onConfirm={() => { close(); onDelete(); }} />}
+      {modal === "delete" && <DeleteModal event={event} isPaid={status.isPaid} attendeeCount={status.attendeeCount} isPast={!!status.isPast} onClose={close} onConfirm={() => { close(); onDelete(); }} />}
       {modal === "duplicate" && (
         <DuplicateModal
           event={event}

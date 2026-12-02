@@ -55,6 +55,14 @@ interface Props {
    * so a consumer that does not pass it is unchanged.
    */
   roleCan?: { settings?: boolean; duplicate?: boolean; createChat?: boolean; publish?: boolean; delete?: boolean };
+  /**
+   * Keep Delete available while `readOnly`. Set when the page is read-only
+   * only because the event ENDED (useCanDelete): an ended event's details are
+   * frozen, but its owner may still delete it if nobody paid. Live events and
+   * paid sales still lock it. Default false, so other read-only viewers (a
+   * carrying community) and existing consumers are unchanged.
+   */
+  deleteWhileReadOnly?: boolean;
   onShare: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -94,6 +102,7 @@ export function OverviewActionCards({
   canConfigureSettings = true,
   readOnly = false,
   roleCan = {},
+  deleteWhileReadOnly = false,
   onShare, onEdit, onDuplicate, onPublish, onUnpublish, onDelete,
   groupChatExists, onGroupChat, onPrivateHire, onEventAddons,
 }: Props) {
@@ -101,7 +110,7 @@ export function OverviewActionCards({
   // Item roles: each card answers to its own capability; absent = allowed.
   const rc = { settings: true, duplicate: true, createChat: true, publish: true, delete: true, ...roleCan };
   const publishDisabled = readOnly || !rc.publish || isEventPast || (isPublished && isEventLive);
-  const deleteDisabled = readOnly || !rc.delete || isEventLive || hasPaidAttendees;
+  const deleteDisabled = (readOnly && !deleteWhileReadOnly) || !rc.delete || isEventLive || hasPaidAttendees;
 
   const cards: Card[] = [
     {
@@ -177,9 +186,11 @@ export function OverviewActionCards({
       iconBg: "bg-red-50",
       iconColor: "text-red-500",
       // Disabled mid-event (don't yank a live event) and when there
-      // are paid attendees (hard-deleting orphans sales/payouts/
+      // are paid sales (hard-deleting orphans sales/payouts/
       // invoices/disputes — host must cancel + refund first, then
-      // delete the now-empty event).
+      // delete the now-empty event). An ENDED event with paid sales
+      // stays locked for good: its records are kept. An ended event
+      // nobody paid for can be deleted (deleteWhileReadOnly).
       disabled: deleteDisabled,
       destructive: true,
       onClick: onDelete,
