@@ -1307,6 +1307,35 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
     return extra > 0 ? tf("locationSummaryMore", { primary: primaryLabel, extra }) : primaryLabel;
   })();
 
+  /*
+   * "What buyers get", each line with a value (PBN feedback L2). The lines carry
+   * money, so while creating they are asked for on the pricing step and nowhere
+   * else: the v2 step draws its own row under "Optional", the older wizard
+   * (page="commerce") draws this one beside Donations. The details step never
+   * asks. The one-page form (page="all", editing) keeps it with the details.
+   */
+  const valueLinesRow = (
+    <button type="button" onClick={() => setIsValueLinesOpen(true)}
+      className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
+      {valueLines.length > 0 ? (
+        <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+      ) : (
+        <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-emerald-100 shrink-0">
+          <ListChecks className="h-[13px] w-[13px] text-emerald-600" />
+        </span>
+      )}
+      <span className="flex-1 min-w-0">
+        <span className={`block text-sm truncate ${valueLines.length > 0 ? "font-medium text-zinc-800" : "text-zinc-500"}`}>{valueLines.length > 0 ? tf("whatBuyersGet") : tf("addWhatBuyersGet")}</span>
+        <span className="block text-[12.5px] text-zinc-500 truncate">
+          {valueLines.length > 0
+            ? tf("whatBuyersGetSummary", { count: valueLines.length, total: formatMoney(sumValueLines(valueLines), tiers[0]?.currency || "EUR") })
+            : tf("addWhatBuyersGetHint")}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
+    </button>
+  );
+
   return (
     <div>
       {/* ─── LISTING — the event's own details (title, banner, schedule,
@@ -1510,27 +1539,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
             </button>
 
-            {/* What buyers get, each with a value (PBN feedback L2): shown on
-                the event page and the order summary as a value stack. */}
-            <button type="button" onClick={() => setIsValueLinesOpen(true)}
-              className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
-              {valueLines.length > 0 ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
-              ) : (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-emerald-100 shrink-0">
-                  <ListChecks className="h-[13px] w-[13px] text-emerald-600" />
-                </span>
-              )}
-              <span className="flex-1 min-w-0">
-                <span className={`block text-sm truncate ${valueLines.length > 0 ? "font-medium text-zinc-800" : "text-zinc-500"}`}>{valueLines.length > 0 ? tf("whatBuyersGet") : tf("addWhatBuyersGet")}</span>
-                <span className="block text-[12.5px] text-zinc-500 truncate">
-                  {valueLines.length > 0
-                    ? tf("whatBuyersGetSummary", { count: valueLines.length, total: formatMoney(sumValueLines(valueLines), tiers[0]?.currency || "EUR") })
-                    : tf("addWhatBuyersGetHint")}
-                </span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-            </button>
+            {/* Not in the creation wizards: there the row belongs to the pricing step. */}
+            {page === "all" && valueLinesRow}
           </div>
       </div>
       )}
@@ -2032,6 +2042,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               </button>
             )}
         </div>
+
+      {page === "commerce" && <div className="mt-6">{valueLinesRow}</div>}
 
       {/* ─── Donations ─── listing-level; its own row that opens a modal
           (desktop) / drawer (mobile). Its own row, separate from the tiers,
