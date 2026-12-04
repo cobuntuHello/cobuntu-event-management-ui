@@ -1,8 +1,8 @@
 "use client";
 
-import { ModalShell } from "../ui/modal-shell";
 import { useEventT } from "../create-wizard/i18n";
-import { eventDateLocale } from "../page/helpers";
+import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
+import { activeListings } from "./listingRows";
 
 interface Props {
   event: any;
@@ -11,67 +11,137 @@ interface Props {
   /**
    * The event has ended. Deleting it is then NOT a cancellation: the backend
    * sends no "event cancelled" email and runs no refunds (it happened, and an
-   * ended event with paid sales cannot be deleted at all). So the two warnings
-   * that promise those are left out - only "this is permanent" applies.
-   * Default false: callers that do not pass it are unchanged.
+   * ended event with paid sales cannot be deleted at all). So the line that
+   * promises those is left out. Default false.
    */
   isPast?: boolean;
+  /**
+   * Somebody has PAID (EventActionsBar's hasPaidSales). The backend refuses
+   * the delete (409): hard-deleting would orphan sales, payouts and invoices.
+   * The dialog then explains that instead of offering a button that fails.
+   * Default false, so a consumer that does not pass it is unchanged.
+   */
+  hasPaidSales?: boolean;
+  /** Tickets sold: one `sales` row per ticket (a ticket order is one sale per place). */
+  salesCount?: number;
+  /** Offered when sales block the delete and the event is on a shelf. */
+  onUnpublishInstead?: () => void;
   onClose: () => void;
   onConfirm: () => void;
 }
 
-export function DeleteModal({ event, isPaid, attendeeCount, isPast = false, onClose, onConfirm }: Props) {
-  const startDate = event?.startDate ? new Date(event.startDate) : null;
+const LOCK = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+);
+const PAUSE = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="10" y1="15" x2="10" y2="9" /><line x1="14" y1="15" x2="14" y2="9" /></svg>
+);
+const REFUND = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg>
+);
+
+export function DeleteModal({
+  event, isPaid, attendeeCount, isPast = false, hasPaidSales = false, salesCount, onUnpublishInstead, onClose, onConfirm,
+}: Props) {
   const t = useEventT("eventsUi.manageUi.deleteModal");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
+  const listings = activeListings(event);
+  const name = event?.name ?? "";
+
+  if (hasPaidSales) {
+    return (
+      <ActionDialog
+        tone="delete"
+        title={t("blockedTitle")}
+        subtitle={t("blockedSubtitle", { name })}
+        onClose={onClose}
+        footer={
+          <DialogButtons>
+            <DialogButton onClick={onClose}>{tc("close")}</DialogButton>
+            {onUnpublishInstead ? (
+              <DialogButton variant="warn" onClick={onUnpublishInstead}>{t("unpublishInstead")}</DialogButton>
+            ) : null}
+          </DialogButtons>
+        }
+      >
+        <DialogNote
+          tone="red"
+          icon={LOCK}
+          title={typeof salesCount === "number" && salesCount > 0 ? t("salesCount", { count: salesCount }) : t("hasSales")}
+        >
+          {t("blockedBody")}
+        </DialogNote>
+        <DialogSection label={t("insteadLabel")}>
+          {onUnpublishInstead ? (
+            <button type="button" className="emui-opt" onClick={onUnpublishInstead}>
+              <span className="emui-av" aria-hidden="true" style={{ background: "#fdf0dc", color: "#b45309" }}>{PAUSE}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14.5px] font-semibold">{t("insteadUnpublishTitle")}</span>
+                <span className="block text-[13px] leading-snug text-zinc-600">{t("insteadUnpublishBody")}</span>
+              </span>
+            </button>
+          ) : null}
+          <div className="emui-opt" style={{ cursor: "default" }}>
+            <span className="emui-av" aria-hidden="true">{REFUND}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14.5px] font-semibold">{t("insteadRefundTitle")}</span>
+              <span className="block text-[13px] leading-snug text-zinc-600">{t("insteadRefundBody")}</span>
+            </span>
+          </div>
+        </DialogSection>
+      </ActionDialog>
+    );
+  }
+
+  const lines: { key: string; strong: string; rest: string }[] = [
+    { key: "event", strong: t("goneEventStrong"), rest: t("goneEventRest") },
+  ];
+  if (listings.length > 0) {
+    lines.push({
+      key: "listings",
+      strong: t("goneListingsStrong", { count: listings.length }),
+      rest: t("goneListingsRest", { names: listings.map((l) => l.name).join(", ") }),
+    });
+  }
+  if (!isPast && attendeeCount > 0) {
+    lines.push({
+      key: "people",
+      strong: t("gonePeopleStrong", { count: attendeeCount }),
+      rest: isPaid ? t("gonePeopleRestPaid") : t("gonePeopleRest"),
+    });
+  }
 
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("title")}</h3>
-      <div className="space-y-2 mb-4">
-        <div className="rounded-lg bg-zinc-50 p-3 flex gap-3">
-          <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 bg-zinc-200">
-            {event.bannerUrl && <img src={event.bannerUrl} alt="" className="w-full h-full object-cover" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-zinc-900 truncate">{event.name}</p>
-            <p className="text-xs text-zinc-500">{startDate ? startDate.toLocaleDateString(eventDateLocale(), { weekday: "short", month: "short", day: "numeric" }) : ""}</p>
-          </div>
-        </div>
-        {!isPast && attendeeCount > 0 && (
-          <WarnCard color="amber" title={t("registeredCount", { count: attendeeCount })} subtitle={t("attendeesNotified")} />
-        )}
-        {!isPast && isPaid && (
-          <WarnCard color="blue" title={t("autoRefundsTitle")} subtitle={t("autoRefundsBody")} />
-        )}
-        <WarnCard color="red" title={t("permanentTitle")} subtitle={t("permanentBody")} />
-      </div>
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
-        <button onClick={onConfirm} className="px-4 py-2 text-[13px] font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 cursor-pointer">{t("confirm")}</button>
-      </div>
-    </ModalShell>
-  );
-}
-
-function WarnCard({ color, title, subtitle }: { color: "amber" | "blue" | "red"; title: string; subtitle: string }) {
-  const styles = {
-    amber: { bg: "bg-amber-50", icon: "text-amber-500", title: "text-amber-700", sub: "text-amber-600" },
-    blue: { bg: "bg-blue-50", icon: "text-blue-500", title: "text-blue-700", sub: "text-blue-600" },
-    red: { bg: "bg-red-50", icon: "text-red-500", title: "text-red-700", sub: "text-red-600" },
-  }[color];
-  const icons = {
-    amber: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
-    blue: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>,
-    red: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
-  }[color];
-  return (
-    <div className={`rounded-lg ${styles.bg} p-3 flex gap-3`}>
-      <div className={`${styles.icon} shrink-0 mt-0.5`}>{icons}</div>
-      <div>
-        <p className={`text-sm font-medium ${styles.title}`}>{title}</p>
-        <p className={`text-xs ${styles.sub} mt-0.5`}>{subtitle}</p>
-      </div>
-    </div>
+    <ActionDialog
+      tone="delete"
+      title={t("title")}
+      subtitle={t("permanentSubtitle")}
+      onClose={onClose}
+      footer={
+        <DialogButtons>
+          <DialogButton onClick={onClose}>{tc("cancel")}</DialogButton>
+          <DialogButton variant="danger" onClick={onConfirm}>{t("confirm")}</DialogButton>
+        </DialogButtons>
+      }
+    >
+      <DialogSection label={t("goneLabel")}>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[14px] leading-relaxed">
+          {lines.map((l) => (
+            <li key={l.key} className="flex items-start gap-3">
+              <span aria-hidden="true" className="mt-[7px] h-2 w-2 flex-none rounded-full bg-[#b42318]" />
+              <span><b className="font-semibold">{l.strong}</b> {l.rest}</span>
+            </li>
+          ))}
+        </ul>
+      </DialogSection>
+      {onUnpublishInstead && !isPast ? (
+        <DialogNote tone="amber" icon={PAUSE} title={t("onlyTakeDownTitle")}>
+          <button type="button" onClick={onUnpublishInstead} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#7c3a06] underline">
+            {t("unpublishInstead")}
+          </button>{" "}
+          {t("onlyTakeDownBody")}
+        </DialogNote>
+      ) : null}
+    </ActionDialog>
   );
 }

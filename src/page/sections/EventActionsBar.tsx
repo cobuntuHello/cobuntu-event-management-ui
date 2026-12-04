@@ -122,6 +122,8 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   useEffect(() => { loadGroupChat(); }, [loadGroupChat]);
 
   const status = getEventStatus(event, communityTag);
+  const paidSales = hasPaidSales(event, status);
+  const salesCount: number | undefined = typeof event?._count?.sales === "number" ? event._count.sales : undefined;
 
   /*
    * The Overview tab can ask for Publish (its next-step card, for an event that
@@ -165,7 +167,8 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         isPublished={isPublished}
         isEventPast={!!status.isPast}
         isEventLive={!!status.isLive}
-        hasPaidAttendees={hasPaidSales(event, status)}
+        hasPaidAttendees={paidSales}
+        salesCount={salesCount}
         onShare={() => setModal("share")}
         onEdit={() => setDrawerOpen(true)}
         onDuplicate={() => setModal("duplicate")}
@@ -205,7 +208,21 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
           isPaid={status.isPaid} attendeeCount={status.attendeeCount} missingRequirements={status.missingRequirements}
           onClose={close} onDone={saved} showToast={showToast} />
       )}
-      {modal === "delete" && <DeleteModal event={event} isPaid={status.isPaid} attendeeCount={status.attendeeCount} isPast={!!status.isPast} onClose={close} onConfirm={() => { close(); onDelete(); }} />}
+      {modal === "delete" && (
+        <DeleteModal
+          event={event}
+          isPaid={status.isPaid}
+          attendeeCount={status.attendeeCount}
+          isPast={!!status.isPast}
+          hasPaidSales={paidSales}
+          salesCount={salesCount}
+          // Offered only where Unpublish is: the event is on a shelf and this
+          // viewer may publish. An ended event cannot be unpublished.
+          onUnpublishInstead={isPublished && canPublish && !status.isPast ? () => setModal("unpublish") : undefined}
+          onClose={close}
+          onConfirm={() => { close(); onDelete(); }}
+        />
+      )}
       {modal === "duplicate" && (
         <DuplicateModal
           event={event}

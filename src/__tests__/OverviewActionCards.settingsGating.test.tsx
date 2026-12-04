@@ -62,7 +62,7 @@ describe("OverviewActionCards — Settings gating", () => {
   it("keeps every other action", () => {
     // Hiding Settings must not take Share or Delete with it.
     renderWithConfig(<OverviewActionCards {...base} canConfigureSettings={false} />);
-    expect(screen.getByText("Share Event")).toBeInTheDocument();
+    expect(screen.getByText("Share")).toBeInTheDocument();
     expect(screen.getByText(/Delete/i)).toBeInTheDocument();
   });
 

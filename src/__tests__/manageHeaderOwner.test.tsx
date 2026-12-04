@@ -206,7 +206,7 @@ describe("ManageOwnerLine", () => {
 });
 
 describe("EventManageHeader", () => {
-  it("puts the owner and relationship under the title, with no status or count", () => {
+  it("puts the owner under the title and the relationship in the Your access card, with no status or count", () => {
     render(
       <EventManageHeader
         breadcrumbs={[{ label: "Events", onClick: vi.fn() }, { label: "Welcome session" }]}
@@ -221,7 +221,10 @@ describe("EventManageHeader", () => {
     );
     const line = screen.getByTestId("manage-owner-line");
     expect(line.textContent).toContain("Finance Social Club");
-    expect(line.textContent).toContain("You manage this as a community leader");
+    expect(line.textContent).toContain("Community-owned");
+    const access = screen.getByTestId("header-access");
+    expect(access.textContent).toContain("Your access");
+    expect(access.textContent).toContain("You manage this as a community leader");
     expect(document.body.textContent).not.toMatch(/attendees|Live ·/);
   });
 });

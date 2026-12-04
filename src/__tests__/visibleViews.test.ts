@@ -19,7 +19,7 @@ const host = { hosts: [{ userId: "u1" }] };
 describe("the tab set", () => {
     it("gives a host the working tabs", () => {
         expect(visibleViews({ event: host, viewerUserId: "u1" }))
-            .toEqual(["overview", "details", "pricing", "hosts", "attendees", "agenda", "activity"]);
+            .toEqual(["overview", "communities", "details", "pricing", "hosts", "attendees", "agenda", "activity"]);
     });
 
     /*
@@ -60,7 +60,7 @@ describe("the ledger tab", () => {
 
     it("appears after details when it does", () => {
         const views = visibleViews({ event: host, viewerUserId: "u1", hasLedger: true });
-        expect(views).toEqual(["overview", "details", "pricing", "hosts", "attendees", "agenda", "ledger", "activity"]);
+        expect(views).toEqual(["overview", "communities", "details", "pricing", "hosts", "attendees", "agenda", "ledger", "activity"]);
     });
 
     /*
@@ -132,8 +132,8 @@ describe("the tab order", () => {
          * "referrals"), what they said, what happens on the day, what it
          * made, and the log of it all.
          */
-        expect(SECTION_KEYS.slice(0, 10)).toEqual([
-            "overview", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "activity",
+        expect(SECTION_KEYS.slice(0, 11)).toEqual([
+            "overview", "communities", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "activity",
         ]);
     });
 

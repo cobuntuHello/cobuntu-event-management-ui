@@ -22,7 +22,7 @@ describe("the manage tab strip", () => {
         render(<SectionsNav communityTag="c" activeView="overview" onViewChange={vi.fn()} visibleViews={allowed} />);
         const labels = screen.getAllByRole("button").map((b) => b.textContent);
         expect(labels).toEqual([
-            "Overview", "Details", "Pricing", "Hosts", "Attendees", "Affiliates", "Reviews", "Agenda", "Ledger", "Activity",
+            "Overview", "Communities", "Details", "Pricing", "Hosts", "Attendees", "Affiliates", "Reviews", "Agenda", "Ledger", "Activity",
         ]);
     });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import { ActionDialog, DialogButton, DialogButtons, DialogSection } from "./ActionDialog";
 import { useEventManagementConfig } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
@@ -53,27 +53,38 @@ export function DuplicateModal({ event, communityTag, onClose, showToast, onDupl
     }
   }
 
+  const steps = [t("nextDates"), t("nextListings"), t("nextPublish")];
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-2">{t("title")}</h3>
-      <p className="text-[13px] text-zinc-500 mb-4">
-        {t("body", { name: event.name })}
-      </p>
-      <div className="rounded-lg bg-zinc-50 p-3 mb-4">
-        <p className="text-[12px] font-medium text-zinc-600 mb-1">{t("nextHeading")}</p>
-        <ul className="text-[12px] text-zinc-500 space-y-0.5 list-disc list-inside">
-          <li>{t("nextDates")}</li>
-          <li>{t("nextListings")}</li>
-          <li>{t("nextPublish")}</li>
-        </ul>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
-        <button onClick={execute} disabled={saving}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer">
-          {saving ? t("duplicating") : t("duplicate")}
-        </button>
-      </div>
-    </ModalShell>
+    <ActionDialog
+      tone="duplicate"
+      title={t("title")}
+      subtitle={t("body", { name: event.name })}
+      onClose={onClose}
+      footer={
+        <DialogButtons>
+          <DialogButton onClick={onClose}>{tc("cancel")}</DialogButton>
+          <DialogButton variant="primary" onClick={execute} disabled={saving}>
+            {saving ? t("duplicating") : t("duplicate")}
+          </DialogButton>
+        </DialogButtons>
+      }
+    >
+      <DialogSection label={t("nextHeading")}>
+        <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {steps.map((step, i) => (
+            <li key={step} className="flex items-center gap-3 text-[14px]">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 flex-none items-center justify-center rounded-[9px] text-[13px] font-bold"
+                style={{ background: "#e0f2f6", color: "#0a5468" }}
+              >
+                {i + 1}
+              </span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      </DialogSection>
+    </ActionDialog>
   );
 }

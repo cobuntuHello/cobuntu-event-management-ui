@@ -11,10 +11,12 @@ import { HostsView } from "./views/HostsView";
 import { AgendaView } from "./views/AgendaView";
 import { AttendeesView } from "./views/AttendeesView";
 import { ListingsView } from "./views/ListingsView";
+import { CommunitiesView } from "./views/CommunitiesView";
 import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { getEventManagementConfig } from "../config";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
+import { eventHeaderMeta } from "./headerMeta";
 import { ManageAccessProvider } from "../lib/manageAccess";
 import { getEventT } from "../create-wizard/i18n";
 import type { RenderShareQr } from "../components/ShareModal";
@@ -97,7 +99,8 @@ export function visibleViews(opts: {
     // "pricing" rides with "details": same audience, same permission. Both
     // MUST be listed here as well as in the nav's SECTIONS array -- see the
     // note there.
-    "overview", "details", "pricing",
+    // Communities second: where it sells, right after how it is doing.
+    "overview", "communities", "details", "pricing",
     "hosts", "attendees",
     // Host slots (the host app passes the panel): listed HERE as well as in SECTIONS.
     ...(opts.hasReferrals ? (["referrals"] as ViewKey[]) : []),
@@ -263,8 +266,10 @@ export function EventManagePage({
         />
       );
       break;
+    // "listings" is the old key for the same view; saved links land here.
+    case "communities":
     case "listings":
-      content = <ListingsView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} />;
+      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} />;
       break;
     case "activity":
       content = <EventActivityTab event={event} communityTag={communityTag} />;
@@ -389,8 +394,26 @@ export function EventManagePage({
       endedOnly={canEdit && hasEnded && !forceModerator}
     >
       <div>
-        {header ?? (headerProps ? <EventManageHeader {...headerProps} /> : null)}
-        {!effectiveCanEdit && (
+        {/*
+          * The shared header carries the read-only explanation in its "Your
+          * access" card, and the event's when and where under the title, both
+          * filled in here so the apps need not change. A custom `header` slot
+          * knows none of this, so it still gets the standalone notice.
+          */}
+        {header ?? (headerProps ? (
+          <EventManageHeader
+            {...headerProps}
+            meta={headerProps.meta ?? eventHeaderMeta(event)}
+            access={
+              headerProps.access !== undefined
+                ? headerProps.access
+                : !effectiveCanEdit
+                  ? (hasEnded ? endedNoticeCopy() : readOnlyNoticeCopy(event, !!forceModerator))
+                  : undefined
+            }
+          />
+        ) : null)}
+        {!effectiveCanEdit && !(headerProps && !header) && (
           <ReadOnlyNotice event={event} communityTag={communityTag} isPast={hasEnded} isModerator={!!forceModerator} />
         )}
         {/* Above the tabs: every action is one tap away on every tab. */}

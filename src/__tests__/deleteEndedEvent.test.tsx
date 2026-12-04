@@ -86,9 +86,13 @@ describe("the Delete card on an ended event", () => {
     expect(actions.onDelete).toHaveBeenCalled();
   });
 
-  it("stays locked when the event had paid sales - its records are kept", () => {
+  it("stays blocked when the event had paid sales - its records are kept", () => {
+    // Blocked, not dead: it looks unavailable and opens the dialog that says
+    // why (DeleteModal hasPaidSales), which has no delete button at all.
     renderWithConfig(<OverviewActionCards {...ended} hasPaidAttendees deleteWhileReadOnly roleCan={{ delete: true }} />);
-    expect(deleteCard().disabled).toBe(true);
+    expect(deleteCard().getAttribute("aria-disabled")).toBe("true");
+    deleteCard().click();
+    expect(actions.onDelete).toHaveBeenCalled();
   });
 
   it("stays locked without the owner role", () => {
@@ -121,15 +125,16 @@ describe("the delete confirmation for an ended event", () => {
     renderWithConfig(
       <DeleteModal event={event} isPaid attendeeCount={3} isPast onClose={vi.fn()} onConfirm={vi.fn()} />,
     );
-    expect(screen.queryByText(/people are registered/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/automatic refunds/i)).not.toBeInTheDocument();
-    expect(screen.getByText("Sunset Surf & Dinner")).toBeInTheDocument();
+    expect(screen.queryByText(/registrations\./i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/told the event is cancelled/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/refunded/i)).not.toBeInTheDocument();
+    expect(screen.getByText("The event")).toBeInTheDocument();
   });
 
-  it("keeps both warnings for an upcoming event (deleting it cancels and refunds)", () => {
+  it("keeps the cancel-and-refund line for an upcoming event (deleting it cancels and refunds)", () => {
     renderWithConfig(<DeleteModal event={event} isPaid attendeeCount={3} onClose={vi.fn()} onConfirm={vi.fn()} />);
-    expect(screen.getByText(/3 people are registered/i)).toBeInTheDocument();
-    expect(screen.getByText(/automatic refunds/i)).toBeInTheDocument();
+    expect(screen.getByText("3 registrations.")).toBeInTheDocument();
+    expect(screen.getByText(/payments still held are refunded/i)).toBeInTheDocument();
   });
 });
 
