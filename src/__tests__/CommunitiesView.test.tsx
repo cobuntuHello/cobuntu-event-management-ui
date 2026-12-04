@@ -148,3 +148,15 @@ describe("loading and failure", () => {
     expect(await screen.findByText("No community sells this event yet.")).toBeInTheDocument();
   });
 });
+
+describe("the listing manager under the table", () => {
+  it("is the host app's when it passes one", async () => {
+    respond({ viewerRole: "owner", listings: [ih, sc] });
+    renderWithConfig(
+      <CommunitiesView event={event} communityTag="ih" onUpdate={vi.fn()} showToast={vi.fn()} manageSlot={<p>App listing manager</p>} />,
+    );
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Add a community or review requests" }));
+    expect(screen.getByText("App listing manager")).toBeInTheDocument();
+  });
+});
+

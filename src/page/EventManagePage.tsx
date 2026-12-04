@@ -169,6 +169,12 @@ export interface EventManagePageProps {
    * both apps the SAME breadcrumbs, icons and buttons, which is the whole
    * point — a slot per app is how the two headers diverged in the first place.
    */
+  /**
+   * The Communities tab's listing manager (under "Add a community or review
+   * requests"). The community app passes its own for a member's event.
+   * Omitted, the package's ListingsView.
+   */
+  communitiesSlot?: React.ReactNode;
   headerProps?: EventManageHeaderProps;
 
   /** Escape hatch for a genuinely app-specific header. Wins over headerProps. */
@@ -216,6 +222,7 @@ export function EventManagePage({
   onViewChange,
   headerProps,
   header,
+  communitiesSlot,
   hubs,
   viewerUserId,
   forceModerator,
@@ -236,7 +243,13 @@ export function EventManagePage({
 
   // A ?view= the viewer may not use falls back rather than rendering an empty
   // frame — URLs get shared between people with different roles.
-  const active: ViewKey = allowed.includes(view) ? view : "overview";
+  /*
+   * "listings" is the Communities tab's old key: a saved ?view=listings link,
+   * a listing page linking back, a notification, all land on Communities rather
+   * than falling through to Overview.
+   */
+  const wanted: ViewKey = view === "listings" ? "communities" : view;
+  const active: ViewKey = allowed.includes(wanted) ? wanted : "overview";
 
   const isPublished = React.useMemo(() => {
     // This community's row, not whichever came first (Premium multi-community).
@@ -266,10 +279,9 @@ export function EventManagePage({
         />
       );
       break;
-    // "listings" is the old key for the same view; saved links land here.
+    // The old "listings" key arrives here as "communities" (see `wanted`).
     case "communities":
-    case "listings":
-      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} />;
+      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} />;
       break;
     case "activity":
       content = <EventActivityTab event={event} communityTag={communityTag} />;

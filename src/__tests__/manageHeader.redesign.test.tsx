@@ -129,8 +129,11 @@ describe("the page wiring", () => {
     expect(page).toContain("(hasEnded ? endedNoticeCopy() : readOnlyNoticeCopy(event, !!forceModerator))");
     expect(page).toContain("{!effectiveCanEdit && !(headerProps && !header) && (");
   });
-  it("shows the Communities table on Communities, and on the old listings key", () => {
-    expect(page).toMatch(/case "communities":\s*case "listings":\s*content = <CommunitiesView/);
+  it("sends the old listings key to the Communities tab", () => {
+    expect(page).toContain('const wanted: ViewKey = view === "listings" ? "communities" : view;');
+  });
+  it("shows the Communities table on Communities", () => {
+    expect(page).toMatch(/case "communities":\s*content = <CommunitiesView/);
   });
 });
 

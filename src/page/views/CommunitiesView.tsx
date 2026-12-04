@@ -79,9 +79,16 @@ interface Props {
   onUpdate: () => void;
   showToast: (msg: string) => void;
   hubs?: React.ComponentProps<typeof ListingsView>["hubs"];
+  /**
+   * What "Add a community or review requests" opens. The host app's own
+   * listing manager (the community app has one for a member's event: every
+   * listing with its state, package and rate, and the communities it can still
+   * ask). Omitted, the package's ListingsView.
+   */
+  manageSlot?: React.ReactNode;
 }
 
-export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs }: Props) {
+export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs, manageSlot }: Props) {
   const t = useEventT("eventsUi.manageUi.communitiesView");
   const { apiBaseUrl, authHeaders, navigate, listingManageUrl } = useEventManagementConfig();
   const [data, setData] = React.useState<OverviewRead | null>(null);
@@ -245,7 +252,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
           </button>
           {managing && (
             <div className="mt-4">
-              <ListingsView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} />
+              {manageSlot ?? <ListingsView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} />}
             </div>
           )}
         </div>
