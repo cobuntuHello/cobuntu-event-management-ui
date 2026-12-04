@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import { ActionDialog } from "./ActionDialog";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
@@ -164,17 +164,16 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
 
   if (loading) {
     return (
-      <ModalShell onClose={onClose}>
+      <ActionDialog tone="addons" title={t("title")} onClose={onClose}>
         <p className="text-[13px] text-zinc-500">{tc("loading")}</p>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
   // ── Checkout link just created ──────────────────────────────────────
   if (checkoutUrl) {
     return (
-      <ModalShell onClose={onClose}>
-        <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("linkReadyTitle")}</h3>
+      <ActionDialog tone="addons" title={t("linkReadyTitle")} onClose={onClose}>
         <div className="rounded-lg bg-emerald-50 p-3 mb-3">
           <p className="text-sm font-medium text-emerald-700">{t("linkReadyBody")}</p>
         </div>
@@ -185,12 +184,12 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
           <p className="text-xs text-zinc-500 truncate flex-1">{checkoutUrl}</p>
           <span className="text-[12px] font-medium text-zinc-600 shrink-0">{copied ? tc("copied") : tc("copy")}</span>
         </button>
-        <div className="flex justify-end">
-          <button onClick={onClose} className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer">
+        <div className="emui-foot mt-5">
+          <button onClick={onClose} className="emui-btn emui-btn-p">
             {tc("close")}
           </button>
         </div>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
@@ -202,9 +201,7 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
   );
 
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{t("title")}</h3>
-      <p className="text-[12px] text-zinc-500 mb-3">{t("subtitle")}</p>
+    <ActionDialog tone="addons" title={t("title")} subtitle={t("subtitle")} onClose={onClose}>
 
       {locked && (
         <div className="rounded-lg bg-emerald-50 p-3 mb-3">
@@ -257,15 +254,15 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
 
       {error && <p className="text-[12px] text-red-600 mb-3">{error}</p>}
 
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">
+      <div className="emui-foot mt-5">
+        <button onClick={onClose} className="emui-btn emui-btn-s">
           {tc("close")}
         </button>
         {!locked && dirty && (
           <button
             onClick={save}
             disabled={saving}
-            className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+            className="emui-btn emui-btn-p"
           >
             {saving ? t("saving") : t("saveSelection")}
           </button>
@@ -274,12 +271,12 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
           <button
             onClick={payNow}
             disabled={paying}
-            className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+            className="emui-btn emui-btn-p"
           >
             {paying ? t("paying") : t("payNow", { amount: formatCents(unpaidCents, currency) })}
           </button>
         )}
       </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }

@@ -67,12 +67,15 @@ function mobilePreview(container: HTMLElement) {
 }
 
 describe("EventManageHeader on a phone", () => {
-    it("hides the Back/Preview row and puts Preview on the breadcrumb row", () => {
+    it("has no Back/Preview row under the title: Preview is on the breadcrumb row", () => {
         const { container, onPreview } = renderHeader();
 
         // The pair is still rendered -- it is what md+ shows -- but it is
         // display:none below md rather than stacked under the title.
-        expect(actionsRow(container)!.className).toContain("hidden md:flex");
+        // Since the redesign Preview sits on the breadcrumb row at every width
+        // (an icon on a phone, labelled from md up) and Back is the first
+        // crumb, so there is no Back/Preview row under the title at all.
+        expect(actionsRow(container)).toBeNull();
 
         // And the phone gets one icon, labelled for anyone not looking at it.
         const preview = mobilePreview(container)!;

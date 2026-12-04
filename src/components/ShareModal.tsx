@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import { ActionDialog } from "./ActionDialog";
 import { useEventT } from "../create-wizard/i18n";
 
 /**
@@ -77,11 +77,7 @@ export function ShareModal({ event, communityTag, onClose, renderQr }: Props) {
   ];
 
   return (
-    <ModalShell onClose={onClose} className="relative">
-      {/* The modal has no visible title (the event is the headline, as on the
-          profile sheet), so screen readers still hear what it is. */}
-      <h3 className="sr-only">{t("title")}</h3>
-      <CloseButton label={tc("close")} onClick={onClose} />
+    <ActionDialog tone="share" title={t("title")} subtitle={t("subtitle")} onClose={onClose}>
 
       {renderQr ? (
         /* With a code: the event over it, centred, as the profile sheet leads
@@ -123,26 +119,10 @@ export function ShareModal({ event, communityTag, onClose, renderQr }: Props) {
           {copied ? tc("copied") : tc("copy")}
         </button>
       </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }
 
-function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
-      style={{ background: FIELD_BG, color: "var(--text-color, #18181b)" }}
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18" />
-        <line x1="6" y1="6" x2="18" y2="18" />
-      </svg>
-    </button>
-  );
-}
 
 /** The event's banner, or its initial on the community colour when it has none. */
 function ItemThumb({ imageUrl, name, size }: { imageUrl?: string | null; name: string; size: number }) {

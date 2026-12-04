@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import * as React from "react";
+import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
+import { activeListings, ListingRows } from "./listingRows";
 import { useEventManagementConfig } from "../config";
 import { missingRequirementLabel } from "../page/helpers";
 import { useEventT } from "../create-wizard/i18n";
@@ -51,73 +53,91 @@ export function PublishModal({ event, communityTag, isPublished, isPaid, attende
     finally { setSaving(false); }
   }
 
+  const listings = activeListings(event);
+
   if (isPublished) {
+    /*
+     * What unpublishing does TODAY (EventLifecycleService.unpublishEvent):
+     * every ACTIVE listing goes to PAUSED, escrowed sales are refunded,
+     * attendees get a cancellation email and are removed. So the copy says
+     * exactly that. The redesign wants Unpublish to be a pause that keeps
+     * people's places; that needs the backend to change first.
+     */
     return (
-      <ModalShell onClose={onClose}>
-        <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("unpublishTitle")}</h3>
-        <div className="space-y-2 mb-4">
-          <WarningCard color="amber"
-            icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>}
-            title={t("hiddenTitle")} subtitle={t("hiddenBody")} />
-          {attendeeCount > 0 && (
-            <WarningCard color="amber"
-              icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>}
-              title={t("attendeesRegistered", { count: attendeeCount })} subtitle={t("attendeesNotified")} />
-          )}
-          {isPaid && (
-            <WarningCard color="blue"
-              icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>}
-              title={t("autoRefundsTitle")} subtitle={t("autoRefundsBody")} />
-          )}
+      <ActionDialog
+        tone="unpublish"
+        title={t("unpublishTitle")}
+        subtitle={t("unpublishSubtitle")}
+        onClose={onClose}
+        footer={
+          <DialogButtons>
+            <DialogButton onClick={onClose}>{tc("cancel")}</DialogButton>
+            <DialogButton variant="warn" onClick={execute} disabled={saving}>
+              {saving ? t("unpublishing") : t("unpublish")}
+            </DialogButton>
+          </DialogButtons>
+        }
+      >
+        {listings.length > 0 ? (
+          <DialogSection label={t("listingsLabel", { count: listings.length })}>
+            <ListingRows
+              listings={listings}
+              ownerLabel={t("ownerLabel")}
+              pill={{ text: t("pausedPill"), bg: "#fdf0dc", fg: "#7c3a06" }}
+            />
+          </DialogSection>
+        ) : null}
+        <div className={listings.length > 0 ? "mt-4" : undefined}>
+          {attendeeCount > 0 ? (
+            <DialogNote tone="red" icon={PEOPLE} title={t("peopleRemoved", { count: attendeeCount })}>
+              {t("peopleRemovedBody")}
+            </DialogNote>
+          ) : null}
+          {isPaid ? (
+            <DialogNote tone="amber" icon={TICKET} title={t("autoRefundsTitle")}>
+              {t("autoRefundsBody")}
+            </DialogNote>
+          ) : null}
+          <DialogNote tone="neutral" icon={EYE_OFF} title={t("hiddenTitle")}>
+            {t("hiddenEverywhere")}
+          </DialogNote>
         </div>
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
-          <button onClick={execute} disabled={saving}
-            className="px-4 py-2 text-[13px] font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-30 cursor-pointer">
-            {saving ? t("unpublishing") : t("unpublish")}
-          </button>
-        </div>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
+  const blocked = missingRequirements.length > 0;
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("publishTitle")}</h3>
-      {missingRequirements.length > 0 ? (
-        <div className="rounded-lg bg-red-50 p-3 mb-4">
-          <p className="text-sm font-medium text-red-600 mb-1">{t("cannotPublishYet")}</p>
-          <p className="text-xs text-red-500">{t("mustBefore", { requirements: missingRequirements.map(missingRequirementLabel).join(", ") })}</p>
-        </div>
+    <ActionDialog
+      tone="publish"
+      title={t("publishTitle")}
+      onClose={onClose}
+      footer={
+        <DialogButtons>
+          <DialogButton onClick={onClose}>{tc("cancel")}</DialogButton>
+          <DialogButton variant="primary" onClick={execute} disabled={saving || blocked}>
+            {saving ? t("publishing") : t("publish")}
+          </DialogButton>
+        </DialogButtons>
+      }
+    >
+      {blocked ? (
+        <DialogNote tone="red" icon={EYE_OFF} title={t("cannotPublishYet")}>
+          {t("mustBefore", { requirements: missingRequirements.map(missingRequirementLabel).join(", ") })}
+        </DialogNote>
       ) : (
-        <div className="rounded-lg bg-emerald-50 p-3 mb-4">
-          <p className="text-sm font-medium text-emerald-700">{t("readyTitle")}</p>
-          <p className="text-xs text-emerald-600 mt-0.5">{t("readyBody")}</p>
-        </div>
+        <DialogNote tone="green" icon={EYE} title={t("readyTitle")}>
+          {t("readyBody")}
+        </DialogNote>
       )}
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
-        <button onClick={execute} disabled={saving || missingRequirements.length > 0}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer">
-          {saving ? t("publishing") : t("publish")}
-        </button>
-      </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }
 
-function WarningCard({ color, icon, title, subtitle }: { color: "amber" | "blue" | "red"; icon: React.ReactNode; title: string; subtitle: string }) {
-  const bg = color === "amber" ? "bg-amber-50" : color === "blue" ? "bg-blue-50" : "bg-red-50";
-  const iconColor = color === "amber" ? "text-amber-500" : color === "blue" ? "text-blue-500" : "text-red-500";
-  const titleColor = color === "amber" ? "text-amber-700" : color === "blue" ? "text-blue-700" : "text-red-700";
-  const subColor = color === "amber" ? "text-amber-600" : color === "blue" ? "text-blue-600" : "text-red-600";
-  return (
-    <div className={`rounded-lg ${bg} p-3 flex gap-3`}>
-      <div className={`${iconColor} shrink-0 mt-0.5`}>{icon}</div>
-      <div>
-        <p className={`text-sm font-medium ${titleColor}`}>{title}</p>
-        <p className={`text-xs ${subColor} mt-0.5`}>{subtitle}</p>
-      </div>
-    </div>
-  );
-}
+const svg = (children: React.ReactNode) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+);
+const PEOPLE = svg(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></>);
+const TICKET = svg(<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />);
+const EYE = svg(<><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>);
+const EYE_OFF = svg(<><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></>);

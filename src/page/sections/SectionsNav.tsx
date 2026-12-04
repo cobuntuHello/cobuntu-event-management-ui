@@ -13,7 +13,7 @@ import { useEventT, type NamespacedT } from "../../create-wizard/i18n";
 // keyboard-style event-update broadcasts have low pickup vs members
 // already in WhatsApp groups, so we're betting on integrating with
 // where the conversation already lives.
-export type ViewKey = "overview" | "ledger" | "details" | "pricing" | "hosts" | "referrals" | "listings" | "agenda" | "attendees" | "reviews" | "activity" | "updates";
+export type ViewKey = "overview" | "communities" | "ledger" | "details" | "pricing" | "hosts" | "referrals" | "listings" | "agenda" | "attendees" | "reviews" | "activity" | "updates";
 
 interface Section {
   label: string;
@@ -40,6 +40,16 @@ interface Props {
 
 const SECTIONS: Section[] = [
   { label: "Overview", key: "overview" },
+  /*
+   * COMMUNITIES IS SECOND (feat/manage-page-redesign).
+   *
+   * Every community that sells this event, with its own numbers and terms.
+   * It replaces both the Listings tab and the listing sections Overview used
+   * to carry: one place, right after the dashboard, because "where is this
+   * selling, and how well" is the next question after "how is it doing".
+   * The old "listings" key still resolves, so ?view=listings links land here.
+   */
+  { label: "Communities", key: "communities" },
   /*
    * Details is where the editing went.
    *
@@ -120,16 +130,14 @@ const SECTIONS: Section[] = [
 ];
 
 /**
- * Persistent horizontal sub-nav for the event manage area. Single absolutely-
- * positioned underline span animates between active tabs (Tailwind transition,
- * no framer-motion). On `prefers-reduced-motion: reduce` the transition is
- * skipped.
+ * Persistent horizontal sub-nav for the event manage area. The active tab is a
+ * pill in the community's colour; the strip scrolls sideways on a phone, with
+ * a fade on whichever end has more behind it.
  */
 export function SectionsNav({ communityTag: _communityTag, activeView, onViewChange, visibleViews }: Props) {
   const t = useEventT("eventsUi.manageUi.sectionsNav");
   const tabRefs = useRef<Map<ViewKey, HTMLButtonElement | null>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
   /*
    * Which ends have more strip behind them. Drives the fades below.
@@ -144,8 +152,6 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
     const c = containerRef.current;
     if (!c) return;
 
-    const node = tabRefs.current.get(activeView);
-    if (node) setIndicator({ left: node.offsetLeft - c.scrollLeft, width: node.offsetWidth });
 
     /*
      * The 1px slack is not superstition: scrollLeft is fractional under a
@@ -199,10 +205,10 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
      * hidden: a visible one on a phone is a desktop widget rendered at the
      * wrong size, and the fade is the affordance that replaces it.
      */
-    <div className="relative -mx-1 mb-6 border-b border-zinc-200">
+    <div className="relative -mx-1 mb-6 border-b-2 border-[#efe6dd]">
       <div
         ref={containerRef}
-        className="relative flex items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative flex items-center gap-1 overflow-x-auto px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
       {SECTIONS.filter((s) => !visibleViews || visibleViews.includes(s.key)).map((s) => {
         const active = s.key === activeView;
@@ -215,12 +221,18 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
             disabled={disabled}
             aria-disabled={disabled || undefined}
             title={disabled ? t("comingSoon") : undefined}
-            className={`relative inline-flex items-center px-3 py-3 text-[14px] whitespace-nowrap transition-colors ${
+            aria-current={active ? "page" : undefined}
+            /*
+             * The active tab is a pill in the community's colour, the wizard v2
+             * look: a wash behind it and the darker shade of the brand for text.
+             * 44px tall, the touch target, at every width.
+             */
+            className={`relative inline-flex min-h-11 items-center rounded-xl px-3.5 text-[14px] whitespace-nowrap transition-colors ${
               disabled
                 ? "text-zinc-300 cursor-not-allowed"
                 : active
-                  ? "text-zinc-900 font-medium cursor-pointer"
-                  : "text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                  ? "font-bold cursor-pointer bg-[color-mix(in_srgb,var(--brand-color,#cc8450)_10%,#fff)] text-[color-mix(in_srgb,var(--brand-color,#cc8450)_78%,#000)]"
+                  : "font-medium text-zinc-600 hover:bg-[#f6efe8] hover:text-zinc-900 cursor-pointer"
             }`}
           >
             {sectionLabel(t, s.key)}
@@ -228,14 +240,6 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
         );
       })}
 
-      {/* Sliding underline */}
-      {indicator && (
-        <span
-          aria-hidden
-          className="absolute bottom-0 h-[2px] bg-zinc-900 transition-all duration-300 ease-out motion-reduce:transition-none"
-          style={{ left: indicator.left, width: indicator.width }}
-        />
-      )}
       </div>
 
       {/*
@@ -271,6 +275,7 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
 function sectionLabel(t: NamespacedT, key: ViewKey): string {
   switch (key) {
     case "overview": return t("overview");
+    case "communities": return t("communities");
     case "ledger": return t("ledger");
     case "details": return t("details");
     case "pricing": return t("pricing");

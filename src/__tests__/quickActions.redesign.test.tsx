@@ -1,0 +1,158 @@
+/**
+ * The quick actions and their dialogs, redesigned (feat/manage-page-redesign).
+ *
+ * - Each action has its own colour, repeated on its dialog's badge.
+ * - Delete, when paid sales block it, looks unavailable but opens a dialog
+ *   that explains why and offers Unpublish; it never deletes.
+ * - Unpublish names the communities whose listing comes off and says, truthfully,
+ *   what happens to attendees today.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithConfig } from "./test-utils";
+import { OverviewActionCards } from "../page/sections/OverviewActionCards";
+import { EventActionsBar } from "../page/sections/EventActionsBar";
+import { PublishModal } from "../components/PublishModal";
+import { DuplicateModal } from "../components/DuplicateModal";
+import { ACTION_TONES } from "../page/sections/actionTones";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+}));
+
+const actions = () => ({
+  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
+  onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
+});
+const base = { isPublished: true, isEventPast: false, isEventLive: false, hasPaidAttendees: false, groupChatExists: false };
+const tile = (key: string) => document.querySelector(`[data-action="${key}"]`) as HTMLButtonElement;
+
+beforeEach(() => {
+  global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => null }) as any;
+});
+
+describe("each action has its own colour", () => {
+  it("hands its tone to the tile", () => {
+    renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
+    const expected: Record<string, string> = {
+      share: ACTION_TONES.share.fg, settings: ACTION_TONES.settings.fg, chat: ACTION_TONES.chat.fg,
+      duplicate: ACTION_TONES.duplicate.fg, privateHire: ACTION_TONES.privateHire.fg, addons: ACTION_TONES.addons.fg,
+      publish: ACTION_TONES.unpublish.fg, delete: ACTION_TONES.delete.fg,
+    };
+    for (const [key, fg] of Object.entries(expected)) {
+      expect(tile(key).style.getPropertyValue("--act-fg")).toBe(fg);
+    }
+  });
+
+  it("uses short labels", () => {
+    renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
+    for (const label of ["Share", "Settings", "Group chat", "Duplicate", "Private hire", "Add-ons", "Unpublish", "Delete"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+
+  it("the Publish tile takes the publish tone on an unpublished event", () => {
+    renderWithConfig(<OverviewActionCards {...base} isPublished={false} {...actions()} />);
+    expect(tile("publish").textContent).toBe("Publish");
+    expect(tile("publish").style.getPropertyValue("--act-fg")).toBe(ACTION_TONES.publish.fg);
+  });
+});
+
+describe("Delete blocked by paid sales", () => {
+  it("looks unavailable, says why, and still opens its dialog", () => {
+    const a = actions();
+    renderWithConfig(<OverviewActionCards {...base} hasPaidAttendees salesCount={3} {...a} />);
+    const del = tile("delete");
+    expect(del.disabled).toBe(false);
+    expect(del.getAttribute("aria-disabled")).toBe("true");
+    expect(del.title).toBe("Can't delete: 3 tickets sold");
+    expect(del).toHaveAccessibleName("Delete. Can't delete: 3 tickets sold");
+    del.click();
+    expect(a.onDelete).toHaveBeenCalled();
+  });
+
+  it("is plainly disabled, with nothing to explain, while the event is live", () => {
+    renderWithConfig(<OverviewActionCards {...base} isEventLive hasPaidAttendees {...actions()} />);
+    expect(tile("delete").disabled).toBe(true);
+    expect(tile("delete").getAttribute("aria-disabled")).toBeNull();
+  });
+});
+
+describe("the manage page flow", () => {
+  const event = {
+    id: "e1", name: "Founders Breakfast", slug: "founders-breakfast",
+    startDate: "2099-12-13T09:00:00Z", endDate: "2099-12-13T11:00:00Z",
+    price: 20, attendees: [{ id: "a1" }, { id: "a2" }],
+    _count: { sales: 2 },
+    communityId: "c-ih",
+    communities: [
+      { communityId: "c-ih", status: "ACTIVE", community: { name: "Impact Hub Lisboa" } },
+      { communityId: "c-sc", status: "ACTIVE", community: { name: "Surf Club Ericeira" } },
+    ],
+  };
+  const bar = () => (
+    <EventActionsBar event={event} communityTag="ih" isPublished onUpdate={vi.fn()} onDelete={vi.fn()} showToast={vi.fn()} />
+  );
+
+  it("a blocked Delete explains, then hands over to Unpublish", async () => {
+    const user = userEvent.setup();
+    renderWithConfig(bar());
+    await user.click(tile("delete"));
+    const blocked = await screen.findByRole("dialog");
+    expect(within(blocked).getByText("This event can't be deleted")).toBeInTheDocument();
+    expect(within(blocked).getByText("2 tickets have been sold")).toBeInTheDocument();
+    expect(within(blocked).queryByRole("button", { name: /delete event/i })).toBeNull();
+
+    await user.click(within(blocked).getByRole("button", { name: "Unpublish instead" }));
+    const unpublish = await screen.findByRole("dialog");
+    expect(within(unpublish).getByText("Unpublish event")).toBeInTheDocument();
+    expect(within(unpublish).getByText("Surf Club Ericeira")).toBeInTheDocument();
+  });
+});
+
+describe("the Unpublish dialog", () => {
+  const event = {
+    id: "e1", name: "Founders Breakfast", communityId: "c-ih",
+    communities: [
+      { communityId: "c-sc", status: "ACTIVE", community: { name: "Surf Club Ericeira" } },
+      { communityId: "c-ih", status: "ACTIVE", community: { name: "Impact Hub Lisboa" } },
+      { communityId: "c-np", status: "PENDING", community: { name: "Nomad House Porto" } },
+    ],
+  };
+  const open = (over: Record<string, unknown> = {}) =>
+    renderWithConfig(
+      <PublishModal event={event} communityTag="ih" isPublished isPaid={false} attendeeCount={0}
+        missingRequirements={[]} onClose={vi.fn()} onDone={vi.fn()} showToast={vi.fn()} {...over} />,
+    );
+
+  it("lists the active listings that come off, the owner first", () => {
+    open();
+    expect(screen.getByText("Comes off all 2 listings")).toBeInTheDocument();
+    const names = screen.getAllByText(/Impact Hub Lisboa|Surf Club Ericeira/).map((n) => n.textContent);
+    expect(names).toEqual(["Impact Hub Lisboa", "Surf Club Ericeira"]);
+    expect(screen.getByText("Owner")).toBeInTheDocument();
+    expect(screen.getAllByText("Paused")).toHaveLength(2);
+    expect(screen.queryByText("Nomad House Porto")).toBeNull();
+  });
+
+  it("says what happens to the people who registered (today: they lose their place)", () => {
+    open({ attendeeCount: 151, isPaid: true });
+    expect(screen.getByText("151 people lose their place")).toBeInTheDocument();
+    expect(screen.getByText("Automatic refunds")).toBeInTheDocument();
+  });
+
+  it("is painted in the unpublish tone", () => {
+    open();
+    expect(screen.getByRole("dialog").className).toContain("emui-act-unpublish");
+  });
+});
+
+describe("the dialogs share one chrome", () => {
+  it("Duplicate opens in its own tone with the wizard's buttons", () => {
+    renderWithConfig(<DuplicateModal event={{ id: "e1", name: "Founders Breakfast" }} communityTag="ih" onClose={vi.fn()} showToast={vi.fn()} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("emui-act-duplicate");
+    expect(within(dialog).getByRole("button", { name: "Duplicate" }).className).toContain("emui-btn-p");
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import { ActionDialog } from "./ActionDialog";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { searchPeople, minQueryLength, type PersonSearchResult } from "@cobuntu/management-ui-shared";
@@ -203,17 +203,16 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
 
   if (loading) {
     return (
-      <ModalShell onClose={onClose}>
+      <ActionDialog tone="privateHire" title={t("statusTitle")} onClose={onClose}>
         <p className="text-[13px] text-zinc-500">{tc("loading")}</p>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
   // ── Checkout link just created ──────────────────────────────────────
   if (checkoutUrl) {
     return (
-      <ModalShell onClose={onClose}>
-        <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("linkReadyTitle")}</h3>
+      <ActionDialog tone="privateHire" title={t("linkReadyTitle")} onClose={onClose}>
         <div className="rounded-lg bg-emerald-50 p-3 mb-3">
           <p className="text-sm font-medium text-emerald-700">{t("linkReadyBody")}</p>
         </div>
@@ -224,12 +223,12 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
           <p className="text-xs text-zinc-500 truncate flex-1">{checkoutUrl}</p>
           <span className="text-[12px] font-medium text-zinc-600 shrink-0">{copied ? tc("copied") : tc("copy")}</span>
         </button>
-        <div className="flex justify-end">
-          <button onClick={onClose} className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer">
+        <div className="emui-foot mt-5">
+          <button onClick={onClose} className="emui-btn emui-btn-p">
             {tc("close")}
           </button>
         </div>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
@@ -245,8 +244,7 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
     })();
 
     return (
-      <ModalShell onClose={onClose}>
-        <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("startTitle")}</h3>
+      <ActionDialog tone="privateHire" title={t("startTitle")} subtitle={t("startSubtitle")} onClose={onClose}>
 
         <label className="block text-[12px] font-medium text-zinc-700 mb-1">{t("renterLabel")}</label>
         {renter ? (
@@ -316,25 +314,24 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
 
         {error && <p className="text-[12px] text-red-600 mb-3">{error}</p>}
 
-        <div className="flex justify-end gap-2 mt-2">
-          <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
+        <div className="emui-foot mt-5">
+          <button onClick={onClose} className="emui-btn emui-btn-s">{tc("cancel")}</button>
           <button
             onClick={startBooking}
             disabled={submitting || !renter || !renterEmail.trim() || !totalAmount}
-            className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+            className="emui-btn emui-btn-p"
           >
             {submitting ? t("starting") : t("createLink")}
           </button>
         </div>
-      </ModalShell>
+      </ActionDialog>
     );
   }
 
   // ── Booking exists: status + the next action, if any ───────────────
   const b = booking;
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-3">{t("statusTitle")}</h3>
+    <ActionDialog tone="privateHire" title={t("statusTitle")} onClose={onClose}>
 
       <div className="space-y-1.5 mb-4 text-[13px]">
         <div className="flex justify-between"><span className="text-zinc-500">{t("renterLabel")}</span><span className="text-zinc-900 font-medium">{b.bookedByUser?.name || b.bookedByUser?.usertag}</span></div>
@@ -388,18 +385,18 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
 
       {error && <p className="text-[12px] text-red-600 mb-3">{error}</p>}
 
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("close")}</button>
+      <div className="emui-foot mt-5">
+        <button onClick={onClose} className="emui-btn emui-btn-s">{tc("close")}</button>
         {b.status === "DEPOSIT_PAID" && (
           <button
             onClick={chargeFinalInvoice}
             disabled={charging}
-            className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+            className="emui-btn emui-btn-p"
           >
             {charging ? t("charging") : t("chargeFinalInvoice")}
           </button>
         )}
       </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }

@@ -37,22 +37,24 @@ describe("the actions sit above the tabs", () => {
   });
 });
 
-describe("the cards are one side-scrolling row", () => {
+describe("the cards are two groups, every action visible", () => {
   const props = {
     isPublished: true, isEventPast: false, isEventLive: false, hasPaidAttendees: false, groupChatExists: false,
     onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
     onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
   };
-  it("scrolls sideways instead of wrapping to a second row", () => {
-    const { container } = renderWithConfig(<OverviewActionCards {...props} />);
-    const row = container.querySelector("[data-edge-left]") as HTMLElement;
-    expect(row.className).toContain("overflow-x-auto");
-    expect(row.className).not.toContain("grid");
-    expect(screen.getAllByRole("button").length).toBeGreaterThan(5);
+  it("puts the everyday actions first and the two that take it down after", () => {
+    renderWithConfig(<OverviewActionCards {...props} />);
+    const [everyday, takeDown] = screen.getAllByRole("group");
+    expect(everyday).toHaveAccessibleName("Everyday");
+    expect(takeDown).toHaveAccessibleName("Take it down");
+    expect(takeDown.textContent).toBe("UnpublishDelete");
+    expect(everyday.querySelectorAll("button")).toHaveLength(6);
   });
-  it("starts with no left fade (nothing is scrolled off yet)", () => {
-    const { container } = renderWithConfig(<OverviewActionCards {...props} />);
-    expect((container.querySelector("[data-edge-left]") as HTMLElement).dataset.edgeLeft).toBe("false");
+  it("no longer hides actions behind scroll arrows", () => {
+    renderWithConfig(<OverviewActionCards {...props} />);
+    expect(screen.queryByRole("button", { name: /show more actions/i })).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(8);
   });
 });
 

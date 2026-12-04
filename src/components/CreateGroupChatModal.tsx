@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ModalShell } from "../ui/modal-shell";
+import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
 import { useEventManagementConfig } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
@@ -75,57 +75,49 @@ export function CreateGroupChatModal({
     }
   }
 
+  const option = (on: boolean, title: string, body: string, pick: () => void) => (
+    <button type="button" role="radio" aria-checked={on} className="emui-opt" onClick={pick}>
+      <span className="emui-dot" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14.5px] font-semibold">{title}</span>
+        <span className="block text-[13px] leading-snug text-zinc-600">{body}</span>
+      </span>
+    </button>
+  );
   return (
-    <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-2">{t("title")}</h3>
-      <p className="text-[13px] text-zinc-500 mb-4">
-        {t("body", { name: event.name || t("thisEvent") })}
-      </p>
-
-      <div className="rounded-lg border border-zinc-200 divide-y divide-zinc-100 mb-4">
-        <button
-          type="button"
-          onClick={() => setAnnounceOnly(false)}
-          className="w-full flex items-start gap-3 p-3 text-left hover:bg-zinc-50 cursor-pointer"
-        >
-          <span className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${!announceOnly ? "border-zinc-900" : "border-zinc-300"}`}>
-            {!announceOnly && <span className="w-2 h-2 rounded-full bg-zinc-900" />}
-          </span>
-          <span>
-            <span className="block text-[13px] font-medium text-zinc-900">{t("openTitle")}</span>
-            <span className="block text-[12px] text-zinc-500">{t("openBody")}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setAnnounceOnly(true)}
-          className="w-full flex items-start gap-3 p-3 text-left hover:bg-zinc-50 cursor-pointer"
-        >
-          <span className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${announceOnly ? "border-zinc-900" : "border-zinc-300"}`}>
-            {announceOnly && <span className="w-2 h-2 rounded-full bg-zinc-900" />}
-          </span>
-          <span>
-            <span className="block text-[13px] font-medium text-zinc-900">{t("announceTitle")}</span>
-            <span className="block text-[12px] text-zinc-500">{t("announceBody")}</span>
-          </span>
-        </button>
-      </div>
-
+    <ActionDialog
+      tone="chat"
+      title={t("title")}
+      subtitle={t("body", { name: event.name || t("thisEvent") })}
+      onClose={onClose}
+      footer={
+        <DialogButtons>
+          <DialogButton onClick={onClose}>{tc("cancel")}</DialogButton>
+          <DialogButton variant="primary" onClick={execute} disabled={saving}>
+            {saving ? t("creating") : t("title")}
+          </DialogButton>
+        </DialogButtons>
+      }
+    >
+      <DialogSection label={t("whoCanPost")}>
+        <div role="radiogroup" aria-label={t("whoCanPost")}>
+          {option(!announceOnly, t("openTitle"), t("openBody"), () => setAnnounceOnly(false))}
+          {option(announceOnly, t("announceTitle"), t("announceBody"), () => setAnnounceOnly(true))}
+        </div>
+      </DialogSection>
       {isLarge && (
-        <div className="rounded-lg bg-amber-50 border border-amber-100 p-3 mb-4">
-          <p className="text-[12px] text-amber-800">
+        <div className="mt-4">
+          <DialogNote
+            tone="green"
+            icon={
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+            }
+            title={t("largeTitle", { count: attendeeCount?.toLocaleString() ?? "" })}
+          >
             {t("largeNotice", { count: attendeeCount?.toLocaleString() ?? "" })}
-          </p>
+          </DialogNote>
         </div>
       )}
-
-      <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
-        <button onClick={execute} disabled={saving}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer">
-          {saving ? t("creating") : t("title")}
-        </button>
-      </div>
-    </ModalShell>
+    </ActionDialog>
   );
 }

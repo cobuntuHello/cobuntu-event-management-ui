@@ -24,7 +24,7 @@ const button = (name: RegExp) => screen.getByRole("button", { name }) as HTMLBut
 describe("OverviewActionCards read-only", () => {
   it("disables everything that writes, and keeps Share and Duplicate", () => {
     renderWithConfig(<OverviewActionCards {...cardsBase} readOnly />);
-    for (const name of [/settings/i, /create group/i, /private hire/i, /add-ons|addons/i, /unpublish/i, /delete/i]) {
+    for (const name of [/settings/i, /group chat/i, /private hire/i, /add-ons|addons/i, /unpublish/i, /delete/i]) {
       expect(button(name).disabled).toBe(true);
     }
     expect(button(/share/i).disabled).toBe(false);

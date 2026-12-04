@@ -96,6 +96,14 @@ export interface EventManagementConfig {
   memberProfileUrl?: (usertag: string) => string;
 
   /**
+   * Where one listing of this event is managed (its terms, requests,
+   * accept/decline): the Communities tab's rows open it. The community app
+   * has `/events/:slug/manage/listing/:listingId`; the admin app may have
+   * none. Omitted (or null for a row), the row is not a link.
+   */
+  listingManageUrl?: (p: { eventId: string; eventSlug: string | null; listingId: string; communityTag: string }) => string | null;
+
+  /**
    * Component slot for rendering user avatars. Each app has its own
    * style (admin uses a seeded-persona fallback; community-app may use
    * a different placeholder). Defaults to a minimal initials fallback

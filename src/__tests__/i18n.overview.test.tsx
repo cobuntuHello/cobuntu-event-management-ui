@@ -46,7 +46,7 @@ describe("with a host translator", () => {
       { config: { t: hostT } },
     );
     expect(screen.getByText("PT:eventsUi.manageUi.deleteModal.title")).toBeInTheDocument();
-    expect(screen.getByText("PT:eventsUi.manageUi.deleteModal.registeredCount:3")).toBeInTheDocument();
+    expect(screen.getByText("PT:eventsUi.manageUi.deleteModal.gonePeopleStrong:3")).toBeInTheDocument();
     expect(screen.getByText("PT:eventsUi.manageUi.overviewCommon.cancel")).toBeInTheDocument();
     expect(screen.queryByText("Delete event")).not.toBeInTheDocument();
   });
@@ -59,9 +59,9 @@ describe("with a host translator", () => {
       </>,
       { config: { t: hostT } },
     );
-    expect(screen.getByText("PT:eventsUi.manageUi.overviewActionCards.share")).toBeInTheDocument();
+    expect(screen.getByText("PT:eventsUi.manageUi.quickActions.share")).toBeInTheDocument();
     expect(screen.getByText("PT:eventsUi.manageUi.sectionsNav.overview")).toBeInTheDocument();
-    expect(screen.queryByText("Share Event")).not.toBeInTheDocument();
+    expect(screen.queryByText("Share")).not.toBeInTheDocument();
   });
 
   it("PublishModal translates the publish requirements it lists", () => {
@@ -97,8 +97,8 @@ describe("without a host translator", () => {
       </>,
     );
     expect(screen.getByText("Delete event")).toBeInTheDocument();
-    expect(screen.getByText("1 person is registered")).toBeInTheDocument();
-    expect(screen.getByText("Share Event")).toBeInTheDocument();
+    expect(screen.getByText("1 registration.")).toBeInTheDocument();
+    expect(screen.getByText("Share")).toBeInTheDocument();
     expect(screen.getByText("Overview")).toBeInTheDocument();
   });
 
@@ -106,7 +106,7 @@ describe("without a host translator", () => {
     renderWithConfig(
       <DeleteModal event={event} isPaid={false} attendeeCount={4} onClose={vi.fn()} onConfirm={vi.fn()} />,
     );
-    expect(screen.getByText("4 people are registered")).toBeInTheDocument();
+    expect(screen.getByText("4 registrations.")).toBeInTheDocument();
   });
 
   it("every overview message is a non-empty string", () => {

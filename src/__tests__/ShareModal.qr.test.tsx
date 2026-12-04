@@ -73,7 +73,7 @@ describe("the manage page threads renderShareQr to the Share modal", () => {
     const renderQr = qrSlot();
     renderWithConfig(bar(renderQr));
     expect(screen.queryByTestId("qr-row")).toBeNull();
-    await user.click(screen.getByRole("button", { name: /share event/i }));
+    await user.click(screen.getByRole("button", { name: /^share$/i }));
     expect(await screen.findByTestId("qr-row")).toHaveTextContent(URL_SHARED);
     expect(renderQr.mock.calls[0][0]).toMatchObject({ url: URL_SHARED, name: "Summer Mixer" });
   });
@@ -82,7 +82,7 @@ describe("the manage page threads renderShareQr to the Share modal", () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => null }) as any;
     const user = userEvent.setup();
     renderWithConfig(bar());
-    await user.click(screen.getByRole("button", { name: /share event/i }));
+    await user.click(screen.getByRole("button", { name: /^share$/i }));
     expect(await screen.findByText(URL_SHARED)).toBeInTheDocument();
     expect(screen.queryByTestId("qr-row")).toBeNull();
   });
