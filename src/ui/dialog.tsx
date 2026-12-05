@@ -25,6 +25,24 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * T-476: holds the shared page lock while it is mounted. It sits INSIDE
+ * Radix's Content, which mounts only while the dialog is open.
+ *
+ * DialogContent itself is NOT a sign the dialog is open: a caller writes
+ * `<Dialog open={x}><DialogContent>…</DialogContent></Dialog>`, and React runs
+ * DialogContent (and its hooks) on every render whether x is true or false;
+ * only Radix's Portal/Content skip their children while closed. The lock used
+ * to be taken up there (T-450), so every CLOSED dialog on a page pinned the
+ * body: the event create wizard holds two (the ticket and capacity windows),
+ * and its steps could not scroll at all (5 Dec 2026, every community).
+ * Same fix as product-management-ui's dialog.
+ */
+function PageScrollLock() {
+  useScrollLock(true);
+  return null;
+}
+
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
@@ -71,8 +89,7 @@ const DialogContent = React.forwardRef<
   // lock misses iOS Safari's rubber-band scroll of the page under the overlay;
   // the shared lock pins the body at its offset, and it is ref-counted with
   // every other window, so a dialog over a wizard popup keeps both locked.
-  // Content only mounts while open, so "true" is the open state.
-  useScrollLock(true);
+  // Taken by <PageScrollLock /> inside the Content, never here (T-476).
   return (
   <DialogPortal container={portalContainer ?? undefined}>
     <DialogOverlay />
@@ -109,6 +126,7 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
+      <PageScrollLock />
       {children}
       {/*
         Top-right close.
