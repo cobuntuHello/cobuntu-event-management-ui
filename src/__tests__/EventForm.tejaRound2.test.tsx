@@ -1,4 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EventForm } from "../components/EventForm";
@@ -200,5 +202,14 @@ describe("the ticket editor reads the presets from context", () => {
     renderWithConfig(<BasicsStep t={TIER} onUpdate={onUpdate} communityTag="c-1" draftMode />);
     await user.click(screen.getByRole("button", { name: "Pay what you want" }));
     expect(onUpdate).toHaveBeenLastCalledWith({ priceMode: "pwyw" });
+  });
+});
+
+describe("the prebuilt event-wizard.css (TEJÁ has no Tailwind of its own)", () => {
+  it("styles the price box and the capacity row", () => {
+    const css = readFileSync(join(__dirname, "../../dist/event-wizard.css"), "utf8");
+    for (const cls of ["pr-\\[156px\\]", "right-10", "top-1\\.5", "w-\\[116px\\]", "w-\\[92px\\]", "border-amber-300", "focus-within\\:ring-2", "focus-within\\:ring-zinc-900\\/15", "min-h-\\[44px\\]", "bg-emerald-100"]) {
+      expect(css, cls).toContain(`.cbt-event-wizard .${cls}`);
+    }
   });
 });
