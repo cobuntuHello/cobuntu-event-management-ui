@@ -26,8 +26,9 @@ import { PriceEditModal } from "./PriceEditModal";
 import type { MemberPricingScope } from "./MemberPricingSection";
 import type { DraftTier, DonationDraft } from "./PriceEditModal/types";
 import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
-import { blankTier, blankDonation, formSummary, tierFormMode } from "./PriceEditModal/helpers";
+import { blankTier, blankDonation, formSummary, getSymbol, tierFormMode } from "./PriceEditModal/helpers";
 import { DonationsField } from "./PriceEditModal/DonationsField";
+import { PresetPricesContext, presetAmount, isPresetAmount, type PresetPrices, type QuickTier } from "./PriceEditModal/presets";
 // `StripeRequiredWarning` deliberately not imported — see openTierModal for
 // why configuring a price is the wrong moment to check a payment account.
 // `useStripeStatus` IS imported now (it wasn't before this file's preset
@@ -435,6 +436,23 @@ interface EventFormProps {
    */
   eventWideRows?: boolean;
   /**
+   * TEJÁ 0.109.5: a price box on each ticket card of the pricing step, so a
+   * host sets the price without opening the ticket. Off by default (the card
+   * says "Price needed" and the price lives in the ticket editor).
+   */
+  inlineTierPrice?: boolean;
+  /**
+   * TEJÁ 0.109.5: suggested prices a ticket starts with (see PresetPrices).
+   * Unset by default: a paid ticket starts blank and the host types a price.
+   */
+  presetPrices?: PresetPrices;
+  /**
+   * TEJÁ 0.109.5: one-tap tickets beside "Add ticket tier" while Paid entry
+   * is picked, e.g. Early bird at €7. Each opens the ticket editor filled
+   * in, so the host can still set its sales end. Unset by default.
+   */
+  quickTiers?: QuickTier[];
+  /**
    * The create wizard has a "Member prices" step of its own (the shared
    * resolveCreateSteps' `withMembersStep`). On: `page="members"` renders it,
    * and the two older ways in step aside so there is ONE place to set a member
@@ -483,7 +501,7 @@ export type { EventFormProps };
 
 // ─── Component ─────────────────────────────────────────────────
 
-export function EventForm({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", memberPricesStep = false, stripeStatusOverride, houseRefundBands, houseRefundTitle, eventWideRows = false }: EventFormProps) {
+export function EventForm({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", memberPricesStep = false, stripeStatusOverride, houseRefundBands, houseRefundTitle, eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers }: EventFormProps) {
   // Which part of the form this render shows. Default "all" → all true, so the
   // one-page consumers (manage/edit drawer, admin single-page) are unchanged.
   // The wizard splits across pages: "listing", "commerce" (tickets + donations +
@@ -948,14 +966,18 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
    */
   const [pendingNewTier, setPendingNewTier] = useState<TierItem | null>(null);
 
-  function addAndEditTier() {
+  function addAndEditTier(seed?: QuickTier) {
     // Named by position rather than left blank, so a second tier reads
     // "Tier 2" instead of another "Unnamed tier" (matches products).
     const live = tiers.filter((t) => t.name.trim()).length;
+    // With suggested prices (TEJÁ), a ticket added under Paid entry starts at
+    // the house price instead of blank; a quick tier brings its own.
+    const startPrice = seed ? presetAmount(seed.price)
+      : presetPrices?.paid !== undefined && selectedPreset === "paid" ? presetAmount(presetPrices.paid) : "";
     const nt: TierItem = {
       localId: crypto.randomUUID(),
-      name: live === 0 ? tf("tierStandard") : tf("tierNumbered", { n: live + 1 }),
-      description: "", price: "", currency: "EUR",
+      name: seed ? seed.name : live === 0 ? tf("tierStandard") : tf("tierNumbered", { n: live + 1 }),
+      description: "", price: startPrice, currency: "EUR",
       capacity: "", isRecurring: false, recurringInterval: "monthly",
       publishedAt: new Date().toISOString(),
     };
@@ -1208,9 +1230,12 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
       // naturally prompts for a number instead of silently charging €10 (or
       // whatever a made-up default would be) for something the host never
       // typed.
+      // The exception is a host app's suggested price (presetPrices, TEJÁ):
+      // a published house price the host sees on the card and can change.
+      const start = presetAmount(presetPrices?.paid);
       setTiers((ts) => ts.map((t) => {
         const p = parseFloat(t.price || "0");
-        return !Number.isNaN(p) && p > 0 ? t : { ...t, price: "" };
+        return !Number.isNaN(p) && p > 0 ? t : { ...t, price: start };
       }));
       setDonation((d) => ({ ...d, enabled: false }));
     } else {
@@ -1617,7 +1642,15 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                   const cap = parseInt(t.capacity, 10);
                   const hasCap = !!t.capacity && !Number.isNaN(cap) && cap > 0;
                   const formCount = t.draftForm?.fields?.length ?? 0;
-                  return (
+                  // TEJÁ 0.109.5 (inlineTierPrice): the price sits on the card
+                  // while Paid entry is picked. paidIntent, not only the
+                  // derived preset, so the box stays put while a host types
+                  // through "0" on the way to "0.50".
+                  const priceOnCard = inlineTierPrice && (selectedPreset === "paid" || paidIntent) && t.priceMode !== "pwyw";
+                  const blankPrice = (t.price ?? "").trim() === "";
+                  const suggested = !!presetPrices && (isPresetAmount(t.price, presetPrices.paid)
+                    || !!quickTiers?.some((q) => q.name === t.name && isPresetAmount(t.price, q.price)));
+                  const card = (
                   /*
                    * The WHOLE row opens the tier editor, matching the product
                    * variant row.
@@ -1650,7 +1683,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                     onClick={() => openTierEditor(t.localId)}
                     className="group w-full text-left rounded-xl bg-zinc-50 border border-zinc-100 hover:bg-zinc-100 hover:border-zinc-200 transition-all duration-150 cursor-pointer overflow-hidden"
                   >
-                    <div className="flex items-center gap-3 px-4 py-3">
+                    <div className={`flex items-center gap-3 px-4 py-3${priceOnCard ? " pr-[156px]" : ""}`}>
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-zinc-200 text-zinc-600">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                       </div>
@@ -1661,6 +1694,8 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                             Showing "Free" hid the one tier that needed attention. */}
                         {(t.price ?? "").trim() === "" ? (
                           <p className="text-[12px] font-medium text-amber-700 mt-0.5 truncate">{tf("priceNeeded")}</p>
+                        ) : priceOnCard && suggested ? (
+                          <p className="text-[12px] text-zinc-500 mt-0.5 truncate" data-testid="tier-price-suggested">{tf("priceSuggested")}</p>
                         ) : (
                           <p className="text-[12px] text-zinc-400 mt-0.5 truncate">{parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}</p>
                         )}
@@ -1688,16 +1723,60 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                     </div>
                   </button>
                   );
+                  if (!priceOnCard) return card;
+                  /* A sibling of the card, not inside it: an input cannot sit
+                     in a button, and the card must stay one drill-in. */
+                  return (
+                    <div key={t.localId} className="relative">
+                      {card}
+                      <label className={`absolute right-10 top-1.5 flex items-center h-11 w-[116px] rounded-lg border bg-white px-2.5 transition-colors focus-within:ring-2 focus-within:ring-zinc-900/15 ${blankPrice ? "border-amber-300" : "border-zinc-200 focus-within:border-zinc-400"}`}
+                        data-testid="tier-inline-price">
+                        <span className="text-[13px] text-zinc-500 mr-1">{getSymbol(t.currency || "EUR")}</span>
+                        <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00"
+                          value={t.price}
+                          aria-label={tf("tierPriceLabel", { name: t.name || tf("unnamedTier") })}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setTiers((ts) => ts.map((x) => (x.localId === t.localId ? { ...x, price: v } : x)));
+                            // A typed price is the host's own: switching entry type now asks first.
+                            setPresetDirty(true);
+                          }}
+                          className="w-full min-w-0 bg-transparent text-[14px] font-semibold text-zinc-900 tabular-nums outline-none" />
+                      </label>
+                    </div>
+                  );
                 })}
               </div>
             )}
-            <button type="button" onClick={addAndEditTier}
+            {(() => {
+              const addButton = (
+            <button type="button" onClick={() => addAndEditTier()}
               onMouseEnter={e => { const b = "var(--brand-color, #b8336a)"; e.currentTarget.style.color = b; e.currentTarget.style.borderColor = "color-mix(in srgb, var(--brand-color, #b8336a) 35%, transparent)"; e.currentTarget.style.background = "color-mix(in srgb, var(--brand-color, #b8336a) 6%, transparent)"; }}
               onMouseLeave={e => { e.currentTarget.style.color = ""; e.currentTarget.style.borderColor = ""; e.currentTarget.style.background = ""; }}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[13px] font-medium text-zinc-500 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-all duration-150">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {tf("addTicketTier")}
             </button>
+              );
+              // TEJÁ 0.109.5 (quickTiers): one tap adds a named ticket at its
+              // price while Paid entry is picked; gone once that ticket exists.
+              const quick = (selectedPreset === "paid" || paidIntent)
+                ? (quickTiers ?? []).filter((q) => !tiers.some((t) => t.name.trim().toLowerCase() === q.name.trim().toLowerCase()))
+                : [];
+              if (quick.length === 0) return addButton;
+              return (
+                <div className="flex flex-wrap gap-2">
+                  {quick.map((q) => (
+                    <button key={q.name} type="button" onClick={() => addAndEditTier(q)} data-testid="quick-tier"
+                      className="flex items-center justify-center gap-2 px-3 py-2 min-h-[44px] text-[13px] font-medium text-zinc-600 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-50">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      {tf("quickTier", { name: q.name, price: formatPrice(q.price, "EUR") })}
+                    </button>
+                  ))}
+                  <div className="flex-1 min-w-[160px]">{addButton}</div>
+                </div>
+              );
+            })()}
 
             {/* ── Registration form ── (T-421, with event-wide rows): the event's own
                 sign-up form, asked by every ticket without one of its own. */}
@@ -1705,8 +1784,10 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
               const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
               const asks = formSummary(sharedForm);
               return (
+                <>
+                <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-zinc-400" data-testid="whole-event-label">{tf("sectionWholeEvent")}</p>
                 <button type="button" onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
-                  className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer"
+                  className="mt-2 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer"
                   data-testid="event-form-row">
                   <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-indigo-100 text-indigo-700 shrink-0"><ClipboardList className="h-4 w-4" /></span>
                   <span className="flex-1 min-w-0">
@@ -1718,6 +1799,27 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
                 </button>
+                {/* The event's places across every ticket (T-422/T-440). Typed
+                    in place: one number does not need a window. Blank = off,
+                    each ticket stops at its own limit. */}
+                <div className="mt-2 flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3" data-testid="event-capacity-row">
+                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-emerald-100 text-emerald-700 shrink-0"><Users className="h-4 w-4" /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-zinc-800">{tf("capacityRowTitle")}</span>
+                    <span className="block text-[12px] text-zinc-500 mt-0.5">
+                      {eventCapacity.trim() ? tf("capacityPlaces", { count: Number(eventCapacity) }) : tf("capacityOff")}
+                    </span>
+                  </span>
+                  <label className="flex items-center h-11 w-[92px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 transition-colors focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-zinc-900/15">
+                    <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder={tf("capacityInputOff")}
+                      aria-label={tf("capacityRowTitle")}
+                      value={eventCapacity}
+                      // Whole places only, and no "0": blank is how it turns off.
+                      onChange={(e) => setEventCapacity(e.target.value.replace(/\D/g, "").replace(/^0+/, ""))}
+                      className="w-full min-w-0 bg-transparent text-[14px] text-right tabular-nums text-zinc-900 outline-none placeholder:text-zinc-400" />
+                  </label>
+                </div>
+                </>
               );
             })()}
 
@@ -2311,6 +2413,9 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           EventManagementConfigProvider, so the modal reads apiBaseUrl +
           authHeaders from the same context the rest of the form uses. */}
       {showTierModal && (
+        // Suggested prices reach the ticket editor's pricing model switch
+        // (BasicsStep) through context; null = none, as in 0.109.4.
+        <PresetPricesContext.Provider value={presetPrices ?? null}>
         <PriceEditModal
           communityTag={communityTag}
           onClose={closeTierModal}
@@ -2343,6 +2448,7 @@ export function EventForm({ communityTag, initialData, onChange, showErrors, own
           openEventForm={eventFormOpen}
           onDraftCommit={handleTiersCommit}
         />
+        </PresetPricesContext.Provider>
       )}
 
       {/* ─── Location Modal ─── */}

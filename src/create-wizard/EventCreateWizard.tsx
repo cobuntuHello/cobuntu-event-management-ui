@@ -202,7 +202,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 };
 
 function WizardInner({
-  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false, eventWideRows = false,
+  community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice", withMemberPricesStep = false, eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers,
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
   syncStepToUrl = true, onLocalResume,
 }: InnerProps) {
@@ -1017,6 +1017,9 @@ function WizardInner({
                 key={draftRow?.id ?? "fresh"}
                 page={step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
                 eventWideRows={eventWideRows}
+                inlineTierPrice={inlineTierPrice}
+                presetPrices={presetPrices}
+                quickTiers={quickTiers}
                 membershipTiers={membershipTiers}
                 communityTag={communityTag}
                 categories={categories}

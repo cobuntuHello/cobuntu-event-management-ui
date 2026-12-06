@@ -13,6 +13,7 @@ import { MembersStep } from "./MembersStep";
 import { StripePayoutNotice, useStripeStatus } from "../../stripe-status";
 import type { MemberPricingRow, MemberPricingTierState } from "../member-pricing";
 import { useEventT } from "../../../create-wizard/i18n";
+import { pricingModePatch, usePresetPrices } from "../presets";
 
 export interface BasicsStepProps {
   t: DraftTier;
@@ -63,6 +64,8 @@ export function BasicsStep({
 }: BasicsStepProps) {
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.basicsStep");
+  // Suggested prices from the host app (TEJÁ 0.109.5); null keeps 0.109.4.
+  const presets = usePresetPrices();
   const sym = getSymbol(t.currency);
   const locked = isTierLocked(t);
 
@@ -93,13 +96,13 @@ export function BasicsStep({
         <div className="grid grid-cols-2 gap-2 mt-1.5">
           <button
             type="button"
-            onClick={() => !locked && onUpdate({ priceMode: "fixed" })}
+            onClick={() => !locked && onUpdate(pricingModePatch(t, "fixed", presets))}
             disabled={locked}
             className={`px-3 py-2 text-[13px] rounded-lg border transition-colors ${t.priceMode === "fixed" ? "border-zinc-900 bg-zinc-50 text-zinc-900 font-medium" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"} ${locked ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
           >{tx("fixedPrice")}</button>
           <button
             type="button"
-            onClick={() => !locked && onUpdate({ priceMode: "pwyw" })}
+            onClick={() => !locked && onUpdate(pricingModePatch(t, "pwyw", presets))}
             disabled={locked}
             className={`px-3 py-2 text-[13px] rounded-lg border transition-colors ${t.priceMode === "pwyw" ? "border-zinc-900 bg-zinc-50 text-zinc-900 font-medium" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"} ${locked ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
           >{tx("payWhatYouWant")}</button>

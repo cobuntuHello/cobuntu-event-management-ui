@@ -1,6 +1,7 @@
 import type * as React from "react";
 import type { CreateOutcome, CreateStepId, MemberFeeModel, SubmitAction } from "@cobuntu/management-ui-shared";
 import type { CategoryOption } from "../components/CategoryPickerRow";
+import type { PresetPrices, QuickTier } from "../components/PriceEditModal/presets";
 import type { EventCreateWizardCopy } from "./i18n";
 import type { EventImageRules, UploadedEventImage } from "../lib/eventImages";
 
@@ -381,6 +382,19 @@ export interface EventCreateWizardProps {
    * the create. Off by default, so the wizard is exactly 0.109.4's.
    */
   eventWideRows?: boolean;
+  /**
+   * TEJÁ 0.109.5: a price box on each ticket card of the pricing step.
+   * Passed to EventForm; off by default.
+   */
+  inlineTierPrice?: boolean;
+  /**
+   * TEJÁ 0.109.5: suggested prices a ticket starts with, e.g.
+   * `{ paid: 11, pwyw: { suggested: 10, min: 5 } }`. Unset by default: a
+   * paid ticket starts blank (the package never makes up an amount).
+   */
+  presetPrices?: PresetPrices;
+  /** TEJÁ 0.109.5: one-tap tickets, e.g. `[{ name: "Early bird", price: 7 }]`. Unset by default. */
+  quickTiers?: QuickTier[];
   /**
    * Grey out Next while the host step on screen is invalid, instead of
    * letting it be pressed and answering with an error.
