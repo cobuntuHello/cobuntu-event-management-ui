@@ -96,9 +96,15 @@ export function DescriptionSection({ event, communityTag, onSaved }: Props) {
               * displays exactly this content through its own pipeline.
               * `inert` blocks interaction and takes it out of the tab order
               * in one attribute.
+              *
+              * `inert` is a BOOLEAN prop in React 19 (this package's floor).
+              * It was passed as "" (the React 18 idiom), which React 19 reads
+              * as false and drops: a read-only viewer could type in the
+              * description and only the save's 403 said no (found 2026-12-07
+              * on the product side, same code here).
               */}
             <div
-                {...(canEdit ? {} : { inert: "" as any, "aria-readonly": true })}
+                {...(canEdit ? {} : { inert: true, "aria-readonly": true })}
                 style={canEdit ? undefined : { opacity: 0.75 }}
             >
                 <MarkdownEditor
