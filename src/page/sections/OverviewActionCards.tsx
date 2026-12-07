@@ -119,6 +119,7 @@ export function OverviewActionCards({
   salesCount,
 }: Props) {
   const t = useEventT("eventsUi.manageUi.quickActions");
+  const rail = useRailScroll();
   // Item roles: each card answers to its own capability; absent = allowed.
   const rc = { settings: true, duplicate: true, createChat: true, publish: true, delete: true, ...roleCan };
   const publishDisabled = readOnly || !rc.publish || isEventPast || (isPublished && isEventLive);
@@ -194,39 +195,90 @@ export function OverviewActionCards({
   return (
     <>
       <style>{QUICK_ACTIONS_CSS}</style>
-      <nav
-        className="emui-qa"
-        aria-label={t("label")}
-        style={{ ["--qa-n" as string]: everyday.length }}
-      >
-        <div className="emui-qa-g emui-qa-g1" role="group" aria-label={t("groupEveryday")}>
-          {everyday.map(tile)}
-        </div>
-        <span className="emui-qa-sep" aria-hidden="true" />
-        <div className="emui-qa-g emui-qa-g2" role="group" aria-label={t("groupTakeDown")}>
-          {takeDown.map(tile)}
-        </div>
-      </nav>
+      <div className="emui-qa-wrap" data-prev={rail.canPrev || undefined} data-next={rail.canNext || undefined}>
+        <nav ref={rail.ref} className="emui-qa" aria-label={t("label")}>
+          <div className="emui-qa-g emui-qa-g1" role="group" aria-label={t("groupEveryday")}>
+            {everyday.map(tile)}
+          </div>
+          <div className="emui-qa-g emui-qa-g2" role="group" aria-label={t("groupTakeDown")}>
+            {takeDown.map(tile)}
+          </div>
+        </nav>
+        {rail.canPrev && (
+          <button type="button" className="emui-qa-arrow emui-qa-prev" aria-label={t("scrollPrev")} onClick={() => rail.page(-1)}>
+            <Chevron dir="left" />
+          </button>
+        )}
+        {rail.canNext && (
+          <button type="button" className="emui-qa-arrow emui-qa-next" aria-label={t("scrollNext")} onClick={() => rail.page(1)}>
+            <Chevron dir="right" />
+          </button>
+        )}
+      </div>
     </>
   );
 }
 
 /**
- * Desktop (>=768px): one row of equal tiles, the everyday actions, a divider,
- * then the two that take the event down. Every action is visible at once:
- * the old side-scrolling row hid Delete past the right edge.
+ * Whether the rail has more tiles past either edge, kept current on scroll and
+ * on resize, and a way to slide it by most of a view.
+ */
+function useRailScroll() {
+  const ref = React.useRef<HTMLElement>(null);
+  const [edges, setEdges] = React.useState({ canPrev: false, canNext: false });
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const next = { canPrev: el.scrollLeft > 2, canNext: el.scrollLeft < max - 2 };
+      setEdges((cur) => (cur.canPrev === next.canPrev && cur.canNext === next.canNext ? cur : next));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro?.disconnect();
+    };
+  }, []);
+  const page = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: still ? "auto" : "smooth" });
+  };
+  return { ref, ...edges, page };
+}
+
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir === "left" ? "M15 18l-6-6 6-6" : "M9 18l6-6-6-6"} />
+    </svg>
+  );
+}
+
+/**
+ * One row that slides sideways (a carousel) at every width, snapping tile by
+ * tile: the everyday actions, then the two that take the event down, with
+ * no divider between them (it read as a stray line). The tiles grow to fill the row when they all fit; when they don't, the
+ * edge with more behind it fades and, with a mouse, gets an arrow.
  *
- * Phone (<768px): one row that slides sideways and snaps tile by tile, with
- * the next tile peeking under a fade at the right edge, so it reads as
- * scrollable. Unpublish and Delete come last, after the divider.
+ * (The old desktop grid sized its columns with `var(--qa-n)fr`, which is not
+ * valid CSS: the browser dropped the whole grid and stacked the two groups
+ * with the divider as a full-width band between them.)
  */
 export const QUICK_ACTIONS_CSS = `
-.emui-qa{display:grid;grid-template-columns:var(--qa-n,6)fr 2px 2fr;gap:14px;align-items:center}
-.emui-qa-g{display:grid;gap:10px}
-.emui-qa-g1{grid-template-columns:repeat(var(--qa-n,6),minmax(0,1fr))}
-.emui-qa-g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.emui-qa-sep{height:58px;border-radius:2px;background:#efe6dd}
-.emui-qa-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;padding:12px 6px 10px;box-sizing:border-box;border-radius:16px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;font:inherit;font-size:13.5px;font-weight:600;line-height:1.25;color:#18181b;text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.emui-qa-wrap{position:relative;--qa-fade:48px}
+.emui-qa{display:flex;align-items:center;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 2px;padding:2px 2px 8px;scrollbar-width:none;overscroll-behavior-x:contain}
+.emui-qa::-webkit-scrollbar{display:none}
+.emui-qa-wrap[data-next] .emui-qa{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--qa-fade)),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--qa-fade)),transparent)}
+.emui-qa-wrap[data-prev] .emui-qa{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - var(--qa-fade)),transparent);mask-image:linear-gradient(to left,#000 calc(100% - var(--qa-fade)),transparent)}
+.emui-qa-wrap[data-prev][data-next] .emui-qa{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--qa-fade),#000 calc(100% - var(--qa-fade)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--qa-fade),#000 calc(100% - var(--qa-fade)),transparent)}
+.emui-qa-g{display:contents}
+.emui-qa-tile{flex:1 0 118px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;padding:12px 6px 10px;box-sizing:border-box;border-radius:16px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;font:inherit;font-size:13.5px;font-weight:600;line-height:1.25;color:#18181b;text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
 .emui-qa-tile:hover:not(:disabled):not(.emui-qa-blocked){transform:translateY(-2px);border-color:var(--act-fg)}
 .emui-qa-tile:active:not(:disabled):not(.emui-qa-blocked){transform:translateY(1px)}
 .emui-qa-tile:focus-visible{outline:3px solid var(--act-fg);outline-offset:2px}
@@ -234,13 +286,18 @@ export const QUICK_ACTIONS_CSS = `
 .emui-qa-del{color:#b42318}
 .emui-qa-tile:disabled{opacity:.45;cursor:not-allowed}
 .emui-qa-blocked{opacity:.5;cursor:pointer}
+.emui-qa-arrow{display:none;position:absolute;top:calc(50% - 4px);transform:translateY(-50%);z-index:1;width:36px;height:36px;border-radius:999px;border:2px solid #efe6dd;background:#fff;color:#18181b;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(24,24,27,.08);transition:transform .15s ease,border-color .15s ease}
+.emui-qa-arrow:hover{border-color:#18181b}
+.emui-qa-arrow:active{transform:translateY(-50%) scale(.94)}
+.emui-qa-arrow:focus-visible{outline:3px solid #18181b;outline-offset:2px}
+.emui-qa-prev{left:-6px}
+.emui-qa-next{right:-6px}
+@media (hover:hover) and (pointer:fine){.emui-qa-arrow{display:flex}}
 @media (max-width:767px){
-  .emui-qa{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}
-  .emui-qa::-webkit-scrollbar{display:none}
-  .emui-qa-g{display:contents}
-  .emui-qa-tile{flex:0 0 84px;scroll-snap-align:start;min-height:84px;font-size:12px;padding:11px 4px 9px}
+  .emui-qa-wrap{--qa-fade:56px}
+  .emui-qa{gap:8px;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 8px}
+  .emui-qa-tile{flex:0 0 84px;min-height:84px;font-size:12px;padding:11px 4px 9px}
   .emui-qa-ico{width:38px;height:38px}
-  .emui-qa-sep{flex:0 0 2px;align-self:center;height:52px;margin:0 4px}
 }
-@media (prefers-reduced-motion:reduce){.emui-qa-tile{transition:none}}
+@media (prefers-reduced-motion:reduce){.emui-qa-tile,.emui-qa-arrow{transition:none}}
 `;
