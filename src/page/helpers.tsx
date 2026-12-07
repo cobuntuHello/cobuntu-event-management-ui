@@ -259,6 +259,15 @@ import { createPortal } from "react-dom";
  * the form builder saves a question only when it is confirmed, so the modal
  * vanishing mid-edit left only the two default fields on the server.
  */
+/*
+ * A modal taller than the screen scrolls the BACKDROP. The page behind is
+ * locked (useScrollLock), so without this whatever falls off the screen cannot
+ * be reached at all: on a phone the "Tell your attendees?" step hid both of its
+ * save buttons and the host's change was never saved. The backdrop scrolls
+ * rather than the panel so the date, time and timezone popovers that open past
+ * the panel's edge are not clipped. `m-auto` centres a short panel and, unlike
+ * `items-center`, leaves the top of a tall one reachable.
+ */
 export function ModalShell({ children, onClose, width = "w-[420px]" }: { children: React.ReactNode; onClose: () => void; width?: string }) {
   const downOnBackdrop = useRef(false);
   // T-450: the page behind does not scroll while this is open (iOS included).
@@ -266,7 +275,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
   return createPortal(
     <div
       data-testid="modal-backdrop"
-      className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120]"
+      className="fixed inset-0 bg-black/40 flex overflow-y-auto overscroll-contain p-4 z-[120]"
       onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => {
         const startedHere = downOnBackdrop.current;
@@ -274,7 +283,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
         if (startedHere && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`bg-white rounded-xl shadow-xl ${width} p-6 text-zinc-900`} onClick={e => e.stopPropagation()}>
+      <div className={`m-auto bg-white rounded-xl shadow-xl ${width} p-6 text-zinc-900`} onClick={e => e.stopPropagation()}>
         {children}
       </div>
     </div>,
