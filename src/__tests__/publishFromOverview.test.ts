@@ -15,7 +15,10 @@ describe("publish asked for from the Overview", () => {
     expect(MANAGE_ACTION_EVENT).toBe("cobuntu:manage-action");
   });
   it("opens the publish dialog only for an event that is not published", () => {
-    expect(src).toMatch(/detail\?\.action === "publish" && !isPublished\) setModal\("publish"\)/);
+    expect(src).toMatch(/action === "publish" && !isPublished\) setModal\("publish"\)/);
+  });
+  it("opens the Share dialog when the Overview asks for it", () => {
+    expect(src).toMatch(/action === "share"\) setModal\("share"\)/);
   });
   it("cleans its listener up", () => {
     expect(src).toContain("removeEventListener(MANAGE_ACTION_EVENT");

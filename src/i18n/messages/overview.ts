@@ -336,6 +336,8 @@ export const OVERVIEW_MESSAGES_EN = {
         label: "Event actions",
         groupEveryday: "Everyday",
         groupTakeDown: "Take it down",
+        scrollPrev: "Previous actions",
+        scrollNext: "More actions",
         share: "Share",
         settings: "Settings",
         groupChat: "Group chat",

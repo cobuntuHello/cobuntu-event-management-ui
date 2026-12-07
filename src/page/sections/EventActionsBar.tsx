@@ -127,14 +127,17 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
 
   /*
    * The Overview tab can ask for Publish (its next-step card, for an event that
-   * was never published). It is rendered by the HOST app through a slot, so it
+   * was never published) and for Share (the sales chart before the first sale). It is rendered by the HOST app through a slot, so it
    * cannot reach this bar's state; a window event is the seam. There is still
    * one dialog and one place that owns it, and a request while the event is
    * already on a shelf is ignored rather than opening an Unpublish by accident.
    */
   useEffect(() => {
     const onAsk = (e: Event) => {
-      if ((e as CustomEvent).detail?.action === "publish" && !isPublished) setModal("publish");
+      const action = (e as CustomEvent).detail?.action;
+      if (action === "publish" && !isPublished) setModal("publish");
+      // The sales chart's empty state: "Share the event" opens the same Share dialog.
+      if (action === "share") setModal("share");
     };
     window.addEventListener(MANAGE_ACTION_EVENT, onAsk);
     return () => window.removeEventListener(MANAGE_ACTION_EVENT, onAsk);
