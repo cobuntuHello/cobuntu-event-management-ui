@@ -52,3 +52,19 @@ describe("ModalShell backdrop", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+ * jsdom has no layout, so these pin the classes that make a tall modal
+ * reachable on a phone: the backdrop scrolls and the panel centres with
+ * margins (flex centring would push the top of a tall panel off screen).
+ */
+describe("ModalShell on a short screen", () => {
+  it("scrolls the backdrop and keeps the panel unclipped", () => {
+    const { backdrop } = setup();
+    expect(backdrop).toHaveClass("overflow-y-auto");
+    expect(backdrop).not.toHaveClass("items-center");
+    const panel = backdrop.firstElementChild!;
+    expect(panel).toHaveClass("m-auto");
+    expect(panel.className).not.toMatch(/overflow/);
+  });
+});

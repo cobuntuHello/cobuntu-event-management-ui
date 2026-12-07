@@ -130,7 +130,10 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm }: Step
 
       {preview.email && <p className="text-xs text-zinc-500">{t("exactly")}</p>}
 
-      <div className="flex gap-2">
+      {/* Pinned to the bottom of the screen: these two buttons are what saves
+          the edit, so they are in view without scrolling past the email. The
+          negative margins cover ModalShell's padding. */}
+      <div className="sticky -bottom-4 -mx-6 -mb-6 flex gap-2 rounded-b-xl border-t border-zinc-100 bg-white px-6 pt-3 pb-6">
         <button
           type="button"
           onClick={() => onConfirm(false)}
