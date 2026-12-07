@@ -153,3 +153,16 @@ describe("the tab strip", () => {
     expect(screen.getByRole("button", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 });
+
+describe("the Preview button", () => {
+  const src = readFileSync(resolve(__dirname, "../page/EventManageHeader.tsx"), "utf8");
+
+  it("is one button per width: the width classes decide, not the header's own CSS", () => {
+    // The icon-only one is for phones, the labelled one for wider screens.
+    expect(src).toMatch(/className="emui-hd-btn md:hidden/);
+    expect(src).toMatch(/className="emui-hd-btn hidden [^"]*md:inline-flex"/);
+    // display lives in :where() so md:hidden and hidden outweigh it; at class weight both showed everywhere.
+    expect(src).toContain(":where(.emui-hd-btn){display:inline-flex}");
+    expect(src).not.toMatch(/\.emui-hd-btn\{[^}]*display:/);
+  });
+});

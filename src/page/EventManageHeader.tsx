@@ -109,7 +109,11 @@ const HEADER_CSS = `
 .emui-hd-card{background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px}
 .emui-hd-wash{background:color-mix(in srgb,var(--brand-color,#cc8450) 10%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
 .emui-hd-lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a6a52}
-.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+/* display sits in :where() (no weight) so the width classes on each button win. At class weight it came after
+   Tailwind's md:hidden / hidden and beat them, so the phone's icon-only Preview and the desktop's labelled
+   one both showed at every width: two Preview buttons side by side. */
+:where(.emui-hd-btn){display:inline-flex}
+.emui-hd-btn{align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
 .emui-hd-btn:hover{border-color:var(--brand-color,#cc8450)}
 .emui-hd-btn:active{transform:translateY(2px)}
 .emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #efe6dd;background:#fff;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000);cursor:pointer}
