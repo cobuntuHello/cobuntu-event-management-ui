@@ -68,6 +68,13 @@ export interface EventManageHeaderProps {
   backLabel: string;
   onPreview: () => void;
   previewLabel: string;
+  /**
+   * The app's own extra buttons, drawn before Preview on the breadcrumb row
+   * (or beside Back and Preview without breadcrumbs). The admin app puts
+   * "Manage listing" here for an event its community carries. Give them the
+   * `emui-hd-btn h-11 px-4 text-[14px]` classes to match.
+   */
+  actions?: React.ReactNode;
 }
 
 const CalendarIcon = () => (
@@ -130,6 +137,7 @@ export function EventManageHeader({
   backLabel,
   onPreview,
   previewLabel,
+  actions,
 }: EventManageHeaderProps) {
   const t = useEventT("eventsUi.manageUi.manageHeader");
   const [placesOpen, setPlacesOpen] = React.useState(false);
@@ -172,6 +180,7 @@ export function EventManageHeader({
               for phones beside it, switched by md:hidden / hidden md:inline-flex; in an
               app on Tailwind v4 those utilities sit in a cascade layer and this header's
               own (unlayered) <style> beats them, so both showed everywhere. */}
+          {actions ? <div className="-my-1.5 flex shrink-0 items-center gap-2">{actions}</div> : null}
           <button onClick={onPreview} className="emui-hd-btn -my-1.5 h-11 shrink-0 px-4 text-[14px]">
             <ExternalIcon />
             {previewLabel}
@@ -244,6 +253,7 @@ export function EventManageHeader({
             <button onClick={onBack} className="emui-hd-btn h-11 px-4 text-[14px]" title={backLabel}>
               {backLabel}
             </button>
+            {actions}
             <button onClick={onPreview} className="emui-hd-btn h-11 px-4 text-[14px]">
               <ExternalIcon />
               {previewLabel}

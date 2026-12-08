@@ -165,3 +165,22 @@ describe("the Preview button", () => {
     expect(src.match(/onClick=\{onPreview\}/g)?.length).toBe(2); // the breadcrumb row's and the no-breadcrumb row's
   });
 });
+
+describe("the app's own buttons", () => {
+  it("sit on the breadcrumb row, before Preview", () => {
+    render(
+      <EventManageHeader
+        breadcrumbs={[{ label: "Events", onClick: () => {} }, { label: "Supper club" }]}
+        title="Supper club"
+        onBack={() => {}}
+        backLabel="Back"
+        onPreview={() => {}}
+        previewLabel="Preview"
+        actions={<button className="emui-hd-btn">Manage listing</button>}
+      />,
+    );
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.indexOf("Manage listing")).toBeGreaterThan(-1);
+    expect(names.indexOf("Manage listing")).toBeLessThan(names.indexOf("Preview"));
+  });
+});
