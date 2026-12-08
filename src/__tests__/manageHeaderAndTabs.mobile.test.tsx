@@ -57,38 +57,29 @@ function actionsRow(container: HTMLElement) {
     return container.querySelector<HTMLElement>("div.items-center.gap-2.md\\:shrink-0");
 }
 
-/*
- * Two buttons answer to "Preview": the icon a phone sees and the labelled one
- * md+ sees. Both are always in the DOM -- which is the point, the breakpoint
- * chooses -- so the tests have to say which they mean.
- */
-function mobilePreview(container: HTMLElement) {
-    return container.querySelector<HTMLElement>("button.md\\:hidden[aria-label='Preview']");
+/* One Preview, labelled, at every width (no icon-only twin for phones). */
+function preview() {
+    return screen.getByRole("button", { name: "Preview" });
 }
 
 describe("EventManageHeader on a phone", () => {
     it("has no Back/Preview row under the title: Preview is on the breadcrumb row", () => {
         const { container, onPreview } = renderHeader();
 
-        // The pair is still rendered -- it is what md+ shows -- but it is
-        // display:none below md rather than stacked under the title.
         // Since the redesign Preview sits on the breadcrumb row at every width
-        // (an icon on a phone, labelled from md up) and Back is the first
-        // crumb, so there is no Back/Preview row under the title at all.
+        // and Back is the first crumb, so there is no Back/Preview row under
+        // the title at all.
         expect(actionsRow(container)).toBeNull();
 
-        // And the phone gets one icon, labelled for anyone not looking at it.
-        const preview = mobilePreview(container)!;
-        expect(preview).toBeTruthy();
-        fireEvent.click(preview);
+        // One Preview button, with its label, at every width.
+        expect(screen.getAllByRole("button", { name: "Preview" })).toHaveLength(1);
+        fireEvent.click(preview());
         expect(onPreview).toHaveBeenCalledTimes(1);
     });
 
-    it("gives that icon a 44px target, since it carries no label to widen it", () => {
-        const { container } = renderHeader();
-        const preview = mobilePreview(container)!;
-        expect(preview.className).toMatch(/\bh-11\b/);
-        expect(preview.className).toMatch(/\bw-11\b/);
+    it("gives Preview a 44px target", () => {
+        renderHeader();
+        expect(preview().className).toMatch(/\bh-11\b/);
     });
 
     it("drops Back on a phone, because the first crumb already is Back", () => {
@@ -104,7 +95,6 @@ describe("EventManageHeader on a phone", () => {
         // hiding the actions below md would leave Preview unreachable.
         const { container } = renderHeader({ breadcrumbs: [] });
         expect(actionsRow(container)!.className).not.toContain("hidden");
-        expect(mobilePreview(container)).toBeNull();
         expect(screen.getAllByRole("button", { name: "Preview" })).toHaveLength(1);
     });
 });

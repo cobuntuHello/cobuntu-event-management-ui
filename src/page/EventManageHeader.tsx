@@ -109,11 +109,9 @@ const HEADER_CSS = `
 .emui-hd-card{background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px}
 .emui-hd-wash{background:color-mix(in srgb,var(--brand-color,#cc8450) 10%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
 .emui-hd-lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a6a52}
-/* display sits in :where() (no weight) so the width classes on each button win. At class weight it came after
-   Tailwind's md:hidden / hidden and beat them, so the phone's icon-only Preview and the desktop's labelled
-   one both showed at every width: two Preview buttons side by side. */
-:where(.emui-hd-btn){display:inline-flex}
-.emui-hd-btn{align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+/* Unlayered: beats any Tailwind v4 utility (those live in @layer), so never switch a
+   .emui-hd-btn on or off with width classes; draw one button that fits every width. */
+.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
 .emui-hd-btn:hover{border-color:var(--brand-color,#cc8450)}
 .emui-hd-btn:active{transform:translateY(2px)}
 .emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #efe6dd;background:#fff;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000);cursor:pointer}
@@ -170,16 +168,11 @@ export function EventManageHeader({
               </span>
             ))}
           </div>
-          {/* A phone: the icon alone, with a 44px target. */}
-          <button
-            onClick={onPreview}
-            aria-label={previewLabel}
-            title={previewLabel}
-            className="emui-hd-btn md:hidden -my-1.5 h-11 w-11 shrink-0"
-          >
-            <ExternalIcon />
-          </button>
-          <button onClick={onPreview} className="emui-hd-btn hidden h-11 shrink-0 px-4 text-[14px] md:inline-flex">
+          {/* One Preview, labelled, at every width. There used to be an icon-only one
+              for phones beside it, switched by md:hidden / hidden md:inline-flex; in an
+              app on Tailwind v4 those utilities sit in a cascade layer and this header's
+              own (unlayered) <style> beats them, so both showed everywhere. */}
+          <button onClick={onPreview} className="emui-hd-btn -my-1.5 h-11 shrink-0 px-4 text-[14px]">
             <ExternalIcon />
             {previewLabel}
           </button>
