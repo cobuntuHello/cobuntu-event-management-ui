@@ -164,7 +164,7 @@ describe("host-app contract: the wizard (v1)", () => {
     render(<EventCreateWizard {...tejaProps({ transport: tr, extraSteps: [] })} />);
     await screen.findByTestId("event-form");
     walk();
-    press("Create & Request Listing");
+    press("Create & List");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
     expect((tr.createEvent as any).mock.calls[0][0]).toMatchObject({
       eventCapacity: 40,
@@ -178,7 +178,7 @@ describe("host-app contract: the wizard (v1)", () => {
     render(<EventCreateWizard {...tejaProps({ transport: tr, extraSteps: [], eventWideRows: undefined })} />);
     await screen.findByTestId("event-form");
     walk();
-    press("Create & Request Listing");
+    press("Create & List");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
     const body = (tr.createEvent as any).mock.calls[0][0];
     expect(body.eventCapacity).toBeUndefined();

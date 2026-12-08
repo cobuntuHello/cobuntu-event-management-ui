@@ -79,7 +79,11 @@ describe("host-app contract: the pricing (commerce) page", () => {
 
 describe("host-app contract: the policies (settings) page", () => {
   it("heads its blocks with the uppercase words the host app finds", async () => {
-    const { container } = render("settings");
+    // Refunds shows once a ticket charges, as on TEJÁ's public events.
+    const { container } = renderWithConfig(
+      <EventForm communityTag="tejahouse" page="settings" onChange={() => {}} categories={CATEGORIES}
+        initialData={{ tiers: [{ ...TIER, price: "11" }] } as any} />,
+    );
     await waitFor(() => {
       const heads = Array.from(container.querySelectorAll("p.uppercase")).map((p) => p.textContent?.trim());
       expect(heads).toContain("Attendees");
