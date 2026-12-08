@@ -157,12 +157,11 @@ describe("the tab strip", () => {
 describe("the Preview button", () => {
   const src = readFileSync(resolve(__dirname, "../page/EventManageHeader.tsx"), "utf8");
 
-  it("is one button per width: the width classes decide, not the header's own CSS", () => {
-    // The icon-only one is for phones, the labelled one for wider screens.
-    expect(src).toMatch(/className="emui-hd-btn md:hidden/);
-    expect(src).toMatch(/className="emui-hd-btn hidden [^"]*md:inline-flex"/);
-    // display lives in :where() so md:hidden and hidden outweigh it; at class weight both showed everywhere.
-    expect(src).toContain(":where(.emui-hd-btn){display:inline-flex}");
-    expect(src).not.toMatch(/\.emui-hd-btn\{[^}]*display:/);
+  it("is one labelled button at every width, never an icon-only twin", () => {
+    // Width classes cannot switch .emui-hd-btn: its unlayered <style> beats Tailwind v4's layered
+    // md:hidden / hidden, which is how two Preview buttons showed side by side on /manage.
+    expect(src).not.toMatch(/emui-hd-btn[^"]*\bmd:hidden\b/);
+    expect(src).not.toMatch(/emui-hd-btn hidden\b/);
+    expect(src.match(/onClick=\{onPreview\}/g)?.length).toBe(2); // the breadcrumb row's and the no-breadcrumb row's
   });
 });
