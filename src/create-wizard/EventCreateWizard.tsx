@@ -211,6 +211,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 
 function WizardInner({
   community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice",
+  eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers,
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
   syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1", onItemPricesNotSaved,
 }: InnerProps) {
@@ -865,13 +866,14 @@ function WizardInner({
       // added while creating were lost on save (found 2026-11-10). Omitted
       // when empty, like the form's own emit.
       ...(d.valueLines && d.valueLines.length > 0 ? { valueLines: d.valueLines } : {}),
-      // T-440: the event's places, set on the tickets step (v2). "" clears.
-      ...(v2 && fromForm.eventCapacity !== undefined
+      // T-440: the event's places, set on the tickets step (v2), or on the
+      // v1 pricing step when a host app turns on eventWideRows. "" clears.
+      ...((v2 || eventWideRows) && fromForm.eventCapacity !== undefined
         ? { eventCapacity: fromForm.eventCapacity.trim() === "" ? null : Number(fromForm.eventCapacity) }
         : {}),
       // T-421: the event's own sign-up form (v2). The server copies it onto
       // every ticket sent without a form of its own. Omitted when it asks nothing.
-      ...(v2 && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
+      ...((v2 || eventWideRows) && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,
@@ -1408,6 +1410,8 @@ function WizardInner({
                 page={v2
                   ? (V2_FORM.has(at) ? (at as "details" | "tickets" | "access") : "details")
                   : step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
+                // v1 host-app options (TEJÁ); v2 draws its own tickets step.
+                {...(!v2 ? { eventWideRows, inlineTierPrice, presetPrices, quickTiers } : {})}
                 membershipTiers={membershipTiers}
                 communityTag={communityTag}
                 categories={categories}
