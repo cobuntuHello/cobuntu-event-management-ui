@@ -109,6 +109,13 @@ export const FORM_MESSAGES_EN = {
         capacityRowTitle: "Event capacity",
         capacityPlaces: "{count} places",
         capacityOff: "Off. Each ticket stops at its own limit.",
+        // The v1 pricing step's event-wide row and ticket cards, for host apps
+        // that turn them on (eventWideRows, inlineTierPrice, quickTiers: TEJÁ).
+        capacityPlacesAll: "{count} places across all tickets",
+        capacityInputOff: "Off",
+        priceSuggested: "Suggested, change it",
+        tierPriceLabel: "Price for {name}",
+        quickTier: "{name}, {price}",
         capacityWindowFoot: "Your tickets keep their own limits.",
         locationWindowTitle: "Where is it?",
         locationWindowHelp: "Add a place, an online link, or both.",
@@ -124,6 +131,7 @@ export const FORM_MESSAGES_EN = {
         resetPresetMessage: "Your custom ticket tiers and donation setup will be replaced with this preset's defaults.",
         reset: "Reset",
         stripeLeaveMessage: "You'll be taken to Stripe to connect your account. You can come back and finish this event afterward.",
+        stripeNewTabMessage: "Stripe opens in a new tab. This form stays open here with everything you've entered, so come back to this tab when you're done.",
         continueToStripe: "Continue to Stripe",
         notNow: "Not now",
         goodToKnow: "Good to know",

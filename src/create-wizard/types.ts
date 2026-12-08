@@ -3,6 +3,7 @@ import type { CreateOutcome, CreateStepId, MemberFeeModel, SubmitAction } from "
 import type { CategoryOption } from "../components/CategoryPickerRow";
 import type { EventCreateWizardCopy } from "./i18n";
 import type { EventImageRules, UploadedEventImage } from "../lib/eventImages";
+import type { PresetPrices, QuickTier } from "../components/PriceEditModal/presets";
 
 /**
  * EventCreateWizard's contract with its host.
@@ -228,6 +229,16 @@ export interface EventCreateWizardNavigation {
    * Default: never.
    */
   shouldUseHistoryBack?: () => boolean;
+  /**
+   * Open every "Connect Stripe" in a NEW TAB instead of leaving the form
+   * (0.109.2). Leaving loses the answers a draft does not keep: a saved draft
+   * holds the name, description and dates, not the photos, the category or
+   * the tickets, so a host who came back from Stripe met a form that looked
+   * restarted. In a new tab nothing is left, and the wizard asks Stripe again
+   * each time its tab is shown, so Paid entry opens as soon as the account is
+   * ready. Default (unset): leave the page, as before.
+   */
+  connectStripeInNewTab?: boolean;
 }
 
 /** A host-defined step appended after the last Cobuntu step, before submit. */
@@ -431,6 +442,24 @@ export interface EventCreateWizardProps {
    */
   hideSteps?: CreateStepId[];
   /**
+   * v1 flow, for host apps (TEJÁ): the event-wide rows on the pricing step.
+   * The event's own sign-up form, asked by every ticket that has none of its
+   * own (T-421), and the event's capacity shared by every ticket
+   * (T-422/T-440), both sent with the create. v2's tickets step always has
+   * them. Off by default.
+   */
+  eventWideRows?: boolean;
+  /** v1 flow, for host apps (TEJÁ): a price box on each ticket card of the pricing step. Off by default. */
+  inlineTierPrice?: boolean;
+  /**
+   * v1 flow, for host apps (TEJÁ): suggested prices a ticket starts with,
+   * e.g. `{ paid: 11, pwyw: { suggested: 10, min: 5 } }`. Unset by default:
+   * a paid ticket starts blank (the package never makes up an amount).
+   */
+  presetPrices?: PresetPrices;
+  /** v1 flow, for host apps (TEJÁ): one-tap tickets, e.g. `[{ name: "Early bird", price: 7 }]`. Unset by default. */
+  quickTiers?: QuickTier[];
+  /**
    * Grey out Next while the host step on screen is invalid, instead of
    * letting it be pressed and answering with an error.
    *
@@ -488,7 +517,11 @@ export interface EventCreateWizardProps {
    * Creation wizard v2 (T-445): the event is created on the access step and
    * then listed (created -> package -> sent), or is live at once when the
    * community owns it. "v1" (the default) is the flow every host had before,
-   * kept until each host moves over. v2 does not run `extraSteps`.
+   * and it is a SUPPORTED flow, not a leftover: host apps build on it (TEJÁ
+   * House's host form runs v1 with its own steps, copy and CSS), and v2 does
+   * not run `extraSteps`. The host-app contract tests
+   * (src/__tests__/hostApp.v1Contract.*.test.tsx) pin what such an app relies
+   * on; a change that breaks them breaks a live host form.
    */
   flow?: "v1" | "v2";
 }

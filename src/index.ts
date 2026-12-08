@@ -18,6 +18,7 @@ export {
 
 // Components
 export { PriceEditModal, type PriceEditModalProps } from "./components/PriceEditModal";
+export type { PresetPrices, QuickTier } from "./components/PriceEditModal/presets";
 export {
   SchedulingSection,
   deriveScheduleState,
