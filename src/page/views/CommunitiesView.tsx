@@ -68,6 +68,35 @@ export function communityRows(listings: CommunityListingRow[] | undefined, owner
     });
 }
 
+export interface AlsoSelling {
+  key: string;
+  name: string;
+  iconUrl: string | null;
+}
+
+/**
+ * The other communities a carrier sees selling the event (fair trade, T-506):
+ * their name and icon, from the event's own listing rows, which the backend
+ * already trims to that for a carrier. Never their terms or numbers, and
+ * nothing to open. The carrier's own rows, and anything not live, are left out.
+ */
+export function alsoSelling(event: any, own: CommunityListingRow[]): AlsoSelling[] {
+  const mine = new Set(own.map((r) => r.communityId));
+  const seen = new Set<string>();
+  const out: AlsoSelling[] = [];
+  for (const c of Array.isArray(event?.communities) ? event.communities : []) {
+    if (c?.status !== "ACTIVE") continue;
+    const id = c?.communityId ?? c?.community?.id ?? null;
+    const name = typeof c?.community?.name === "string" ? c.community.name.trim() : "";
+    if (!name || (id && mine.has(id))) continue;
+    const key = String(id ?? name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, name, iconUrl: c?.community?.iconUrl ?? null });
+  }
+  return out;
+}
+
 function initials(name: string): string {
   const w = name.split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] ?? "") + (w[1]?.[0] ?? "")).toUpperCase() || "?";
@@ -117,6 +146,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
   const ownerCommunityId: string | null = event?.communityId ?? null;
   const rows = communityRows(data?.listings, ownerCommunityId);
   const isCarrier = data?.viewerRole === "carrier";
+  const others = isCarrier ? alsoSelling(event, rows) : [];
   const currency = data?.money?.currency || "EUR";
   const locale = eventDateLocale();
   const num = (n: number) => new Intl.NumberFormat(locale).format(n);
@@ -253,6 +283,24 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
             )}
           </div>
 
+          {others.length > 0 && (
+            <div className="emui-cm-also" data-testid="also-selling">
+              <h3 className="m-0 text-[14px] font-semibold text-zinc-900">{t("alsoSelling", { count: others.length })}</h3>
+              <ul className="emui-cm-chips">
+                {others.map((o) => (
+                  <li key={o.key} className="emui-cm-chip">
+                    {o.iconUrl ? (
+                      <img src={o.iconUrl} alt="" className="emui-cm-chip-av" />
+                    ) : (
+                      <span className="emui-cm-chip-av" aria-hidden="true">{initials(o.name)}</span>
+                    )}
+                    <span className="truncate">{o.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="emui-cm-privacy">
             <span className="emui-cm-lock" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -300,6 +348,10 @@ export const COMMUNITIES_CSS = `
 .emui-cm-pill{display:inline-flex;margin-left:8px;min-height:22px;align-items:center;padding:0 8px;border-radius:999px;background:#fdf0dc;color:#7c3a06;font-size:12px;font-weight:600}
 .emui-cm-privacy{display:flex;align-items:center;gap:14px;margin-top:20px;padding:14px 18px;border-radius:16px;background:color-mix(in srgb,var(--brand-color,#cc8450) 7%,#fff);border:2px solid color-mix(in srgb,var(--brand-color,#cc8450) 14%,#fff);font-size:13.5px;line-height:1.5;color:#3f3f46}
 .emui-cm-lock{width:36px;height:36px;border-radius:11px;background:#fff;color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000);display:flex;align-items:center;justify-content:center;flex:none}
+.emui-cm-also{margin-top:20px}
+.emui-cm-chips{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:14px;background:#fff;border:2px solid #efe6dd;font-size:14px;font-weight:600;color:#18181b;box-sizing:border-box}
+.emui-cm-chip-av{width:32px;height:32px;border-radius:10px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--brand-color,#cc8450) 12%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
 .emui-cm-more{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;color:#18181b;cursor:pointer}
 .emui-cm-more:hover{border-color:var(--brand-color,#cc8450)}
 @media (max-width:767px){

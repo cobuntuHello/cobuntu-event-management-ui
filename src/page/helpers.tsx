@@ -131,7 +131,9 @@ export function storefrontListing(event: any, communityTag?: string): any {
   const here = tag
     ? rows.find((r) => (r?.community?.communityTag ?? r?.community?.tagLower)?.toLowerCase() === tag)
     : undefined;
-  return here ?? rows[0];
+  // Never fall back to another community's name-only row (fair trade, T-506):
+  // it says nothing about this listing.
+  return here ?? rows.find((r) => !r?.otherCommunity) ?? rows[0];
 }
 
 export function getEventStatus(event: any, communityTag?: string) {

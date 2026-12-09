@@ -32,14 +32,20 @@ import { useEventManagementConfig, useJsonHeaders } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 
 interface Listing {
-  id: string;
+  /**
+   * Null on another community's live listing when the viewer only carries the
+   * event (fair trade, T-506): the backend sends that community's name and icon
+   * and nothing to act on, with `otherCommunity` set.
+   */
+  id: string | null;
+  otherCommunity?: true;
   eventId: string;
   communityId: string;
   status: string;
   isSelfListing: boolean;
   isHidden: boolean;
   createdAt: string;
-  community?: { id: string; name: string; communityTag: string; iconUrl: string | null };
+  community?: { id: string | null; name: string | null; communityTag?: string; iconUrl: string | null };
   ticketListing?: { id: string; commissionRate: number } | null;
 }
 
@@ -113,6 +119,7 @@ export function EventListingsSection({
   const activeListings = listings.filter(l => l.status !== "CANCELLED");
 
   async function setVisibility(listing: Listing, isHidden: boolean) {
+    if (!listing.id) return;
     setRowSaving(listing.id);
     try {
       const res = await fetch(`${apiBaseUrl}/api/event-listings/${listing.id}/visibility`, {
@@ -226,13 +233,29 @@ export function EventListingsSection({
           </div>
         ) : activeListings.length > 0 ? (
           activeListings.map((l) => {
+            // Another community's listing, seen by a carrier: who sells it, and
+            // nothing else. No terms, no status controls, nothing to open.
+            if (l.otherCommunity || !l.id) {
+              return (
+                <div key={`other-${l.communityId ?? l.community?.id ?? l.community?.name}`} data-testid="listing-row-other"
+                  className="flex items-center gap-3 px-6 py-3.5 border-b border-zinc-100 last:border-none">
+                  {l.community?.iconUrl ? (
+                    <img src={l.community.iconUrl} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-zinc-100 flex items-center justify-center text-[13px] font-semibold text-zinc-500 shrink-0">{l.community?.name?.[0] || "?"}</div>
+                  )}
+                  <p className="flex-1 min-w-0 text-sm font-medium text-zinc-800 truncate">{l.community?.name || tx("community")}</p>
+                </div>
+              );
+            }
+            const id = l.id;
             const sc = getStatusConfig(l);
-            const saving = rowSaving === l.id;
+            const saving = rowSaving === id;
             const isActiveLive = l.status === "ACTIVE" && !l.isHidden;
             const isActiveHidden = l.status === "ACTIVE" && l.isHidden;
             const isPending = l.status === "PENDING";
             return (
-              <div key={l.id} className="flex items-center gap-3 px-6 py-3.5 border-b border-zinc-100 last:border-none">
+              <div key={id} className="flex items-center gap-3 px-6 py-3.5 border-b border-zinc-100 last:border-none">
                 {l.community?.iconUrl ? (
                   <img src={l.community.iconUrl} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
                 ) : (
@@ -271,7 +294,7 @@ export function EventListingsSection({
                     <button
                       onClick={() => setPendingAction({
                         kind: "remove",
-                        listingId: l.id,
+                        listingId: id,
                         communityName: l.community?.name || tx("thisCommunity"),
                         // Paid event with attendees on a live listing →
                         // real refund risk. Hidden listings can still
@@ -288,7 +311,7 @@ export function EventListingsSection({
                     <button
                       onClick={() => setPendingAction({
                         kind: "withdraw",
-                        listingId: l.id,
+                        listingId: id,
                         communityName: l.community?.name || tx("thisCommunity"),
                       })}
                       disabled={saving}

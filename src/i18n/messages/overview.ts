@@ -378,7 +378,9 @@ export const OVERVIEW_MESSAGES_EN = {
         total: "All communities",
         privacyOwner: "Terms stay between {owner} and each community. A manager at another community sees only their own row.",
         privacyGeneric: "Each community's terms are private. A manager at another community sees only their own row.",
-        privacyCarrier: "You see only your community's row. Each community's terms are private.",
+        privacyCarrier: "You see only your community's numbers. Each community's terms are private.",
+        // T-506 fair trade: a carrier sees who else sells the event, name and icon only.
+        alsoSelling: "{count, plural, one {Also sold by # other community} other {Also sold by # other communities}}",
         manageListings: "Add a community or review requests",
         hideManageListings: "Hide",
       },

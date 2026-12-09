@@ -111,8 +111,38 @@ describe("who sees what", () => {
   it("a carrying community's leader is told they see only theirs, and gets no listing manager", async () => {
     respond({ viewerRole: "carrier", listings: [sc] });
     view();
-    expect(await screen.findByText("You see only your community's row. Each community's terms are private.")).toBeInTheDocument();
+    expect(await screen.findByText("You see only your community's numbers. Each community's terms are private.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /add a community/i })).toBeNull();
+  });
+
+  // T-506 fair trade: a carrier sees who else sells the event, name and icon
+  // only (the event read already trims those rows), and cannot open them.
+  it("a carrier sees the other live communities by name and icon, nothing to open", async () => {
+    respond({ viewerRole: "carrier", listings: [sc] });
+    const listingManageUrl = vi.fn(() => "/x");
+    const carried = {
+      ...event,
+      communities: [
+        { id: null, otherCommunity: true, status: "ACTIVE", communityId: "c-ih", community: { id: "c-ih", name: "Impact Hub Lisboa", iconUrl: "https://cdn.test/ih.png" } },
+        { id: "l-sc", status: "ACTIVE", communityId: "c-sc", community: { id: "c-sc", name: "Surf Club Ericeira", iconUrl: null } },
+        { id: null, otherCommunity: true, status: "ACTIVE", communityId: "c-nh", community: { id: "c-nh", name: "Nomad House Porto", iconUrl: null } },
+      ],
+    };
+    renderWithConfig(<CommunitiesView event={carried} communityTag="sc" onUpdate={vi.fn()} showToast={vi.fn()} />, { config: { listingManageUrl } });
+    const also = await screen.findByTestId("also-selling");
+    expect(within(also).getByText("Also sold by 2 other communities")).toBeInTheDocument();
+    expect(within(also).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Impact Hub Lisboa", "NHNomad House Porto"]);
+    expect(within(also).queryByRole("link")).toBeNull();
+    expect(within(also).queryByText(/%/)).toBeNull();
+    // Their numbers never appear: only the carrier's own row is in the table.
+    expect(screen.getAllByRole("row").filter((r) => r.classList.contains("emui-cm-card"))).toHaveLength(1);
+  });
+
+  it("the owner side gets no name-only list (it has the full table)", async () => {
+    respond({ viewerRole: "community-leader", listings: [ih, sc] });
+    renderWithConfig(<CommunitiesView event={{ ...event, communities: [{ status: "ACTIVE", communityId: "c-x", community: { name: "X" } }] }} communityTag="ih" onUpdate={vi.fn()} showToast={vi.fn()} />);
+    await screen.findByText("Surf Club Ericeira");
+    expect(screen.queryByTestId("also-selling")).toBeNull();
   });
 });
 
