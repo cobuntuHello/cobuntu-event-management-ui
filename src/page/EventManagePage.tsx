@@ -302,7 +302,7 @@ export function EventManagePage({
       break;
     // The old "listings" key arrives here as "communities" (see `wanted`).
     case "communities":
-      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} />;
+      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} reviewerMode={reviewerMode} onReviewerBack={onReviewerBack} />;
       break;
     case "activity":
       content = <EventActivityTab event={event} communityTag={communityTag} />;

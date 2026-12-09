@@ -35,3 +35,26 @@ describe("reviewer mode", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
+
+// T-506: the Communities tab for a leader reviewing a PENDING request.
+import { renderWithConfig } from "./test-utils";
+import { CommunitiesView } from "../page/views/CommunitiesView";
+
+describe("Communities tab in reviewer mode", () => {
+  const ev = { id: "e1", slug: "the-build-room-5", communityId: null };
+
+  it("says the event awaits a decision, offers the way back, and does not call the host's overview read", () => {
+    const fetchSpy = vi.fn();
+    global.fetch = fetchSpy as any;
+    const onBack = vi.fn();
+    renderWithConfig(
+      <CommunitiesView event={ev} communityTag="pbn" onUpdate={vi.fn()} showToast={vi.fn()} reviewerMode onReviewerBack={onBack} />,
+      { config: {} },
+    );
+    expect(screen.getByTestId("reviewer-communities-card").textContent).toMatch(/waiting for your decision/i);
+    expect(screen.queryByText(/No community sells this event yet/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /back to request/i }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

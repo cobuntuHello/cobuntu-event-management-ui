@@ -359,6 +359,10 @@ export const OVERVIEW_MESSAGES_EN = {
         loading: "Loading…",
         failed: "The numbers could not be loaded. Try again in a moment.",
         empty: "No community sells this event yet.",
+        // T-506: a leader reviewing a PENDING request is not looking at a seller yet.
+        reviewTitle: "This event is waiting for your decision",
+        reviewBody: "It is not listed in your community until you approve it. The terms and the decision are on the request page.",
+        reviewBack: "Back to request",
         colCommunity: "Community",
         colViews: "Views",
         colSignups: "Sign-ups",
