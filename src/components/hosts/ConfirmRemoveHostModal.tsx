@@ -16,7 +16,7 @@ import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
  *   - **Remove from hosts** (no attendance) — clean host_row delete.
  *
  * Dynamic warnings:
- *   - When the target STILL holds EVENTS_MANAGE_LISTINGS in the event's
+ *   - When the target STILL holds EVENTS_MANAGE in the event's
  *     linked community, the removal is largely aesthetic: they keep
  *     management rights via the role. Tells the operator so they don't
  *     mistake the BE 200 for a security change.
@@ -45,7 +45,7 @@ export interface ConfirmRemoveHostModalProps {
         };
         /** True when the target has an existing event_attendances row. */
         hasAttendance: boolean;
-        /** True when the target also holds EVENTS_MANAGE_LISTINGS in the event's community. */
+        /** True when the target also holds EVENTS_MANAGE in the event's community. */
         hasManageEventsRole: boolean;
     };
     /** True when target.userId === currentUserId (operator is removing themselves). */

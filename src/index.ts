@@ -127,7 +127,7 @@ export { PostSendCelebration } from "./components/attendees-action/PostSendCeleb
 // hosts/ — the v2 host-management surface. Single shared component
 // owns the hosts list + the two add-paths (Add community member / Promote
 // attendee) so admin and community-app render the same UX. Backed by
-// the host-auth v2 BE (any-host or EVENTS_MANAGE_LISTINGS can add/remove;
+// the host-auth v2 BE (any-host or EVENTS_MANAGE can add/remove;
 // creator-immutability on user-owned events; event_host_audits log).
 // See cobuntu-backend-monorepo docs/features/event-hosts-v2.md.
 export { HostsManagementSection, type HostsManagementSectionProps, type PromoteEligibleAttendee } from "./components/hosts/HostsManagementSection";

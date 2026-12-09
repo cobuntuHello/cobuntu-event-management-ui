@@ -6,7 +6,7 @@ import { readOnlyNoticeCopy } from "../page/EventManagePage";
  *
  * The live case that produced this test: PBN's own "Startup Founders' Night".
  * PBN owns it (`events.communityId` set) and receives the money for it, but a
- * PBN leader without EVENTS_CREATE was told "Álvaro de Mello Almeida runs this
+ * PBN leader without EVENTS_MANAGE was told "Álvaro de Mello Almeida runs this
  * event. Your community carries it" and pointed at a listing negotiation that
  * does not exist. Álvaro is simply the member who created the row, and he
  * creates all of PBN's recurring events, so the same wrong name appeared every

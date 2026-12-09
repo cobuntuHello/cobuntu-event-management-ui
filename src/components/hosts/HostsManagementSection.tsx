@@ -25,7 +25,7 @@ import { hostItemRole, roleKey, roleOptions, type AssignableEventRole } from "./
  * opens the host panel (HostPanel): who they are, Message, View profile, what
  * a host can do here, and at the bottom "Remove from hosts" (or "Demote to
  * attendee") behind an in-panel confirm with context-aware copy:
- *   - If the target also holds EVENTS_MANAGE_LISTINGS in the event's linked
+ *   - If the target also holds EVENTS_MANAGE in the event's linked
  *     community, the confirm explains the removal is largely aesthetic (they
  *     keep management via the role).
  *   - If the operator is removing themselves, it rephrases in the second
@@ -54,7 +54,7 @@ export interface HostsManagementSectionProps {
     communityTag: string;
     /** Display name of the linked community ("PBN | Porto Business Network"). Used in the confirm-removal warning. */
     communityName?: string;
-    /** Whether the current user can mutate (is_host OR EVENTS_MANAGE_LISTINGS). */
+    /** Whether the current user can mutate (is_host OR EVENTS_MANAGE). */
     canManage: boolean;
     /** The signed-in user's id. Marks "You", hides Message on yourself, and voices the removal warning. */
     currentUserId?: string;

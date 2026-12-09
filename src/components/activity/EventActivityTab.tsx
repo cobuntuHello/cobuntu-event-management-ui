@@ -30,7 +30,7 @@ import {
  *   hasn't wired one in.
  *
  * Auth + access: the BE endpoint is gated by HostService.canManageEvent
- * (host OR EVENTS_MANAGE_LISTINGS OR superadmin). 403/401 here means
+ * (host OR EVENTS_MANAGE OR superadmin). 403/401 here means
  * the manage-page redirect (PR 1) should have already fired — we
  * surface a clear error message rather than redirect again.
  */

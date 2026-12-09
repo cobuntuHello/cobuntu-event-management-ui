@@ -10,7 +10,7 @@ import { useWizardT } from "./i18n";
  * with the brand and session read from props instead of app contexts. Same
  * cards, same copy (eventsUi.ownership).
  *
- * Only leaders (EVENTS_CREATE) see this: the backend refuses community
+ * Only leaders (EVENTS_MANAGE) see this: the backend refuses community
  * ownership for anyone else, so offering it would be offering a lie.
  *
  * The community's avatar is SQUARE and the person's ROUND, the distinction the

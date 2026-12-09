@@ -927,7 +927,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   /*
    * A leader's list is `member-pricing/segments?scope=community`, NOT the
    * leaders' `segments` route: that one is the tier ADMIN list and needs
-   * COMMUNITY_MANAGE_TIERS, while creating the event needs only EVENTS_CREATE,
+   * COMMUNITY_MANAGE_TIERS, while creating the event needs only EVENTS_MANAGE,
    * so a leader who could create it got a 403 here and member pricing hid
    * itself without a word (Pathseekers, 2026-11-12).
    *

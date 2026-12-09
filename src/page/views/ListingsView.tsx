@@ -23,7 +23,7 @@ interface Props {
 /**
  * Listings tab. Hosts manage which communities surface this event on
  * their public events listing. Each row in the picker is a hub the
- * current admin user belongs to; EVENTS_MANAGE_LISTINGS holders get
+ * current admin user belongs to; EVENTS_MANAGE holders get
  * the instant-add (leader) path, others get the request/commission
  * path.
  *
@@ -40,7 +40,7 @@ export function ListingsView({ event, onUpdate, showToast, hubs }: Props) {
       communityName: h.community.name,
       communityIconUrl: h.community.iconUrl,
       isLeader: h.roleGroups?.some(
-        (rg: any) => rg.isSystem || rg.permissions?.includes("EVENTS_MANAGE_LISTINGS"),
+        (rg: any) => rg.isSystem || rg.permissions?.includes("EVENTS_MANAGE"),
       ) || false,
     })),
     [hubs],
