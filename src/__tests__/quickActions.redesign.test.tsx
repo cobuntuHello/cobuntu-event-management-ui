@@ -37,7 +37,7 @@ describe("each action has its own colour", () => {
     renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
     const expected: Record<string, string> = {
       share: ACTION_TONES.share.fg, settings: ACTION_TONES.settings.fg, chat: ACTION_TONES.chat.fg,
-      duplicate: ACTION_TONES.duplicate.fg, privateHire: ACTION_TONES.privateHire.fg, addons: ACTION_TONES.addons.fg,
+      duplicate: ACTION_TONES.duplicate.fg,
       publish: ACTION_TONES.unpublish.fg, delete: ACTION_TONES.delete.fg,
     };
     for (const [key, fg] of Object.entries(expected)) {
@@ -47,9 +47,18 @@ describe("each action has its own colour", () => {
 
   it("uses short labels", () => {
     renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
-    for (const label of ["Share", "Settings", "Group chat", "Duplicate", "Private hire", "Add-ons", "Unpublish", "Delete"]) {
+    for (const label of ["Share", "Settings", "Group chat", "Duplicate", "Unpublish", "Delete"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
+  });
+
+  // T-503: hidden for now; the props stay so hosts need not change.
+  it("hides Private hire and Add-ons", () => {
+    renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
+    expect(tile("privateHire")).toBeNull();
+    expect(tile("addons")).toBeNull();
+    expect(screen.queryByText("Private hire")).toBeNull();
+    expect(screen.queryByText("Add-ons")).toBeNull();
   });
 
   it("the Publish tile takes the publish tone on an unpublished event", () => {

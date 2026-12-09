@@ -39,6 +39,13 @@ describe("quick actions carousel", () => {
     expect(QUICK_ACTIONS_CSS).toMatch(/scroll-snap-type:x mandatory/);
   });
 
+  // T-502: tiles that grew to fill the row read as a fixed column grid.
+  it("gives every tile one fixed width that never grows", () => {
+    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{flex:0 0 132px;/);
+    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{flex:0 0 84px;/);
+    expect(QUICK_ACTIONS_CSS).not.toMatch(/\.emui-qa-tile\{flex:1/);
+  });
+
   it("shows no arrow when every tile fits", () => {
     renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
     const rail = screen.getByRole("navigation", { name: "Event actions" });

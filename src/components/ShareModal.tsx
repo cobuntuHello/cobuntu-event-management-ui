@@ -79,19 +79,19 @@ export function ShareModal({ event, communityTag, onClose, renderQr }: Props) {
   return (
     <ActionDialog tone="share" title={t("title")} subtitle={t("subtitle")} onClose={onClose}>
 
+      {/* The event's NAME only, no picture beside or above it (T-504): the
+          picture was the event's cover, which for many events is just the
+          community's logo, so it read as a random icon. The QR code already
+          carries the community's mark in its middle. */}
       {renderQr ? (
-        /* With a code: the event over it, centred, as the profile sheet leads
+        /* With a code: the name over it, centred, as the profile sheet leads
            with your code. */
         <div className="flex flex-col items-center gap-3 pt-1 text-center">
-          <ItemThumb imageUrl={event.bannerUrl} name={name} size={56} />
           <p className="max-w-full px-6 text-[16px] font-semibold leading-tight line-clamp-2">{name}</p>
           <div className="w-full">{renderQr({ url: eventUrl, name, event })}</div>
         </div>
       ) : (
-        <div className="flex items-center gap-3 pr-9">
-          <ItemThumb imageUrl={event.bannerUrl} name={name} size={48} />
-          <p className="min-w-0 flex-1 text-[15px] font-semibold leading-tight line-clamp-2">{name}</p>
-        </div>
+        <p className="pr-9 text-[15px] font-semibold leading-tight line-clamp-2">{name}</p>
       )}
 
       <div className="-mx-6 my-4" style={{ borderTop: DIVIDER }} />
@@ -124,23 +124,6 @@ export function ShareModal({ event, communityTag, onClose, renderQr }: Props) {
 }
 
 
-/** The event's banner, or its initial on the community colour when it has none. */
-function ItemThumb({ imageUrl, name, size }: { imageUrl?: string | null; name: string; size: number }) {
-  const box = { width: size, height: size, borderRadius: "var(--thumb-radius, 12px)" };
-  if (imageUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={imageUrl} alt="" className="shrink-0 object-cover" style={box} />;
-  }
-  return (
-    <div
-      aria-hidden="true"
-      className="shrink-0 flex items-center justify-center text-[16px] font-semibold"
-      style={{ ...box, background: "var(--brand-color, #18181b)", color: "var(--brand-contrast, #ffffff)" }}
-    >
-      {(name || "?").charAt(0).toUpperCase()}
-    </div>
-  );
-}
 
 interface ShareTargetProps {
   label: string;
