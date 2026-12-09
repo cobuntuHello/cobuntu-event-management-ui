@@ -25,6 +25,12 @@ describe("storefrontListing", () => {
     expect(storefrontListing(event(rows), "Coimbra").id).toBe("ec-coimbra");
   });
 
+  // T-506 fair trade: another community's name-only row says nothing about this listing.
+  it("never falls back to another community's name-only row", () => {
+    const other = { id: null, otherCommunity: true, status: "ACTIVE", community: { name: "Elsewhere" } };
+    expect(storefrontListing(event([other, row("coimbra", "PAUSED")]), "lisbon").id).toBe("ec-coimbra");
+  });
+
   it("falls back to the first row with no tag, or no matching row", () => {
     expect(storefrontListing(event(rows)).id).toBe("ec-porto");
     expect(storefrontListing(event(rows), "lisbon").id).toBe("ec-porto");

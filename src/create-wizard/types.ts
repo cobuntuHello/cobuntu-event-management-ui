@@ -55,7 +55,7 @@ export interface MemberStripeStatus {
 }
 
 export interface EventWizardPermissions {
-  /** EVENTS_CREATE in this community: may create on the community's behalf. */
+  /** EVENTS_MANAGE in this community: may create on the community's behalf. */
   eventsCreate: boolean;
 }
 
@@ -384,7 +384,7 @@ export interface EventCreateWizardProps {
    * something rather than standing in for a removed control.
    *
    * `"communityOnly"`: the mirror image. The host reached this form ONLY
-   * through a create role (EVENTS_CREATE): member hosting is off in the
+   * through a create role (EVENTS_MANAGE): member hosting is off in the
    * community, or their tier may not host. They create for the community and
    * nothing else, so the step shows ONE card, always "community", plus a line
    * saying so, and the first-time "It's yours" pop-up is skipped (it describes
@@ -497,7 +497,7 @@ export interface EventCreateWizardProps {
    */
   api?: { baseUrl: string; authHeaders: () => Record<string, string> };
   /**
-   * EVENTS_CREATE, when the host already knows it (the app reads it from its
+   * EVENTS_MANAGE, when the host already knows it (the app reads it from its
    * membership context). Omitted, the wizard asks transport.permissions().
    */
   canCreateForCommunity?: boolean;

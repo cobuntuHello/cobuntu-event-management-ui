@@ -58,7 +58,7 @@ import type {
  *
  * The flow, unchanged:
  *   - steps are DERIVED (resolveCreateSteps): a member gets details, pricing,
- *     policies and the arrangement; a leader (EVENTS_CREATE) first chooses who
+ *     policies and the arrangement; a leader (EVENTS_MANAGE) first chooses who
  *     hosts it, and community ownership swaps the arrangement for access;
  *   - unfinished drafts are offered as a first step, autosave keeps the row
  *     current, and creating finishes THAT row rather than leaving an orphan;
@@ -81,7 +81,7 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
   const draftId = localResume?.id ?? props.draftId ?? null;
   const draftStepFromUrl = localResume ? localResume.step : props.draftStepFromUrl ?? null;
 
-  // EVENTS_CREATE: from the host when it knows, else asked once.
+  // EVENTS_MANAGE: from the host when it knows, else asked once.
   const [askedPermission, setAskedPermission] = useState<boolean | undefined>(undefined);
   const knowsPermission = props.canCreateForCommunity !== undefined;
   useEffect(() => {

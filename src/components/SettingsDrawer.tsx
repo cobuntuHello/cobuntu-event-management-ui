@@ -165,7 +165,7 @@ export function SettingsDrawer({
     /*
      * ── Who may change who can find it, and where people go ─────────
      *
-     * On a community's own event: a leader holding EVENTS_CREATE in the owning
+     * On a community's own event: a leader holding EVENTS_MANAGE in the owning
      * community. A host may edit the event but not these, so they see them
      * locked, with one line saying who can. The event read answers in
      * `viewerCanConfigureAccess`; an older read only has

@@ -487,7 +487,7 @@ export function EventManagePage({
  *   2. THIS COMMUNITY owns the event (`events.communityId` is set) and the
  *      viewer simply lacks the role. `viewerOwnsEvent` returns false for every
  *      community-owned event by design, so edit rights come solely from
- *      EVENTS_CREATE in the owning community. Without it a leader was shown
+ *      EVENTS_MANAGE in the owning community. Without it a leader was shown
  *      "<member> runs this event. Your community carries it" about an event
  *      their own community owns and collects the money for, naming whoever
  *      happened to create the row. For a community's recurring events that is

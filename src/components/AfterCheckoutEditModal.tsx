@@ -34,7 +34,7 @@ interface Segment { id: string; name: string }
  * (EXTERNAL, "Send to a page"). Distinct from the landing page, which is the
  * PRE-purchase detail page.
  *
- * On a community's own event a leader with EVENTS_CREATE sets all three. On a
+ * On a community's own event a leader with EVENTS_MANAGE sets all three. On a
  * member's own event the member sets NATIVE or EXTERNAL; the upsell stays
  * community-only (`allowUpsell`). The after-checkout route enforces the same.
  */
