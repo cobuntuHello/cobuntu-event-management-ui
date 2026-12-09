@@ -49,12 +49,13 @@ describe("the cards are two groups, every action visible", () => {
     expect(everyday).toHaveAccessibleName("Everyday");
     expect(takeDown).toHaveAccessibleName("Take it down");
     expect(takeDown.textContent).toBe("UnpublishDelete");
-    expect(everyday.querySelectorAll("button")).toHaveLength(6);
+    // Share, Settings, Group chat, Duplicate (Private hire and Add-ons hidden, T-503).
+    expect(everyday.querySelectorAll("button")).toHaveLength(4);
   });
   it("no longer hides actions behind scroll arrows", () => {
     renderWithConfig(<OverviewActionCards {...props} />);
     expect(screen.queryByRole("button", { name: /show more actions/i })).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(8);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
   });
 });
 
