@@ -86,9 +86,17 @@ interface Props {
    * ask). Omitted, the package's ListingsView.
    */
   manageSlot?: React.ReactNode;
+  /**
+   * A leader reviewing a PENDING request. The listing is not Active or Paused,
+   * so the table would be empty and read as "nobody sells this"; and the
+   * overview read is the host's, which the reviewer does not get. Say what is
+   * actually true instead and point back at the request.
+   */
+  reviewerMode?: boolean;
+  onReviewerBack?: () => void;
 }
 
-export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs, manageSlot }: Props) {
+export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs, manageSlot, reviewerMode, onReviewerBack }: Props) {
   const t = useEventT("eventsUi.manageUi.communitiesView");
   const { apiBaseUrl, authHeaders, navigate, listingManageUrl } = useEventManagementConfig();
   const [data, setData] = React.useState<OverviewRead | null>(null);
@@ -96,7 +104,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
   const [managing, setManaging] = React.useState(false);
 
   React.useEffect(() => {
-    if (!event?.id) return;
+    if (!event?.id || reviewerMode) return;
     let cancelled = false;
     setState("loading");
     fetch(`${apiBaseUrl}/api/events/${event.id}/overview`, { headers: authHeaders() })
@@ -135,6 +143,20 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
       {typeof given === "number" ? <small>{t("given", { count: num(given) })}</small> : null}
     </>
   );
+
+  if (reviewerMode) {
+    return (
+      <div className="bg-white border border-zinc-200 rounded-xl px-6 py-8 flex flex-col items-start gap-2" data-testid="reviewer-communities-card">
+        <h2 className="m-0 text-[20px] font-semibold text-zinc-900">{t("reviewTitle")}</h2>
+        <p className="text-[14px] text-zinc-600 max-w-[560px]">{t("reviewBody")}</p>
+        {onReviewerBack && (
+          <button type="button" onClick={onReviewerBack} className="mt-3 inline-flex items-center min-h-[44px] px-4 rounded-lg bg-zinc-900 text-white text-[14px] font-medium cursor-pointer">
+            {t("reviewBack")}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="emui-cm">
