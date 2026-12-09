@@ -29,18 +29,20 @@ describe("ShareModal", () => {
     expect(screen.getByText("https://orbis.cobuntu.com/events/evt-1")).toBeInTheDocument();
   });
 
-  it("leads with the event: its name, and its banner when it has one", () => {
+  // T-504: the name alone. The cover (often just the community's logo) above
+  // or beside it read as a random icon.
+  it("leads with the event's name and draws no picture of it", () => {
     renderWithConfig(
       <ShareModal {...baseProps({ event: { id: "evt-1", slug: "summer-mixer", name: "Summer Mixer", bannerUrl: "https://img.test/b.png" } })} />,
     );
     expect(screen.getByText("Summer Mixer")).toBeInTheDocument();
     // The modal is portalled, so look in the whole document.
-    expect(document.body.querySelector('img[src="https://img.test/b.png"]')).not.toBeNull();
+    expect(document.body.querySelector('img[src="https://img.test/b.png"]')).toBeNull();
   });
 
-  it("shows the event's initial when it has no banner", () => {
+  it("draws no initial tile when the event has no banner", () => {
     renderWithConfig(<ShareModal {...baseProps()} />);
-    expect(screen.getByText("S")).toBeInTheDocument();
+    expect(screen.queryByText("S")).toBeNull();
   });
 
   it("has the Share via and Or copy link sections, in that order", () => {

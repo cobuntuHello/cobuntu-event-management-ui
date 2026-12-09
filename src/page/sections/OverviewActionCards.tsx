@@ -102,8 +102,8 @@ interface Props {
 /**
  * The event's quick actions, above the tabs on every tab (EventActionsBar).
  *
- * Two groups: the everyday actions (Share, Settings, Group chat, Duplicate,
- * Private hire, Add-ons), then, after a divider, the two that take the event
+ * Two groups: the everyday actions (Share, Settings, Group chat, Duplicate;
+ * Private hire and Add-ons are hidden for now), then the two that take the event
  * down (Publish/Unpublish, Delete), so a destructive one is never the
  * neighbour of an everyday one. Each action has its own colour and glyph
  * (actionTones), repeated on the badge of the dialog it opens.
@@ -115,7 +115,9 @@ export function OverviewActionCards({
   roleCan = {},
   deleteWhileReadOnly = false,
   onShare, onEdit, onDuplicate, onPublish, onUnpublish, onDelete,
-  groupChatExists, onGroupChat, onPrivateHire, onEventAddons,
+  // onPrivateHire and onEventAddons stay on Props (hosts still pass them) but
+  // are unread while their tiles are hidden (T-503).
+  groupChatExists, onGroupChat,
   salesCount,
 }: Props) {
   const t = useEventT("eventsUi.manageUi.quickActions");
@@ -149,8 +151,12 @@ export function OverviewActionCards({
       onClick: onGroupChat,
     },
     { key: "duplicate", label: t("duplicate"), tone: "duplicate", disabled: !rc.duplicate, onClick: onDuplicate },
-    { key: "privateHire", label: t("privateHire"), tone: "privateHire", disabled: readOnly || !rc.publish, onClick: onPrivateHire },
-    { key: "addons", label: t("addons"), tone: "addons", disabled: readOnly || !rc.publish, onClick: onEventAddons },
+    // Private hire and Add-ons are HIDDEN for now (T-503): not offered to hosts
+    // yet. Their props, dialogs and endpoints stay, so bringing a tile back is
+    // putting its line back here:
+    // (and onPrivateHire / onEventAddons back into the destructuring above)
+    //   { key: "privateHire", label: t("privateHire"), tone: "privateHire", disabled: readOnly || !rc.publish, onClick: onPrivateHire },
+    //   { key: "addons", label: t("addons"), tone: "addons", disabled: readOnly || !rc.publish, onClick: onEventAddons },
   ];
   const takeDown: Card[] = [
     {
@@ -263,8 +269,10 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
 /**
  * One row that slides sideways (a carousel) at every width, snapping tile by
  * tile: the everyday actions, then the two that take the event down, with
- * no divider between them (it read as a stray line). The tiles grow to fill the row when they all fit; when they don't, the
- * edge with more behind it fades and, with a mouse, gets an arrow.
+ * no divider between them (it read as a stray line). Every tile has the SAME
+ * fixed width (132px, 84px on a phone) and never grows: tiles that stretched
+ * to fill the row read as a fixed column grid (T-502). When they don't all
+ * fit, the edge with more behind it fades and, with a mouse, gets an arrow.
  *
  * (The old desktop grid sized its columns with `var(--qa-n)fr`, which is not
  * valid CSS: the browser dropped the whole grid and stacked the two groups
@@ -278,7 +286,7 @@ export const QUICK_ACTIONS_CSS = `
 .emui-qa-wrap[data-prev] .emui-qa{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - var(--qa-fade)),transparent);mask-image:linear-gradient(to left,#000 calc(100% - var(--qa-fade)),transparent)}
 .emui-qa-wrap[data-prev][data-next] .emui-qa{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--qa-fade),#000 calc(100% - var(--qa-fade)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--qa-fade),#000 calc(100% - var(--qa-fade)),transparent)}
 .emui-qa-g{display:contents}
-.emui-qa-tile{flex:1 0 118px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;padding:12px 6px 10px;box-sizing:border-box;border-radius:16px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;font:inherit;font-size:13.5px;font-weight:600;line-height:1.25;color:#18181b;text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.emui-qa-tile{flex:0 0 132px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;padding:12px 6px 10px;box-sizing:border-box;border-radius:16px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;font:inherit;font-size:13.5px;font-weight:600;line-height:1.25;color:#18181b;text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
 .emui-qa-tile:hover:not(:disabled):not(.emui-qa-blocked){transform:translateY(-2px);border-color:var(--act-fg)}
 .emui-qa-tile:active:not(:disabled):not(.emui-qa-blocked){transform:translateY(1px)}
 .emui-qa-tile:focus-visible{outline:3px solid var(--act-fg);outline-offset:2px}
