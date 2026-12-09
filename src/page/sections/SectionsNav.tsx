@@ -36,6 +36,12 @@ interface Props {
    * the admin app's case.
    */
   visibleViews?: readonly ViewKey[];
+  /**
+   * Tabs that stay in the strip but open a "private to the host" card. Shown
+   * greyed with a "(locked)" suffix so a reviewer sees that the tab exists and
+   * why it is empty, instead of wondering where it went.
+   */
+  lockedViews?: readonly ViewKey[];
 }
 
 const SECTIONS: Section[] = [
@@ -134,8 +140,9 @@ const SECTIONS: Section[] = [
  * pill in the community's colour; the strip scrolls sideways on a phone, with
  * a fade on whichever end has more behind it.
  */
-export function SectionsNav({ communityTag: _communityTag, activeView, onViewChange, visibleViews }: Props) {
+export function SectionsNav({ communityTag: _communityTag, activeView, onViewChange, visibleViews, lockedViews }: Props) {
   const t = useEventT("eventsUi.manageUi.sectionsNav");
+  const tLocked = useEventT("eventsUi.manageUi.reviewerLocked");
   const tabRefs = useRef<Map<ViewKey, HTMLButtonElement | null>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
 

@@ -418,6 +418,18 @@ export const OVERVIEW_MESSAGES_EN = {
         updates: "WhatsApp Updates (Coming Soon)",
         comingSoon: "Coming soon",
       },
+      // T-506: a community leader reviewing a PENDING listing request sees the
+      // event but not its private people and money tabs.
+      reviewerLocked: {
+        suffix: "(locked)",
+        title: "{tab} is private to the host",
+        hosts: "The team behind this event is only visible to the host and the people who run their community.",
+        attendees: "Names and emails of people who registered are only visible to the host and the people who run their community. As a reviewer you see the event, not its guest list.",
+        ledger: "Sales and payouts are only visible to the host and the people who run their community.",
+        activity: "The activity log is only visible to the host and the people who run their community.",
+        referrals: "Referral links are only visible to the host and the people who run their community.",
+        back: "Back to request",
+      },
       readOnlyNotice: {
         endedTitle: "This event has ended.",
         endedBody: "It is kept here as a record, so its details and pricing can no longer be changed. Attendees, the ledger and the agenda are still here to read.",

@@ -203,7 +203,21 @@ export interface EventManagePageProps {
    * DEFAULTS TRUE so existing consumers are unchanged.
    */
   canEdit?: boolean;
+  /**
+   * The viewer is a community leader reviewing a PENDING listing request. They
+   * may look at the event (Overview, Details, Pricing, Agenda, Reviews) but the
+   * people and money tabs stay private to the host: those tabs remain in the
+   * strip, locked, and open a card saying so. The BACKEND refuses the same
+   * reads regardless; this only makes the page say it instead of showing
+   * errors.
+   */
+  reviewerMode?: boolean;
+  /** Where the locked card's button goes: back to the request being reviewed. */
+  onReviewerBack?: () => void;
 }
+
+/** Tabs a reviewer may not read: the roster, the team, the money, the log. */
+export const REVIEWER_LOCKED_VIEWS: readonly ViewKey[] = ["hosts", "attendees", "ledger", "activity", "referrals"];
 
 export function EventManagePage({
   overviewSlot,
@@ -231,6 +245,8 @@ export function EventManagePage({
   // exactly as it did before, and read-only is opt-in by the page that knows
   // it is showing someone else's event.
   canEdit = true,
+  reviewerMode = false,
+  onReviewerBack,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
   // loudly, rather than three views deep on a fetch.
@@ -257,8 +273,13 @@ export function EventManagePage({
     return !!listing && !listing.isHidden && listing.status === "ACTIVE";
   }, [event, communityTag]);
 
+  const lockedViews = reviewerMode ? REVIEWER_LOCKED_VIEWS : undefined;
+
   let content: React.ReactNode;
-  switch (active) {
+  switch (reviewerMode && REVIEWER_LOCKED_VIEWS.includes(active) ? "__locked" : active) {
+    case "__locked":
+      content = <ReviewerLockedCard view={active} onBack={onReviewerBack} />;
+      break;
     case "hosts":
       // The panel's Access list describes the tabs this page actually gives a host.
       content = <HostsView event={event} communityTag={communityTag} eventId={eventId} onUpdate={onUpdate} showToast={showToast} hostViews={allowed} />;
@@ -438,7 +459,7 @@ export function EventManagePage({
           showToast={showToast}
           renderShareQr={renderShareQr}
         />
-        <SectionsNav communityTag={communityTag} activeView={active} onViewChange={onViewChange} visibleViews={allowed} />
+        <SectionsNav communityTag={communityTag} activeView={active} onViewChange={onViewChange} visibleViews={allowed} lockedViews={lockedViews} />
         <ViewTransition viewKey={active}>{content}</ViewTransition>
       </div>
     </ManageAccessProvider>
@@ -634,6 +655,27 @@ function ReadOnlyNotice({
         <p className="text-[13.5px] font-medium text-zinc-900">{title}</p>
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-zinc-500">{body}</p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * What a reviewer sees on a tab that is private to the host: one sentence of
+ * why, and the way back to the request they are deciding on.
+ */
+export function ReviewerLockedCard({ view, onBack }: { view: ViewKey; onBack?: () => void }) {
+  const t = getEventT("eventsUi.manageUi.reviewerLocked");
+  const tabs = getEventT("eventsUi.manageUi.sectionsNav");
+  const key = (["hosts", "attendees", "ledger", "activity", "referrals"] as const).includes(view as any) ? view : "attendees";
+  return (
+    <div className="bg-white border border-zinc-200 rounded-xl px-6 py-8 flex flex-col items-start gap-2" data-testid="reviewer-locked-card">
+      <h2 className="text-[17px] font-semibold text-zinc-900">{t("title", { tab: tabs(view) })}</h2>
+      <p className="text-[14px] text-zinc-600 max-w-[560px]">{t(key)}</p>
+      {onBack && (
+        <button type="button" onClick={onBack} className="mt-3 inline-flex items-center min-h-[44px] px-4 rounded-lg bg-zinc-900 text-white text-[14px] font-medium cursor-pointer">
+          {t("back")}
+        </button>
+      )}
     </div>
   );
 }
