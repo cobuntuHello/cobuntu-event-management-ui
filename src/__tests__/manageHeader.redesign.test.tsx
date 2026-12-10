@@ -81,7 +81,9 @@ describe("the header", () => {
   it("shows when and the first place, with the rest behind a +N chip", () => {
     header();
     expect(screen.getByTestId("header-when").textContent).toContain("Sat 13 Dec · 09:00–11:00");
-    expect(screen.getByTestId("header-where").textContent).toContain("Impact Hub Lisboa, Penha de França");
+    // The place tile's two lines: the venue, then the rest of the address.
+    expect(screen.getByTestId("header-where").textContent).toContain("Impact Hub Lisboa");
+    expect(screen.getByTestId("header-where").textContent).toContain("Penha de França");
     const chip = screen.getByRole("button", { name: "Show all 3 locations" });
     expect(chip.textContent).toBe("+2");
     expect(chip).toHaveAttribute("aria-expanded", "false");

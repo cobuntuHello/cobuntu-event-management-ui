@@ -14,8 +14,22 @@ export interface HeaderPlace {
   label: string;
 }
 
+/**
+ * When, in the pieces the header's date tile draws: the month and day on the
+ * tile, then two lines beside it ("Sunday, November 29" over "5:00–6:00 PM").
+ */
+export interface HeaderWhen {
+  month: string;
+  day: string;
+  primary: string;
+  secondary: string | null;
+}
+
 export interface HeaderMeta {
+  /** The one-line form, for an app that draws when itself. */
   when: string | null;
+  /** The tile form. Absent (an app's own meta): the header draws `when` beside a clock. */
+  date?: HeaderWhen | null;
   places: HeaderPlace[];
 }
 
@@ -50,6 +64,32 @@ export function formatEventWhen(start: unknown, end?: unknown, timeZone?: string
 }
 
 /**
+ * The same moment as formatEventWhen, in the date tile's pieces: "NOV" and
+ * "29" on the tile, "Sunday, November 29" and "5:00–6:00 PM" beside it. Across
+ * days the second line carries the end: "9:00 AM – Mon 14 Dec, 11:00 AM".
+ * Same language, clock and time zone rules as formatEventWhen.
+ */
+export function eventWhenParts(start: unknown, end?: unknown, timeZone?: string | null): HeaderWhen | null {
+  const s = validDate(start);
+  if (!s) return null;
+  const e = validDate(end);
+  const locale = eventDateLocale();
+  const tz = typeof timeZone === "string" && timeZone ? timeZone : undefined;
+  const fmt = (o: Intl.DateTimeFormatOptions) => (d: Date) => new Intl.DateTimeFormat(locale, { ...o, timeZone: tz }).format(d);
+  const time = fmt({ hour: "numeric", minute: "2-digit" });
+  const shortDay = (d: Date) => fmt({ weekday: "short", day: "numeric", month: "short" })(d).replace(/,/g, "");
+  const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: tz }).format(d);
+  const month = fmt({ month: "short" })(s).replace(/\.$/, "").toLocaleUpperCase(locale);
+  const secondary = !e ? time(s) : dayKey(s) === dayKey(e) ? `${time(s)}–${time(e)}` : `${time(s)} – ${shortDay(e)}, ${time(e)}`;
+  return {
+    month,
+    day: fmt({ day: "numeric" })(s),
+    primary: fmt({ weekday: "long", day: "numeric", month: "long" })(s),
+    secondary,
+  };
+}
+
+/**
  * Every place the event happens, the primary one first: `locations[]` when the
  * payload has it, else the legacy flat fields (one address, one online URL).
  */
@@ -73,8 +113,21 @@ export function eventPlaces(event: any): HeaderPlace[] {
 }
 
 export function eventHeaderMeta(event: any): HeaderMeta {
+  const tz = event?.timezone ?? event?.timeZone ?? null;
   return {
-    when: formatEventWhen(event?.startDate, event?.endDate, event?.timezone ?? event?.timeZone ?? null),
+    when: formatEventWhen(event?.startDate, event?.endDate, tz),
+    date: eventWhenParts(event?.startDate, event?.endDate, tz),
     places: eventPlaces(event),
   };
+}
+
+/**
+ * An address as the place tile's two lines: the venue, then the rest
+ * ("Impact Hub Lisboa" over "Penha de França"). One part only: one line.
+ */
+export function splitPlace(label: string): { primary: string; secondary: string | null } {
+  const at = label.indexOf(",");
+  if (at <= 0) return { primary: label, secondary: null };
+  const rest = label.slice(at + 1).trim();
+  return { primary: label.slice(0, at).trim(), secondary: rest || null };
 }
