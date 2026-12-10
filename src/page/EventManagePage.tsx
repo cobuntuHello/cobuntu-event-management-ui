@@ -16,6 +16,7 @@ import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { getEventManagementConfig } from "../config";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
+import { eventManageAccess, eventManageState } from "./manageAccess";
 import { eventHeaderMeta } from "./headerMeta";
 import { ManageAccessProvider } from "../lib/manageAccess";
 import { getEventT } from "../create-wizard/i18n";
@@ -428,15 +429,31 @@ export function EventManagePage({
     >
       <div>
         {/*
-          * The shared header carries the read-only explanation in its "Your
-          * access" card, and the event's when and where under the title, both
-          * filled in here so the apps need not change. A custom `header` slot
-          * knows none of this, so it still gets the standalone notice.
+          * The shared header carries the event's state, its when and where,
+          * and the access grid (You / You can / Listed on), all filled in here
+          * from the event so the apps need not compute them. The grid reads
+          * `effectiveCanEdit`, the same truth the views enforce, so it never
+          * promises an edit the page refuses. An app passes `viewer` in
+          * headerProps so leaders are recognised; without it the grid still
+          * knows the creator and co-hosts. A custom `header` slot knows none
+          * of this, so it still gets the standalone notice.
           */}
         {header ?? (headerProps ? (
           <EventManageHeader
             {...headerProps}
             meta={headerProps.meta ?? eventHeaderMeta(event)}
+            state={headerProps.state ?? eventManageState(event)}
+            accessGrid={
+              headerProps.accessGrid !== undefined
+                ? headerProps.accessGrid
+                : eventManageAccess(event, {
+                    viewer: headerProps.viewer ?? (viewerUserId ? { viewerUserId, communityTag } : null),
+                    forceModerator,
+                    canEdit: effectiveCanEdit,
+                    ended: hasEnded,
+                  })
+            }
+            onOpenListings={headerProps.onOpenListings ?? (allowed.includes("communities") ? () => onViewChange("communities") : undefined)}
             access={
               headerProps.access !== undefined
                 ? headerProps.access
