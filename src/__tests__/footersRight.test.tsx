@@ -36,7 +36,8 @@ describe("the ticket window footer", () => {
     const del = screen.getByTestId("delete-ticket");
     expect(del.className).toContain("h-10");
     expect(del.className).toContain("text-red-700");
-    expect(del.getAttribute("style")).toContain("color-mix");
+    // The standard muted button, not the old transparent ghost.
+    expect(del.className).not.toContain("hover:bg-red-50");
   });
 
   it("right-aligns every button and has no spacer pushing one left", () => {
