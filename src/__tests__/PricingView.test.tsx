@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { mockFetch } from "./test-utils";
 import { renderWithConfig } from "./test-utils";
 import { ManageAccessProvider } from "../lib/manageAccess";
 import { PricingView } from "../page/views/PricingView";
@@ -83,12 +84,12 @@ function makeEvent(over: Record<string, unknown> = {}) {
 }
 
 function renderView(
-  { canEdit = true, event = makeEvent() }: { canEdit?: boolean; event?: any } = {},
+  { canEdit = true, endedOnly = false, event = makeEvent() }: { canEdit?: boolean; endedOnly?: boolean; event?: any } = {},
 ) {
   const onUpdate = vi.fn();
   const showToast = vi.fn();
   renderWithConfig(
-    <ManageAccessProvider canEdit={canEdit}>
+    <ManageAccessProvider canEdit={canEdit} endedOnly={endedOnly}>
       <PricingView
         event={event}
         communityTag="demo"
@@ -123,9 +124,9 @@ describe("PricingView", () => {
     expect(screen.queryByText("Free")).toBeNull();
   });
 
-  it("surfaces capacity, form and status as facts", () => {
+  it("surfaces places, form and status on each ticket's row", () => {
     renderView();
-    expect(screen.getByText("50 spots")).toBeTruthy();
+    expect(within(screen.getByTestId("pricing-ticket-tier-a")).getByText("50")).toBeTruthy();
     expect(screen.getByText("Unlimited")).toBeTruthy(); // capacity: null
     expect(screen.getByText("Linked")).toBeTruthy();    // tier_forms present
     expect(screen.getByText("Not set")).toBeTruthy();   // no form on tier-b
@@ -198,23 +199,47 @@ describe("PricingView", () => {
  * is the expensive mistake here.
  */
 describe("PricingView donations", () => {
-  it("renders the donations sidecar", () => {
+  it("is a tile for the whole event that opens the donations window", () => {
     renderView();
+    const tile = screen.getByTestId("pricing-tile-donations");
+    expect(within(tile).getByText("Off")).toBeTruthy();
+    expect(within(tile).getByText("Not asked")).toBeTruthy();
+    expect(screen.queryByTestId("donations")).toBeNull();
+    fireEvent.click(tile);
     expect(screen.getByTestId("donations")).toBeTruthy();
+  });
+
+  it("says when and what a donation asks for when it is on", () => {
+    renderView({ event: makeEvent({ donationConfig: { enabled: true, mode: "fixed", amounts: [500, 1000], currency: "EUR", moments: { checkout: true, afterEvent: false } } }) });
+    const tile = screen.getByTestId("pricing-tile-donations");
+    expect(within(tile).getByText("At sign-up")).toBeTruthy();
+    expect(within(tile).getByText("€5, €10")).toBeTruthy();
   });
 
   it("seeds the currency from the first tier", () => {
     renderView();
+    fireEvent.click(screen.getByTestId("pricing-tile-donations"));
     expect(screen.getByTestId("donations-currency").textContent).toBe("EUR");
   });
 
   it("offers no Save until something actually changed", () => {
     renderView();
+    fireEvent.click(screen.getByTestId("pricing-tile-donations"));
     expect(screen.queryByText("Save donations")).toBeNull();
+  });
+
+  it("Cancel puts back what the event has", () => {
+    renderView();
+    fireEvent.click(screen.getByTestId("pricing-tile-donations"));
+    fireEvent.click(screen.getByText("toggle-donations"));
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.queryByTestId("donations")).toBeNull();
+    expect(within(screen.getByTestId("pricing-tile-donations")).getByText("Off")).toBeTruthy();
   });
 
   it("offers Save once a change is made", () => {
     renderView();
+    fireEvent.click(screen.getByTestId("pricing-tile-donations"));
     fireEvent.click(screen.getByText("toggle-donations"));
     expect(screen.getByText("Save donations")).toBeTruthy();
   });
@@ -223,6 +248,7 @@ describe("PricingView donations", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal("fetch", fetchMock);
     renderView();
+    fireEvent.click(screen.getByTestId("pricing-tile-donations"));
     fireEvent.click(screen.getByText("toggle-donations"));
     fireEvent.click(screen.getByText("Save donations"));
     // The view also reads the event's own sign-up form on mount (T-421), so
@@ -234,10 +260,12 @@ describe("PricingView donations", () => {
     vi.unstubAllGlobals();
   });
 
-  it("a read-only viewer cannot change them, so no Save ever appears", () => {
+  it("a read-only viewer sees the tile but cannot open it", () => {
     renderView({ canEdit: false });
-    fireEvent.click(screen.getByText("toggle-donations"));
-    expect(screen.queryByText("Save donations")).toBeNull();
+    const tile = screen.getByTestId("pricing-tile-donations");
+    expect(tile.tagName).not.toBe("BUTTON");
+    fireEvent.click(tile);
+    expect(screen.queryByTestId("donations")).toBeNull();
   });
 });
 
@@ -296,5 +324,105 @@ describe("PricingView on the event read's tier shape", () => {
       }),
     });
     expect(screen.getByText("Linked")).toBeTruthy();
+  });
+});
+
+/*
+ * LAYOUT A (approved 10 Dec): what applies to the whole event first, then the
+ * tickets, each of which may override the capacity and the form ("own").
+ * The event capacity was reachable only inside the editor's list, which this
+ * tab skips; it is now a tile with its own window and its own PUT.
+ */
+describe("PricingView: for the whole event", () => {
+  function routes(cap: { eventCapacity: number | null; taken?: number; ticketsTotal?: number | null }, shared: any = null, put?: (init: any) => unknown) {
+    return mockFetch([
+      { method: "GET", url: /\/events\/evt-1\/capacity$/, body: { taken: 0, ticketsTotal: null, ...cap } },
+      ...(put ? [{ method: "PUT", url: /\/events\/evt-1\/capacity$/, bodyFn: put }] : []),
+      { method: "GET", url: /\/shared-form$/, ...(shared ? { body: shared } : { status: 404, body: {} }) },
+    ]);
+  }
+
+  it("shows the event capacity as a tile, shared by every ticket", async () => {
+    routes({ eventCapacity: 120 });
+    renderView();
+    const tile = await screen.findByTestId("pricing-tile-capacity");
+    expect(within(tile).getByText("120 places")).toBeTruthy();
+    expect(within(tile).getByText("Shared by every ticket")).toBeTruthy();
+  });
+
+  it("without an event capacity, a ticket with no limit says Unlimited and one with a limit carries no own tag", async () => {
+    routes({ eventCapacity: null });
+    renderView();
+    await screen.findByTestId("pricing-tile-capacity");
+    expect(within(screen.getByTestId("pricing-ticket-tier-b")).getByText("Unlimited")).toBeTruthy();
+    expect(within(screen.getByTestId("pricing-ticket-tier-a")).queryByText("own")).toBeNull();
+  });
+
+  it("with an event capacity, a ticket's own limit is tagged own and the others share the event's", async () => {
+    routes({ eventCapacity: 120 });
+    renderView();
+    await screen.findByTestId("pricing-tile-capacity");
+    expect(within(screen.getByTestId("pricing-ticket-tier-a")).getByText("own")).toBeTruthy();
+    expect(within(screen.getByTestId("pricing-ticket-tier-b")).getByText("Shares the 120")).toBeTruthy();
+  });
+
+  it("the capacity window saves through its own endpoint, by the event's id", async () => {
+    const put = vi.fn(() => ({ eventCapacity: 80, taken: 0, ticketsTotal: null }));
+    const fetchFn = routes({ eventCapacity: 120 }, null, put);
+    const { onUpdate, showToast } = renderView();
+    fireEvent.click(await screen.findByTestId("pricing-tile-capacity"));
+    expect(screen.getByTestId("pricing-capacity-window")).toBeTruthy();
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    const [, init] = fetchFn.mock.calls.find(([, i]: any) => i?.method === "PUT")!;
+    expect(JSON.parse(String((init as any).body))).toEqual({ eventCapacity: 120 });
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(showToast).toHaveBeenCalledWith("Event capacity updated");
+  });
+
+  it("the sign-up form tile counts its questions and names the tickets with their own", async () => {
+    routes({ eventCapacity: null }, {
+      formData: { fields: [{ type: "TEXT", label: "Company" }, { type: "SEPARATOR", label: "" }, { type: "TEXT", label: "Role" }] },
+      ownFormTierIds: ["tier-b"],
+    });
+    renderView();
+    const tile = await screen.findByTestId("event-form-row");
+    expect(within(tile).getByText("2 questions")).toBeTruthy();
+    expect(within(tile).getByText("Door has its own")).toBeTruthy();
+    const door = screen.getByTestId("pricing-ticket-tier-b");
+    expect(within(door).getByText("Its own")).toBeTruthy();
+    expect(within(door).getByText("own")).toBeTruthy();
+    expect(within(screen.getByTestId("pricing-ticket-tier-a")).getByText("Event form")).toBeTruthy();
+  });
+
+  it("colours each icon by what it means", async () => {
+    routes({ eventCapacity: 120 });
+    renderView();
+    const well = (await screen.findByTestId("pricing-tile-capacity")).querySelector("span[aria-hidden]") as HTMLElement;
+    expect(well.style.color).toMatch(/#16a34a|rgb\(22, 163, 74\)/);
+    const donations = screen.getByTestId("pricing-tile-donations").querySelector("span[aria-hidden]") as HTMLElement;
+    expect(donations.style.color).toMatch(/#e11d48|rgb\(225, 29, 72\)/);
+  });
+});
+
+describe("PricingView on an event that has ended", () => {
+  it("says why it is locked, and nothing opens", async () => {
+    mockFetch([
+      { method: "GET", url: /\/events\/evt-1\/capacity$/, body: { eventCapacity: null, taken: 3, ticketsTotal: null } },
+      { method: "GET", url: /\/shared-form$/, status: 404, body: {} },
+    ]);
+    renderView({ canEdit: false, endedOnly: true });
+    expect(screen.getByTestId("pricing-ended-note").textContent).toContain("This event has ended");
+    // Still reads what the event had, for the record.
+    const cap = await screen.findByTestId("pricing-tile-capacity");
+    expect(cap.tagName).not.toBe("BUTTON");
+    expect(screen.queryByText("Add ticket type")).toBeNull();
+    expect(screen.getByText("What buyers could pick.")).toBeTruthy();
+    expect(screen.getByTestId("pricing-ticket-tier-a").tagName).not.toBe("BUTTON");
+  });
+
+  it("a community that only carries the event sees no ended note", () => {
+    renderView({ canEdit: false });
+    expect(screen.queryByTestId("pricing-ended-note")).toBeNull();
   });
 });

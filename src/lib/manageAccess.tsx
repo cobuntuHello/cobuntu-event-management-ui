@@ -84,6 +84,15 @@ export function ManageAccessProvider({
   );
 }
 
+/**
+ * True when the page is read-only ONLY because the event is over (the viewer
+ * would otherwise edit it). Lets a view say why it is locked, instead of
+ * looking broken.
+ */
+export function useEndedOnly(): boolean {
+  return useContext(ManageAccessContext).endedOnly;
+}
+
 /** True when the viewer may change this event at all (any capability, and not read-only). */
 export function useCanEdit(): boolean {
   return useContext(ManageAccessContext).canEdit;
