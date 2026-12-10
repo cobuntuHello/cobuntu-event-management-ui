@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ManageOwnerLine } from "./ManageOwnerLine";
+import { ManageOwnerMark } from "./ManageOwnerLine";
 import type { ManageOwner } from "./manageOwner";
-import type { HeaderMeta } from "./headerMeta";
+import { splitPlace, type HeaderMeta } from "./headerMeta";
 import { useEventT } from "../create-wizard/i18n";
 import { ManageAccessGrid, type ManageAccessInput } from "@cobuntu/management-ui-shared";
 import type { ManageViewer } from "./manageOwner";
@@ -152,6 +152,15 @@ const HEADER_CSS = `
 .emui-hd-btn:active{transform:translateY(2px)}
 .emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #ececec;background:#fff;font-size:12.5px;font-weight:600;color:#3f3f46;cursor:pointer}
 .emui-hd-chip:hover{border-color:#a1a1aa}
+/* The facts under the title (B1): a 44px tile, then two short lines. */
+.emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
+.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:#f4f4f5;box-shadow:inset 0 0 0 1px #e4e4e7;color:#3f3f46;display:flex;align-items:center;justify-content:center}
+.emui-hd-tile svg{width:18px;height:18px}
+.emui-hd-datetile{flex-direction:column;background:#fff}
+.emui-hd-mon{font-size:9px;font-weight:700;letter-spacing:.12em;color:#71717a;line-height:1}
+.emui-hd-day{font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-size:22px;line-height:.95;color:#18181b}
+.emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emui-hd-f2{font-size:13px;line-height:1.35;color:#71717a;margin-top:2px}
 `;
 
 export function EventManageHeader({
@@ -182,6 +191,7 @@ export function EventManageHeader({
   const places = meta?.places ?? [];
   const first = places[0];
   const placeLabel = (p: { kind: string; label: string }) => (p.kind === "ONLINE" ? t("online") : p.label);
+  const firstPlace = first ? (first.kind === "ONLINE" ? { primary: t("online"), secondary: null } : splitPlace(first.label)) : { primary: "", secondary: null };
 
   return (
     <div className="mb-7">
@@ -229,39 +239,66 @@ export function EventManageHeader({
               <span className="emui-hd-kind">{t("kind")}</span>
             </div>
             <h1 className="emui-hd-title">{title}</h1>
-            {/* The owner, then when and where: one line on a desktop, stacked on a phone. */}
-            <div className="mt-3 flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
-            <ManageOwnerLine owner={owner} relationship={ownership} />
-            {(meta?.when || first) && (owner ? <span aria-hidden className="hidden text-zinc-300 md:inline">|</span> : null)}
-            {(meta?.when || first) && (
-              <div className="flex flex-col gap-2 text-[14px] text-zinc-700 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
+            {/*
+              * The owner, when and where as three facts, each a tile and two
+              * short lines (board B1, 10 Dec 2026): side by side on a desktop,
+              * stacked on a phone. It replaced one line joined by "·" and "|",
+              * which on a phone could leave a separator alone at a line's end.
+              */}
+            {(owner || meta?.when || first) && (
+              <div className="mt-5 flex flex-col gap-3.5 md:flex-row md:flex-wrap md:gap-x-10">
+                {owner && (
+                  <div className="emui-hd-fact" data-testid="manage-owner-line">
+                    <ManageOwnerMark owner={owner} size={44} />
+                    <div className="min-w-0">
+                      <div className="emui-hd-f1">{owner.name}</div>
+                      {ownership && <div className="emui-hd-f2">{ownership}</div>}
+                    </div>
+                  </div>
+                )}
                 {meta?.when && (
-                  <span className="inline-flex items-center gap-2" data-testid="header-when">
-                    <span className="emui-hd-ico"><ClockIcon /></span>
-                    {meta.when}
-                  </span>
+                  <div className="emui-hd-fact" data-testid="header-when">
+                    {meta.date ? (
+                      <span className="emui-hd-tile emui-hd-datetile" aria-hidden>
+                        <span className="emui-hd-mon">{meta.date.month}</span>
+                        <span className="emui-hd-day">{meta.date.day}</span>
+                      </span>
+                    ) : (
+                      <span className="emui-hd-tile" aria-hidden><ClockIcon /></span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="emui-hd-f1">{meta.date ? meta.date.primary : meta.when}</div>
+                      {meta.date?.secondary && <div className="emui-hd-f2">{meta.date.secondary}</div>}
+                    </div>
+                  </div>
                 )}
                 {first && (
-                  <span className="inline-flex min-w-0 flex-wrap items-center gap-2" data-testid="header-where">
-                    <span className="emui-hd-ico">{first.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
-                    <span className="min-w-0">{placeLabel(first)}</span>
-                    {places.length > 1 && (
-                      <button
-                        type="button"
-                        className="emui-hd-chip"
-                        aria-expanded={placesOpen}
-                        aria-controls={placesId}
-                        aria-label={t("showAllLocations", { count: places.length })}
-                        onClick={() => setPlacesOpen((o) => !o)}
-                      >
-                        {t("moreLocations", { count: places.length - 1 })}
-                      </button>
-                    )}
-                  </span>
+                  <div className="emui-hd-fact" data-testid="header-where">
+                    <span className="emui-hd-tile" aria-hidden>{first.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
+                    <div className="min-w-0">
+                      <div className="emui-hd-f1">{firstPlace.primary}</div>
+                      {(firstPlace.secondary || places.length > 1) && (
+                        <div className="emui-hd-f2 flex flex-wrap items-center gap-2">
+                          {firstPlace.secondary && <span className="min-w-0">{firstPlace.secondary}</span>}
+                          {places.length > 1 && (
+                            <button
+                              type="button"
+                              className="emui-hd-chip"
+                              aria-expanded={placesOpen}
+                              aria-controls={placesId}
+                              aria-label={t("showAllLocations", { count: places.length })}
+                              onClick={() => setPlacesOpen((o) => !o)}
+                            >
+                              {t("moreLocations", { count: places.length - 1 })}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
-            </div>
             {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
             {places.length > 1 && placesOpen && (
               <ul id={placesId} className="emui-hd-card mt-3 flex list-none flex-col gap-2 p-3 text-[14px] text-zinc-700">

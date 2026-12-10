@@ -286,7 +286,7 @@ export { EventManageHeader, type EventManageHeaderProps } from "./page/EventMana
  * and what the viewer is to it. Exported apart from the header because the
  * admin keeps its own PageHeader and renders the same line inside it.
  */
-export { ManageOwnerLine, ownerImageCandidates, type ManageOwnerLineProps } from "./page/ManageOwnerLine";
+export { ManageOwnerLine, ManageOwnerMark, ownerImageCandidates, type ManageOwnerLineProps } from "./page/ManageOwnerLine";
 export {
   eventManageOwner,
   eventManageRelationship,
