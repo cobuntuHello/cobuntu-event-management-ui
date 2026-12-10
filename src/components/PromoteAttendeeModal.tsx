@@ -6,6 +6,7 @@ import { useEventT } from "../create-wizard/i18n";
 import { UserAvatarFallback } from "../ui/user-avatar-fallback";
 import { AttendeesActionModalShell } from "./attendees-action/AttendeesActionModalShell";
 import { UserPlus } from "lucide-react";
+import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 type Attendee = {
     id: string;
@@ -171,7 +172,7 @@ export function PromoteAttendeeModal({
                                 <button
                                     onClick={() => setPicked(null)}
                                     disabled={submitting}
-                                    className="hidden sm:inline-flex px-4 py-2.5 text-[13px] text-zinc-600 rounded-lg hover:bg-zinc-100 cursor-pointer disabled:opacity-50"
+                                    className={`hidden sm:inline-flex ${MODAL_BUTTON_SECONDARY}`} style={MODAL_BUTTON_SECONDARY_STYLE}
                                 >
                                     {tx("back")}
                                 </button>
@@ -179,7 +180,7 @@ export function PromoteAttendeeModal({
                                 <button
                                     onClick={onClose}
                                     disabled={submitting}
-                                    className="hidden sm:inline-flex px-4 py-2.5 text-[13px] text-zinc-600 rounded-lg hover:bg-zinc-100 cursor-pointer disabled:opacity-50"
+                                    className={`hidden sm:inline-flex ${MODAL_BUTTON_SECONDARY}`} style={MODAL_BUTTON_SECONDARY_STYLE}
                                 >
                                     {tx("cancel")}
                                 </button>
@@ -187,7 +188,7 @@ export function PromoteAttendeeModal({
                             <button
                                 onClick={confirm}
                                 disabled={submitting}
-                                className="flex-1 sm:flex-none px-5 py-2.5 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                className={`flex-1 sm:flex-none ${MODAL_BUTTON_PRIMARY}`} style={MODAL_BUTTON_PRIMARY_STYLE}
                             >
                                 {submitting ? tx("promoting") : tx("promote")}
                             </button>
@@ -201,7 +202,7 @@ export function PromoteAttendeeModal({
                             </span>
                             <button
                                 onClick={onClose}
-                                className="px-4 py-2.5 text-[13px] text-zinc-600 rounded-lg hover:bg-zinc-100 cursor-pointer ml-auto"
+                                className={`ml-auto ${MODAL_BUTTON_SECONDARY}`} style={MODAL_BUTTON_SECONDARY_STYLE}
                             >
                                 {tx("cancel")}
                             </button>

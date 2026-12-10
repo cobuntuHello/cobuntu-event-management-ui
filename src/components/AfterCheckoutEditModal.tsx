@@ -6,7 +6,7 @@ import { ModalShell } from "../ui/modal-shell";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { CircleCheck } from "lucide-react";
-import { ModalHeading } from "../ui/modal-heading";
+import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 export interface AfterCheckoutEditModalProps {
   event: any;
@@ -119,7 +119,7 @@ export function AfterCheckoutEditModal({
 
   return (
     <ModalShell onClose={onClose} width="w-full sm:w-[560px]">
-      <ModalHeading icon={<CircleCheck />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
+      <ModalHeading onClose={onClose} icon={<CircleCheck />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
 
       <div role="radiogroup" aria-label={t("title")} className="grid grid-cols-1 gap-2">
         {([
@@ -179,11 +179,11 @@ export function AfterCheckoutEditModal({
       )}
 
       <div className="flex justify-end gap-2 mt-4">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
+        <button onClick={onClose} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>
         <button
           onClick={save}
           disabled={saving || !urlValid || !segmentValid}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+          className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
         >
           {saving ? tc("savingDots") : tc("save")}
         </button>

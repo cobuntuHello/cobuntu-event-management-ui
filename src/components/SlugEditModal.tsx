@@ -5,7 +5,7 @@ import { ModalShell } from "../ui/modal-shell";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { Link2 } from "lucide-react";
-import { ModalHeading } from "../ui/modal-heading";
+import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 export interface SlugEditModalProps {
   event: any;
@@ -60,7 +60,7 @@ export function SlugEditModal({ event, communityTag, onClose, onSaved, showToast
 
   return (
     <ModalShell onClose={onClose}>
-      <ModalHeading icon={<Link2 />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
+      <ModalHeading onClose={onClose} icon={<Link2 />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
       <input
         type="text"
         value={slug}
@@ -69,11 +69,11 @@ export function SlugEditModal({ event, communityTag, onClose, onSaved, showToast
         className="w-full px-3 py-2.5 text-sm text-zinc-900 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 placeholder:text-zinc-400 font-mono"
       />
       <div className="flex justify-end gap-2 mt-4">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
+        <button onClick={onClose} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>
         <button
           onClick={save}
           disabled={saving || !slug.trim()}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+          className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
         >
           {saving ? tc("savingDots") : tc("save")}
         </button>

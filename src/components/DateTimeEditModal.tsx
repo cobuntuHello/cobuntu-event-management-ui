@@ -6,7 +6,7 @@ import { EventTimestamps } from "../ui/event-timestamps";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { CalendarClock } from "lucide-react";
-import { ModalHeading } from "../ui/modal-heading";
+import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 /**
  * Event times are stored UTC with the intended wall-clock timezone alongside
@@ -192,7 +192,7 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
 
   return (
     <ModalShell onClose={onClose} width="w-full sm:w-[540px]">
-      <ModalHeading icon={<CalendarClock />} title={t("title")} className="mb-4" />
+      <ModalHeading onClose={onClose} icon={<CalendarClock />} title={t("title")} className="mb-4" />
       <EventTimestamps
         startDate={startDate}
         endDate={endDate}
@@ -208,11 +208,11 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
         onTbaChange={setTba}
       />
       <div className="flex justify-end gap-2 mt-5">
-        <button onClick={onClose} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">{tc("cancel")}</button>
+        <button onClick={onClose} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>
         <button
           onClick={save}
           disabled={saving || (!tba && (!startDate || !endDate))}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
+          className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
         >
           {saving ? tc("savingDots") : tc("save")}
         </button>
