@@ -5,6 +5,8 @@ import { ModalShell } from "../ui/modal-shell";
 import { EventTags } from "../ui/event-tags";
 import { useUpdateEvent } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { Tag } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 /**
  * Edit the event's tags.
@@ -48,8 +50,7 @@ export function TagsEditModal({ event, communityTag, onClose, onSaved, showToast
 
     return (
         <ModalShell onClose={onClose}>
-            <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{tr("title")}</h3>
-            <p className="text-[12px] text-zinc-500 mb-4">{tr("subtitle")}</p>
+            <ModalHeading icon={<Tag />} title={tr("title")} subtitle={tr("subtitle")} className="mb-4" />
             <div className="mb-4">
                 <EventTags selectedTags={tags} onTagsChange={setTags} />
             </div>

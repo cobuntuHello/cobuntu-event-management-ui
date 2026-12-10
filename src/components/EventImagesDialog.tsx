@@ -6,6 +6,7 @@ import { SharedModalShell } from "../ui/modal-shell";
 import { useEventT } from "../i18n";
 import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEventImage } from "../config";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
+import { Images } from "lucide-react";
 
 /**
  * AN EXISTING EVENT'S PHOTOS, from the manage page (backend
@@ -80,6 +81,7 @@ export function EventImagesDialog({
 
   return (
     <SharedModalShell
+      icon={<Images />}
       open={open}
       onClose={() => { if (!saving) onOpenChange(false); }}
       title={tView("imageTitle")}

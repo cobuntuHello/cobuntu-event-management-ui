@@ -52,3 +52,21 @@ describe("refined look", () => {
     });
   }
 });
+
+describe("v2 wizard banners are neutral, v1 keeps its tint", () => {
+  const wizard = readFileSync(join(SRC, "create-wizard/EventCreateWizard.tsx"), "utf8");
+  const banners = readFileSync(join(SRC, "create-wizard/banners.tsx"), "utf8");
+
+  it("the v2 form scope turns the step banners and tip strip grey", () => {
+    expect(wizard).toContain(".cw2-form .emui-ib,.cw2-form .emui-tip{background:rgba(21,21,21,.04)!important");
+    expect(wizard).toContain(".cw2-form .emui-ib-ico,.cw2-form .emui-tip-ico{background:rgba(21,21,21,.06)!important");
+  });
+
+  it("the banners carry the hooks but keep their classic tint for host apps on v1", () => {
+    for (const hook of ["emui-ib ", "emui-ib-ico", "emui-ib-title", "emui-tip ", "emui-tip-ico", "emui-tip-title"]) {
+      expect(banners).toContain(hook);
+    }
+    expect(banners).toContain("background: brandBg");
+    expect(banners).toContain("bg-blue-50");
+  });
+});

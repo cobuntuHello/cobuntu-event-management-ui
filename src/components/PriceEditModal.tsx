@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ClipboardList, Copy, Plus, Ticket, X } from "lucide-react";
+import { BellRing, ClipboardList, Copy, Plus, Ticket, Wallet, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
 import {
   DndContext,
@@ -70,6 +70,7 @@ import {
   type MemberPricingRow,
   type MemberPricingTierState,
 } from "./PriceEditModal/member-pricing";
+import { ModalHeading } from "../ui/modal-heading";
 
 /**
  * Single source of truth for ticket-tier management on an event.
@@ -1370,10 +1371,13 @@ export function PriceEditModal({
             ))}
           </nav>
         )}
-        <h3 className="text-[16px] font-semibold text-zinc-900">{title}</h3>
-        {subtitle && (
-          <p className="text-[12px] text-zinc-500 mt-0.5">{subtitle}</p>
-        )}
+        {/* The window leads with its icon (refined look): the ticket being
+            edited, the sign-up form, or the pricing list. */}
+        <ModalHeading
+          icon={eventFormView ? <ClipboardList /> : activeDraft ? <Ticket /> : <Wallet />}
+          title={title}
+          subtitle={subtitle || undefined}
+        />
       </div>}
 
       {/* Body — the sole flexible region; scrolls when a level's content
@@ -1689,7 +1693,7 @@ export function PriceEditModal({
       <div className="fixed inset-0 z-[120] bg-black/30 flex items-center justify-center">
         <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[400px] p-6">
           {confirmState === "options" && (<>
-            <h3 className="text-[15px] font-semibold text-zinc-900 mb-2">{tx("confirmTitle")}</h3>
+            <ModalHeading icon={<BellRing />} title={tx("confirmTitle")} className="mb-3" />
             <p className="text-[13px] text-zinc-500 mb-4">{tx("confirmBody")}</p>
             <div className="flex flex-col gap-3">
               <button onClick={() => handleConfirmNotify(true)} className="w-full px-4 py-3 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer">{tx("confirmNotify")}</button>
@@ -1698,8 +1702,8 @@ export function PriceEditModal({
             </div>
           </>)}
           {confirmState === "loading" && (<div className="py-8 flex flex-col items-center gap-3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400 animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><p className="text-sm text-zinc-500">{tx("updating")}</p></div>)}
-          {confirmState === "success" && (<div className="py-8 flex flex-col items-center gap-3"><div className="h-16 w-16 rounded-full bg-emerald-50 flex items-center justify-center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg></div><h3 className="text-[15px] font-semibold text-zinc-900">{tx("updatedTitle")}</h3><p className="text-sm text-zinc-500">{tx("updatedBody")}</p></div>)}
-          {confirmState === "error" && (<div className="py-8 flex flex-col items-center gap-3"><div className="h-16 w-16 rounded-full bg-red-50 flex items-center justify-center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-500"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><h3 className="text-[15px] font-semibold text-zinc-900">{tx("updateFailed")}</h3><p className="text-sm text-zinc-500">{confirmError}</p></div>)}
+          {confirmState === "success" && (<div className="py-8 flex flex-col items-center gap-3"><div className="h-16 w-16 rounded-full bg-black/[.06] text-emerald-600 flex items-center justify-center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg></div><h3 className="text-[15px] font-semibold text-zinc-900">{tx("updatedTitle")}</h3><p className="text-sm text-zinc-500">{tx("updatedBody")}</p></div>)}
+          {confirmState === "error" && (<div className="py-8 flex flex-col items-center gap-3"><div className="h-16 w-16 rounded-full bg-black/[.06] text-red-600 flex items-center justify-center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-500"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><h3 className="text-[15px] font-semibold text-zinc-900">{tx("updateFailed")}</h3><p className="text-sm text-zinc-500">{confirmError}</p></div>)}
         </div>
       </div>,
       document.body,

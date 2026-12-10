@@ -267,12 +267,12 @@ export function EventListingsSection({
                     {isPaid ? (l.isSelfListing ? tx("noCommission") : tx("commission", { rate: l.ticketListing?.commissionRate ?? 0 })) : tx("free")}
                   </p>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium shrink-0 ${
-                  l.status === "ACTIVE" && !l.isHidden ? "bg-emerald-50 text-emerald-700" :
-                  l.status === "ACTIVE" && l.isHidden ? "bg-zinc-100 text-zinc-600" :
-                  l.status === "PENDING" ? "bg-amber-50 text-amber-700" :
-                  l.status === "PAUSED" ? "bg-zinc-100 text-zinc-500" :
-                  "bg-red-50 text-red-600"
+                <span className={`inline-flex items-center gap-1.5 text-[12.5px] font-medium shrink-0 ${
+                  l.status === "ACTIVE" && !l.isHidden ? "text-emerald-700" :
+                  l.status === "ACTIVE" && l.isHidden ? "text-zinc-600" :
+                  l.status === "PENDING" ? "text-amber-700" :
+                  l.status === "PAUSED" ? "text-zinc-500" :
+                  "text-red-600"
                 }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
                   {sc.label}

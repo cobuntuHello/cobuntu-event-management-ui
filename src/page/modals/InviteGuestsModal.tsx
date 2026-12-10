@@ -13,6 +13,7 @@ import { AttendeesActionModalShell, PostSendCelebration } from "@cobuntu/event-m
 import { InlineEmailPreview } from "./attendees-action/InlineEmailPreview";
 import { useGuestSuggestions } from "./useGuestSuggestions";
 import { apiBase } from "../helpers";
+import { Send } from "lucide-react";
 
 interface Props {
     event: any;
@@ -142,6 +143,7 @@ export function InviteGuestsModal({ event, communityTag, eventId, onClose }: Pro
     if (sent) {
         return (
             <AttendeesActionModalShell
+              icon={<Send />}
                 isOpen
                 onClose={onClose}
                 title={tx("doneTitle")}

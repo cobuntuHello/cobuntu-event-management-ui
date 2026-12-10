@@ -156,6 +156,8 @@ export function FormNoticeBanner({
  * prop would make every future change to either one a change neither caller
  * asked for.
  */
+// The v2 wizard restyles this neutrally via the emui-ib* hooks in EventCreateWizard's
+// V2_FORM_CSS; host apps on the classic (v1) form keep the brand-tinted look below.
 export function InfoBanner({
   title,
   body,
@@ -187,20 +189,20 @@ export function InfoBanner({
   const brandTitle = `var(--brand-text, color-mix(in srgb, var(--brand-color, ${BRAND_FALLBACK}) 55%, var(--text-color, #111)))`;
   return (
     <div
-      className={`flex items-start gap-2.5 rounded-xl px-3.5 py-3 ${className}`}
+      className={`emui-ib flex items-start gap-2.5 rounded-xl px-3.5 py-3 ${className}`}
       style={{
         background: brandBg,
         border: `1px solid ${brandBorder}`,
       }}
     >
       <span
-        className="mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
+        className="emui-ib-ico mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
         style={{ background: brandIconBg, color: `var(--brand-text, var(--brand-color, ${BRAND_FALLBACK}))` }}
       >
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="text-[13.5px] font-semibold leading-snug" style={{ color: brandTitle }}>
+        <p className="emui-ib-title text-[13.5px] font-semibold leading-snug" style={{ color: brandTitle }}>
           {title}
         </p>
         <p className="mt-0.5 text-[12.5px] leading-snug" style={{ color: "color-mix(in srgb, var(--text-color, #111) 68%, transparent)" }}>
@@ -348,18 +350,18 @@ export function DismissibleTipBanner({
             ? { transform: `translateY(${dragOffsetY}px)`, opacity: Math.max(0, 1 - dragOffsetY / (TIP_SWIPE_DISMISS_PX * 2)) }
             : undefined
       }
-      className={`flex items-start gap-2.5 rounded-xl bg-blue-50 px-3.5 py-3 transition-[transform,opacity,max-height,margin,padding] duration-[180ms] motion-reduce:transition-none motion-reduce:!transform-none motion-reduce:!opacity-100 ${className}`}
+      className={`emui-tip flex items-start gap-2.5 rounded-xl bg-blue-50 px-3.5 py-3 transition-[transform,opacity,max-height,margin,padding] duration-[180ms] motion-reduce:transition-none motion-reduce:!transform-none motion-reduce:!opacity-100 ${className}`}
     >
       {/* Info-blue, not the muted zinc gray every other aside in this file
           uses — this one IS informational content ("here's what you can
           still change later"), so it should read that way rather than as a
           flat neutral note. */}
-      <span className="mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+      <span className="emui-tip-ico mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
         <Info className="h-[11px] w-[11px]" strokeWidth={2.6} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] font-semibold leading-snug text-blue-900">{title}</p>
-        <p className="mt-0.5 text-[12.5px] leading-snug text-blue-700/80">{body}</p>
+        <p className="emui-tip-title text-[13.5px] font-semibold leading-snug text-blue-900">{title}</p>
+        <p className="emui-tip-body mt-0.5 text-[12.5px] leading-snug text-blue-700/80">{body}</p>
       </div>
       <button
         type="button"

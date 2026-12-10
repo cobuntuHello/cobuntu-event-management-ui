@@ -236,7 +236,7 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[13px] font-medium text-zinc-900">
-                  {a.priceCents === 0 ? t("free") : formatCents(a.priceCents)}
+                  {formatCents(a.priceCents)}
                 </span>
                 <span
                   aria-hidden="true"

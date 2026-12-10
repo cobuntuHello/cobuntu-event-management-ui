@@ -117,9 +117,10 @@ describe("PricingView", () => {
     expect(screen.queryByText("€2500.00")).toBeNull();
   });
 
-  it("shows a zero price as Free rather than 0.00", () => {
+  it("shows a zero price as an amount (€0.00), never Free", () => {
     renderView();
-    expect(screen.getByText("Free")).toBeTruthy();
+    expect(screen.getByText("€0.00")).toBeTruthy();
+    expect(screen.queryByText("Free")).toBeNull();
   });
 
   it("surfaces capacity, form and status as facts", () => {

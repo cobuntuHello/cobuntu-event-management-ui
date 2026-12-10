@@ -11,6 +11,7 @@ import { AttendeesActionModalShell, PostSendCelebration } from "@cobuntu/event-m
 import { useGuestSuggestions } from "./useGuestSuggestions";
 import { apiBase } from "../helpers";
 import { tierHasForm } from "../tierFacts";
+import { UserPlus } from "lucide-react";
 
 interface Props {
     event: any;
@@ -234,6 +235,7 @@ export function AddAttendeesModal({
     if (added !== null) {
         return (
             <AttendeesActionModalShell
+              icon={<UserPlus />}
                 isOpen
                 onClose={onClose}
                 title={tx("doneTitle")}

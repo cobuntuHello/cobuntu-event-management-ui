@@ -1288,6 +1288,7 @@ function WizardInner({
           communityName={communityName}
           sellingGuideHref={hrefs.sellingGuide}
           fullGuideHref={hrefs.fullGuide}
+          withIcon={v2}
         />
       )}
 
@@ -1845,12 +1846,21 @@ function cnJoin(...parts: Array<string | false | null | undefined>): string {
  * host-app contract tests find blocks by p.uppercase, so the class stays in
  * EventForm and only this v2 scope reads it in sentence case. Buttons keep their
  * design: nothing here matches a WizardButton or the form's own buttons, only rows.
+ * The step banners (emui-ib / emui-tip hooks in banners.tsx) and the row icon
+ * wells go neutral grey here, for the same reason.
  */
 const V2_FORM_CSS = `
 .themed-event-form .cw2-form .bg-white{background-color:#fff!important}
 .cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:none!important;transform:none!important;transition:border-color .15s ease}
+.cw2-form .rounded-2xl.bg-zinc-50.border-dashed{border-style:dashed;border-color:rgba(21,21,21,.16)}
 .cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:rgba(21,21,21,.2)}
 .cw2-form .uppercase{text-transform:none!important;letter-spacing:normal!important}
 .cw2-form p.uppercase.text-zinc-400{color:rgba(21,21,21,.44);font-size:12.5px;font-weight:500}
+.cw2-form .emui-ib,.cw2-form .emui-tip{background:rgba(21,21,21,.04)!important;border:0!important;border-radius:14px}
+.cw2-form .emui-ib-ico,.cw2-form .emui-tip-ico{background:rgba(21,21,21,.06)!important;color:rgba(21,21,21,.64)!important}
+.cw2-form .emui-ib-title,.cw2-form .emui-tip-title{color:#151515!important}
+.cw2-form .emui-tip-body{color:rgba(21,21,21,.64)}
+.cw2-form span.rounded-full.bg-amber-100.shrink-0.h-\\[30px\\]{background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
+.cw2-form p.rounded-full.bg-amber-50{background:none;padding-left:0;padding-right:0}
 @media (prefers-reduced-motion:reduce){.cw2-form *{transition:none!important}}
 `;

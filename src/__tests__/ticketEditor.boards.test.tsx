@@ -327,23 +327,18 @@ describe("T-450: the page behind a popup does not scroll", () => {
   });
 });
 
-describe("T-458: each 'For the whole event' row has its own tone (board T448-TicketsSet)", () => {
-  it("capacity sky, form violet, approval teal (now with a tile)", () => {
+describe("T-458 + refined look: every 'For the whole event' row has an icon tile, all one calm grey well", () => {
+  it("capacity, form, approval and what buyers get each show a tile, in the same grey", () => {
     renderWithConfig(
       <EventForm communityTag="c-1" onChange={vi.fn()} page="tickets" communityName="Cobuntu"
         initialData={{ name: "Dinner", tiers: [{ localId: "a", name: "Standard", description: "", price: "40", currency: "EUR", capacity: "" }] } as any} />,
     );
     const bub = (testId: string) => screen.getByTestId(testId).querySelector(".cw2-bub") as HTMLElement;
-    // jsdom keeps a hex background as written but turns a colour into rgb().
-    const hex = (v: string) => {
-      const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(v);
-      return m ? "#" + m.slice(1).map((n) => Number(n).toString(16).padStart(2, "0")).join("") : v.toLowerCase();
-    };
-    expect(hex(bub("event-capacity-row").style.background)).toBe("#e0f2fe");
-    expect(hex(bub("event-capacity-row").style.color)).toBe("#0369a1");
-    expect(hex(bub("event-form-row").style.background)).toBe("#f3e8ff");
-    expect(hex(bub("approval-row").style.background)).toBe("#ccfbf1");
-    expect(hex(bub("approval-row").style.color)).toBe("#0f766e");
-    expect(hex(bub("what-buyers-get-row").style.background)).toBe("#dcfce7");
+    // The pastel per-row tones (sky, violet, teal, green) gave way to one grey
+    // well in the refined look: the icon says which row it is, not a colour.
+    for (const id of ["event-capacity-row", "event-form-row", "approval-row", "what-buyers-get-row"]) {
+      expect(bub(id)).toBeTruthy();
+      expect(bub(id).style.background.replace(/\s/g, "")).toBe("rgba(21,21,21,.06)");
+    }
   });
 });

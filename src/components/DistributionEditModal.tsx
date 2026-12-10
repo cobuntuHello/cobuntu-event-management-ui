@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { Globe } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 export interface DistributionEditModalProps {
   event: any;
@@ -78,10 +80,7 @@ export function DistributionEditModal({
 
   return (
     <ModalShell onClose={onClose} width="w-full sm:w-[560px]">
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{t("title")}</h3>
-      <p className="text-[12px] text-zinc-400 mb-4">
-        {t("subtitle")}
-      </p>
+      <ModalHeading icon={<Globe />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
 
       {/* ─── Detail source ──────────────────────────────────────
           Two large tap-target tiles instead of radio rows. Better on

@@ -281,7 +281,7 @@ export function PricingView({
               // amount is a suggestion the buyer can change.
               const price = t?.priceMode === "pwyw"
                 ? tx("payWhatYouWant")
-                : minor > 0 ? `${getSymbol(cur)}${major.toFixed(2)}` : tx("free");
+                : `${getSymbol(cur)}${(minor > 0 ? major : 0).toFixed(2)}`; // zero is €0.00, never "Free"
               const cap = t?.capacity != null ? Number(t.capacity) : null;
               // T-448: a paid ticket that keeps its own member prices says so.
               const ownPrices = memberPricingOn && (minor > 0 || t?.priceMode === "pwyw")
@@ -311,10 +311,10 @@ export function PricingView({
                   key={t.id}
                   type="button"
                   onClick={() => openTier(t.id)}
-                  className="group w-full text-left rounded-xl bg-zinc-50 border border-zinc-100 hover:bg-zinc-100 hover:border-zinc-200 transition-all duration-150 cursor-pointer overflow-hidden"
+                  className="group w-full text-left rounded-[12px] bg-white border border-black/[.08] hover:border-black/[.2] transition-colors duration-150 cursor-pointer overflow-hidden"
                 >
                   <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-zinc-200 text-zinc-600">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-black/[.06] text-black/[.64]">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                         <rect x="1" y="4" width="22" height="16" rx="2" />
                         <line x1="1" y1="10" x2="23" y2="10" />
@@ -332,7 +332,7 @@ export function PricingView({
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
                   </div>
-                  <div className="flex flex-wrap border-t border-zinc-100">
+                  <div className="flex flex-wrap border-t border-black/[.08]">
                     <Fact k={tx("capacity")} v={cap != null ? tx("spots", { count: cap }) : tx("unlimited")} />
                     <Fact k={tx("signUpForm")} v={
                       shared && shared.ownFormTierIds.includes(t.id) ? tx("ownForm")
@@ -387,10 +387,10 @@ export function PricingView({
             <button
               type="button"
               onClick={() => openTier(EVENT_FORM)}
-              className="mt-3 group w-full flex items-center gap-3 rounded-xl bg-zinc-50 border border-zinc-100 px-4 py-3 text-left cursor-pointer hover:bg-zinc-100 hover:border-zinc-200 transition-all duration-150"
+              className="mt-3 group w-full flex items-center gap-3 rounded-[12px] bg-white border border-black/[.08] px-4 py-3 text-left cursor-pointer hover:border-black/[.2] transition-colors duration-150"
               data-testid="event-form-row"
             >
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-200 text-zinc-600 shrink-0"><ClipboardList className="h-4 w-4" /></span>
+              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-black/[.06] text-black/[.64] shrink-0"><ClipboardList className="h-4 w-4" /></span>
               <span className="flex-1 min-w-0">
                 <span className="block text-[14px] font-semibold text-zinc-800">{tx("registrationForm")}</span>
                 <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
@@ -415,10 +415,10 @@ export function PricingView({
               type="button"
               onClick={() => anyPaid && setItemPricesOpen(true)}
               disabled={!anyPaid}
-              className="mt-3 group w-full flex items-center gap-3 rounded-xl bg-zinc-50 border border-zinc-100 px-4 py-3 text-left enabled:cursor-pointer enabled:hover:bg-zinc-100 enabled:hover:border-zinc-200 transition-all duration-150 disabled:opacity-60"
+              className="mt-3 group w-full flex items-center gap-3 rounded-[12px] bg-white border border-black/[.08] px-4 py-3 text-left enabled:cursor-pointer enabled:hover:border-black/[.2] transition-colors duration-150 disabled:opacity-60"
               data-testid="item-member-prices-row"
             >
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0" style={{ background: "#fef3c7", color: "#b45309" }}><BadgePercent className="h-4 w-4" /></span>
+              <span className="flex items-center justify-center w-8 h-8 rounded-full shrink-0 bg-black/[.06] text-black/[.64]"><BadgePercent className="h-4 w-4" /></span>
               <span className="flex-1 min-w-0">
                 <span className="block text-[14px] font-semibold text-zinc-800">{tim("row")}</span>
                 <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">

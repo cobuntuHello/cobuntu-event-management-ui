@@ -115,11 +115,11 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
   // in this status; once the legacy cron sweeps the queue + a follow-up
   // migration drops the enum value, this branch can be removed.
   const statusStyle =
-    status === "REJECTED" ? "bg-red-50 text-red-600 border-red-100"
-    : status === "PENDING" ? "bg-amber-50 text-amber-600 border-amber-100"
-    : status === "PENDING_PAYMENT" ? "bg-orange-50 text-orange-600 border-orange-100"
-    : status === "CANCELLED" ? "bg-zinc-100 text-zinc-500 border-zinc-200"
-    : "bg-emerald-50 text-emerald-600 border-emerald-100";
+    status === "REJECTED" ? "text-red-600"
+    : status === "PENDING" ? "text-amber-700"
+    : status === "PENDING_PAYMENT" ? "text-orange-700"
+    : status === "CANCELLED" ? "text-zinc-500"
+    : "text-emerald-700";
   const statusLabel =
     status === "APPROVED" ? tx("statusConfirmed")
     : status === "PENDING_PAYMENT" ? tx("statusPaymentPendingLegacy")
@@ -207,7 +207,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
               </button>
             )}
           </div>
-          <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border shrink-0 ${statusStyle}`}>
+          <span className={`text-[12.5px] font-medium shrink-0 ${statusStyle}`}>
             {statusLabel}
           </span>
         </div>

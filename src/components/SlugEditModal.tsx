@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { useEventManagementConfig, useJsonHeaders } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { Link2 } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 export interface SlugEditModalProps {
   event: any;
@@ -58,8 +60,7 @@ export function SlugEditModal({ event, communityTag, onClose, onSaved, showToast
 
   return (
     <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{t("title")}</h3>
-      <p className="text-[12px] text-zinc-400 mb-4">{t("subtitle")}</p>
+      <ModalHeading icon={<Link2 />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
       <input
         type="text"
         value={slug}
