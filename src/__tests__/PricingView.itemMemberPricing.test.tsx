@@ -126,7 +126,8 @@ describe("PricingView: the event's member prices", () => {
       { method: "POST", url: /\/events\/evt-1\/member-pricing$/, status: 201, body: { id: "new", sentForReview: true } },
     ]);
     const row = await screen.findByTestId("item-member-prices-row");
-    await waitFor(() => expect(within(row).getByText("Off. Members pay the full price.")).toBeInTheDocument());
+    await waitFor(() => expect(within(row).getByText("Members pay the full price")).toBeInTheDocument());
+    expect(within(row).getByText("Off")).toBeInTheDocument();
     fireEvent.click(row);
     const modal = await screen.findByTestId("item-member-prices");
     // Early bird keeps its own; Standard is the inheriting ticket.

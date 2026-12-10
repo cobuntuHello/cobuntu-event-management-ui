@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BadgePercent, ChevronRight, ClipboardList } from "lucide-react";
-import { formSummary, type SignupForm } from "../../components/PriceEditModal/helpers";
+import { useEffect, useState, type ReactNode } from "react";
+import { BadgePercent, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
+import { type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
-import { theme, muted } from "../../shared/theme";
+import { EventCapacitySection } from "../../components/PriceEditModal/EventCapacitySection";
+import { ModalShell } from "../../ui/modal-shell";
+import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../../ui/modal-heading";
 import {
   getSymbol,
   toDisplay,
@@ -13,10 +15,10 @@ import {
   buildDonationBody,
   describeSaveError,
 } from "../../components/PriceEditModal/helpers";
-import { DonationsHeading, DonationsSection } from "../../components/PriceEditModal/DonationsSection";
+import { DonationsSection } from "../../components/PriceEditModal/DonationsSection";
 import type { DonationDraft } from "../../components/PriceEditModal/types";
 import { useEventManagementConfig, useJsonHeaders } from "../../config";
-import { useCan } from "../../lib/manageAccess";
+import { useCan, useEndedOnly } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
 import { ItemMemberPricesModal } from "../../components/ItemMemberPricesModal";
@@ -65,6 +67,24 @@ import type { CommunitySegment } from "../../components/PriceEditModal/member-pr
  * free of its own loading state; the cost is that the form fact reports whether
  * a form is linked rather than how many questions it has, because the count is
  * not in this payload.
+ *
+ * Layout A (approved 10 Dec): the whole event first, then the tickets
+ * ──────────────────────────────────────────────────────────────────
+ * The wizards think in two levels: what applies to the WHOLE event (its
+ * capacity, its sign-up form, its member prices, its donations) and the
+ * tickets, each of which may override the capacity and the form. The tab now
+ * reads the same way: a row of tiles "For the whole event", each opening its
+ * own window, then one card listing the tickets, one row each (price, places,
+ * form, status), with an "own" tag wherever a ticket overrides the event.
+ * Same settings as before, nothing added: the event capacity was already
+ * editable, but only inside the editor's list, which this tab skips.
+ *
+ * Each icon keeps one colour for one meaning, shared with the Overview tab:
+ * people green, the form blue, member prices violet, donations rose,
+ * tickets amber. Colour sits only in the icon well.
+ *
+ * An event that has ended reads as a record: a note says why, nothing opens.
+ * The server refuses ticket changes on an ended listed event too (EVENT_ENDED).
  */
 
 export interface PricingViewProps {
@@ -84,18 +104,88 @@ export interface PricingViewProps {
   sellerMemberPricing?: boolean;
 }
 
-/** One fact-strip cell. Always rendered, even when unset, so a host
- *  discovers the setting exists behind the card rather than only
- *  meeting it once it has a value. Mirrors EventForm. */
-function Fact({ k, v, color }: { k: string; v: string; color?: string }) {
+/** One colour per meaning, the same as on the Overview tab. */
+export const PRICING_HUES = {
+  people: "#16a34a",
+  form: "#2563eb",
+  memberPrices: "#7c3aed",
+  donations: "#e11d48",
+  ticket: "#d97706",
+} as const;
+
+/** The coloured icon well: a light tint of the hue behind the icon in that hue. */
+function Well({ hue, size = 44, children }: { hue: string; size?: number; children: ReactNode }) {
   return (
-    <div className="flex-1 min-w-[110px] px-4 py-2.5 border-r border-zinc-100 last:border-r-0">
-      <p className="text-[12.5px] font-medium text-zinc-400">{k}</p>
-      <p className="text-[13px] font-medium mt-0.5 tabular-nums" style={color ? { color } : { color: "#27272a" }}>
-        {v}
-      </p>
-    </div>
+    <span
+      aria-hidden
+      className="flex shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5"
+      style={{ width: size, height: size, borderRadius: size >= 44 ? 12 : 11, background: `color-mix(in srgb, ${hue} 11%, transparent)`, color: hue }}
+    >
+      {children}
+    </span>
   );
+}
+
+const CARD = "rounded-[14px] bg-white border border-black/[.08]";
+
+/**
+ * A "For the whole event" tile: what applies to every ticket. Always shown,
+ * even when unset, so a host finds the setting behind it. A button when it
+ * opens something; a plain box when the page is read-only.
+ */
+function Tile({ hue, icon, label, value, sub, onOpen, disabled, testId }: {
+  hue: string; icon: ReactNode; label: string; value: string; sub: string;
+  onOpen?: () => void; disabled?: boolean; testId: string;
+}) {
+  const inner = (
+    <>
+      <Well hue={hue}>{icon}</Well>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] text-zinc-500">{label}</span>
+        <span className="mt-0.5 block text-[16px] font-semibold text-zinc-900 truncate">{value}</span>
+        <span className="mt-0.5 block text-[12.5px] text-zinc-400 truncate">{sub}</span>
+      </span>
+      {onOpen && !disabled && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />}
+    </>
+  );
+  const cls = `${CARD} group flex w-full min-h-[88px] items-center gap-3.5 px-5 py-4 text-left`;
+  if (!onOpen) return <div className={cls} data-testid={testId}>{inner}</div>;
+  return (
+    <button type="button" onClick={onOpen} disabled={disabled} data-testid={testId}
+      className={`${cls} enabled:cursor-pointer enabled:hover:border-black/[.2] transition-colors duration-150 disabled:opacity-60`}>
+      {inner}
+    </button>
+  );
+}
+
+/** The "own" tag: this ticket overrides what the whole event sets. */
+function Own({ label }: { label: string }) {
+  return <span className="ml-1.5 rounded-md bg-black/[.05] px-1.5 py-0.5 text-[11.5px] font-medium text-zinc-600 align-[1px]">{label}</span>;
+}
+
+/** One column on a ticket row: a small label over its value. */
+function Col({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="min-w-0 sm:w-[132px] sm:shrink-0">
+      <span className="block text-[12px] text-zinc-400">{label}</span>
+      <span className="mt-0.5 block text-[14px] text-zinc-800 tabular-nums whitespace-nowrap">{children}</span>
+    </span>
+  );
+}
+
+/** Published or draft: a dot and a word, never a pill. */
+function StatusDot({ published, label }: { published: boolean; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-[14px] text-zinc-700 whitespace-nowrap">
+      <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: published ? "#16a34a" : "#d97706" }} />
+      {label}
+    </span>
+  );
+}
+
+/** The questions a form asks (separators are not questions). */
+function questionCount(form: SignupForm | null | undefined): number {
+  return (form?.fields ?? []).filter((f) => f && f.type !== "SEPARATOR").length;
 }
 
 /** The editor opened on the event's own sign-up form (T-421). */
@@ -122,8 +212,15 @@ export function PricingView({
    * rather than opening an editor whose Save would be refused at the API.
    */
   const canEdit = useCan("pricing");
+  // Read-only ONLY because the event is over: the tab says so and still reads
+  // what the event had (its capacity and form), for the record.
+  const endedOnly = useEndedOnly();
+  const canRead = canEdit || endedOnly;
   // `t` names a tier inside the list below, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.pricingView");
+  const tc = useEventT("eventsUi.manageUi.overviewCommon");
+  const tcapTitle = useEventT("eventsUi.manageUi.eventForm");
+  const tcap = useEventT("eventsUi.manageUi.eventCapacitySection");
   const openTier = (key: string) => {
     if (!canEdit) return;
     setEditingTier(key);
@@ -151,6 +248,14 @@ export function PricingView({
   const [donation, setDonation] = useState<DonationDraft>(() => loadDonationFromEvent(event));
   const [donationDirty, setDonationDirty] = useState(false);
   const [savingDonation, setSavingDonation] = useState(false);
+  // Donations open in a window of their own from their tile; Cancel puts
+  // back what the event has, so closing never leaves a half-edited draft.
+  const [donationsOpen, setDonationsOpen] = useState(false);
+  const cancelDonations = () => {
+    setDonation(loadDonationFromEvent(event));
+    setDonationDirty(false);
+    setDonationsOpen(false);
+  };
 
   const updateDonation = (patch: Partial<DonationDraft>) => {
     if (!canEdit) return;
@@ -176,6 +281,7 @@ export function PricingView({
         throw new Error(describeSaveError(e, tx("failedToSaveDonations"), !event?.communityId));
       }
       setDonationDirty(false);
+      setDonationsOpen(false);
       showToast(tx("donationsUpdated"));
       onUpdate();
     } catch (e: any) {
@@ -196,7 +302,7 @@ export function PricingView({
   const { authHeaders } = useEventManagementConfig();
   const [shared, setShared] = useState<{ formData: SignupForm | null; ownFormTierIds: string[] } | null>(null);
   useEffect(() => {
-    if (!canEdit || editingTier !== null || !eventId) return;
+    if (!canRead || editingTier !== null || !eventId) return;
     let cancelled = false;
     fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/shared-form`, { headers: authHeaders() })
       .then(async (r) => (r.ok ? r.json() : null))
@@ -207,7 +313,64 @@ export function PricingView({
       .catch(() => undefined);
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, editingTier, eventId, communityTag, apiBaseUrl]);
+  }, [canRead, editingTier, eventId, communityTag, apiBaseUrl]);
+
+  /*
+   * THE EVENT CAPACITY (T-422): the places all tickets share. Its own endpoint
+   * and its own window, like donations. null = not offered (an older core, or
+   * a reader who is not a host): the tile is then left out. Read again when
+   * the ticket editor closes, since a ticket's sales change what is taken.
+   */
+  const [eventCap, setEventCap] = useState<{ eventCapacity: number | null; taken: number; ticketsTotal: number | null } | null>(null);
+  const [capOpen, setCapOpen] = useState(false);
+  const [capDraft, setCapDraft] = useState("");
+  const [savingCap, setSavingCap] = useState(false);
+  const [capVersion, setCapVersion] = useState(0);
+  useEffect(() => {
+    if (!canRead || editingTier !== null || !(event?.id ?? eventId)) return;
+    let cancelled = false;
+    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/capacity`, { headers: authHeaders() })
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d || typeof d !== "object" || !("eventCapacity" in d)) return;
+        setEventCap({ eventCapacity: d.eventCapacity ?? null, taken: Number(d.taken ?? 0) || 0, ticketsTotal: d.ticketsTotal ?? null });
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRead, editingTier, event?.id, eventId, communityTag, apiBaseUrl, capVersion]);
+
+  const openCapacity = () => {
+    if (!canEdit || !eventCap) return;
+    setCapDraft(eventCap.eventCapacity == null ? "" : String(eventCap.eventCapacity));
+    setCapOpen(true);
+  };
+  const saveCapacity = async () => {
+    if (!canEdit || savingCap) return;
+    const trimmed = capDraft.trim();
+    const n = Number(trimmed);
+    if (trimmed !== "" && (!Number.isInteger(n) || n < 1)) { showToast(tx("capacityInvalid")); return; }
+    setSavingCap(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/capacity`, {
+        method: "PUT",
+        headers: jsonHeaders(),
+        body: JSON.stringify({ eventCapacity: trimmed === "" ? null : n }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(describeSaveError(e, tx("capacityFailed"), !event?.communityId));
+      }
+      setCapOpen(false);
+      setCapVersion((v) => v + 1);
+      showToast(tx("capacityUpdated"));
+      onUpdate();
+    } catch (e: any) {
+      showToast(e?.message || tx("capacityFailed"));
+    } finally {
+      setSavingCap(false);
+    }
+  };
 
   /*
    * THE EVENT'S MEMBER PRICES (T-448): one set for the whole event that every
@@ -257,23 +420,92 @@ export function PricingView({
     onUpdate();
   };
 
+  // Ticket facts the rows, the tiles and the member-prices window all read.
+  const currency = tierPrice(tiers[0]).currency;
+  const anyPaid = hasPaidTicket(tiers.map((t: any) => {
+    const { minor, currency: c } = tierPrice(t);
+    return { name: String(t?.name ?? "") || "-", price: minor > 0 ? String(toDisplay(minor, c)) : "0", currency: c, priceMode: t?.priceMode === "pwyw" ? "pwyw" as const : "fixed" as const };
+  }));
+  const capSet = eventCap?.eventCapacity != null;
+  const ownFormIds = shared?.ownFormTierIds ?? [];
+  const ownFormNames = tiers.filter((t: any) => ownFormIds.includes(t.id)).map((t: any) => String(t.name ?? "").trim()).filter(Boolean);
+
+  // The tiles' words. Each one says what the WHOLE event has, and its second
+  // line says who it covers.
+  const capValue = !eventCap ? "" : capSet
+    ? tx("placesCount", { count: eventCap.eventCapacity as number })
+    : eventCap.ticketsTotal != null ? tx("placesCount", { count: eventCap.ticketsTotal }) : tx("unlimited");
+  const capSub = !eventCap ? "" : capSet
+    ? (eventCap.taken > 0 ? tx("capacityTaken", { count: eventCap.taken }) : tx("capacitySharedSub"))
+    : eventCap.ticketsTotal != null ? tx("capacityTicketsSub") : tx("capacityNoneSub");
+  const questions = questionCount(shared?.formData);
+  const formSub = ownFormNames.length > 0
+    ? tx("registrationFormOwn", { tickets: ownFormNames.join(", "), count: ownFormNames.length })
+    : questions > 0 ? tx("formEveryTicket") : tx("formNothingAsked");
+  const memberSummary = itemPrices && segments ? itemMemberPricingSummary(itemPrices, segments, currency, tim) : null;
+  const donationWhen = !donation.enabled ? tx("donationsOff")
+    : donation.moments && donation.moments.checkout && !donation.moments.afterEvent ? tx("donationsAtSignUp")
+      : donation.moments && !donation.moments.checkout && donation.moments.afterEvent ? tx("donationsAfterEvent")
+        : tx("donationsBoth");
+  const sym = getSymbol(donation.currency || currency);
+  const donationSub = !donation.enabled ? tx("donationsNotAsked")
+    : donation.mode === "pwyw"
+      ? (donation.minAmount ? tx("donationsFrom", { amount: `${sym}${donation.minAmount}` }) : tx("donationsAnyAmount"))
+      : donation.amounts.filter((a) => a.trim() !== "").map((a) => `${sym}${a}`).join(", ");
+
   return (
-    <div className="space-y-6">
-      {/* No card around these sections.
-          The tier cards are the objects on this page; wrapping them in another
-          bordered surface nested a card inside a card and made the real ones
-          read as list rows rather than as the things you open. The section is
-          just a heading and its content now. */}
-      <div>
-        {/* The one heading style every Pricing section shares (approved redesign, 2026-11-16). */}
-        <PricingSectionHeading title={tx("heading")} description={tx("intro")} />
+    <div className="space-y-9">
+      {endedOnly && (
+        <div className="flex items-center gap-3 rounded-xl bg-black/[.04] px-[18px] py-3.5 text-[14px] text-zinc-700" data-testid="pricing-ended-note">
+          <Lock className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          {tx("endedNote")}
+        </div>
+      )}
+
+      {/* FOR THE WHOLE EVENT: what every ticket uses unless it has its own. */}
+      <section>
+        <p className="mb-3 text-[13px] font-semibold uppercase tracking-[.06em] text-zinc-400">{tx("wholeEvent")}</p>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {eventCap && (
+            <Tile testId="pricing-tile-capacity" hue={PRICING_HUES.people} icon={<Users />} label={tx("capacity")}
+              value={capValue} sub={capSub} onOpen={canEdit ? openCapacity : undefined} />
+          )}
+          {shared && (
+            <Tile testId="event-form-row" hue={PRICING_HUES.form} icon={<ClipboardList />} label={tx("signUpForm")}
+              value={tx("questionsCount", { count: questions })} sub={formSub}
+              onOpen={canEdit ? () => openTier(EVENT_FORM) : undefined} />
+          )}
+          {memberPricingOn && segments !== null && segments.length > 0 && (
+            <Tile testId="item-member-prices-row" hue={PRICING_HUES.memberPrices} icon={<BadgePercent />} label={tim("row")}
+              value={!anyPaid || !memberSummary ? tx("memberPricesOff") : tx("memberPricesOn")}
+              sub={!anyPaid ? tim("rowNeedsPaid") : itemPrices === null ? tim("rowLoading") : memberSummary ?? tx("memberPricesOffSub")}
+              onOpen={() => setItemPricesOpen(true)} disabled={!anyPaid} />
+          )}
+          <Tile testId="pricing-tile-donations" hue={PRICING_HUES.donations} icon={<Heart />} label={tx("donations")}
+            value={donationWhen} sub={donationSub} onOpen={canEdit ? () => setDonationsOpen(true) : undefined} />
+        </div>
+      </section>
+
+      {/* THE TICKETS: one row each, the whole row opens its editor. */}
+      <section>
+        <PricingSectionHeading
+          title={tx("ticketsHeading")}
+          description={canEdit ? tx("ticketsIntro") : tx("ticketsIntroLocked")}
+          action={canEdit ? (
+            <button type="button" onClick={() => openTier("__new__")}
+              className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-black/[.04] px-3.5 text-[14px] font-medium text-zinc-900 cursor-pointer transition-colors hover:bg-black/[.07]">
+              <Plus className="h-4 w-4" aria-hidden />
+              {tx("addTicketType")}
+            </button>
+          ) : undefined}
+        />
 
         {tiers.length > 0 && (
-          <div className="space-y-2 mb-3">
-            {tiers.map((t: any) => {
+          <div className={`${CARD} overflow-hidden`} data-testid="pricing-ticket-list">
+            {tiers.map((t: any, i: number) => {
               // Prices arrive in the SMALLEST UNIT. toDisplay is the same
               // conversion PriceEditModal applies when it loads these rows, so
-              // the card and the editor cannot disagree -- and a raw read here
+              // the row and the editor cannot disagree -- and a raw read here
               // would have rendered 2500 as "2500.00" instead of "25.00".
               const { minor, currency: cur } = tierPrice(t);
               const major = toDisplay(minor, cur);
@@ -304,164 +536,58 @@ export function PricingView({
               // Same reader as AddAttendeesModal (see tierFacts), so the
               // two cannot disagree about whether a form is linked.
               const hasForm = tierHasForm(t);
+              const ownForm = ownFormIds.includes(t.id);
               const published = !!t?.publishedAt;
+              const desc = typeof t?.description === "string" ? t.description.trim() : "";
+              const subLine = [ownPrices ? tim("ownMemberPrices") : "", desc].filter(Boolean).join(" · ");
 
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => openTier(t.id)}
-                  className="group w-full text-left rounded-[12px] bg-white border border-black/[.08] hover:border-black/[.2] transition-colors duration-150 cursor-pointer overflow-hidden"
-                >
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-black/[.06] text-black/[.64]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <rect x="1" y="4" width="22" height="16" rx="2" />
-                        <line x1="1" y1="10" x2="23" y2="10" />
-                      </svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-semibold text-zinc-800 truncate">
-                        {t?.name || tx("unnamedTier")}
-                      </p>
-                      <p className="text-[12px] text-zinc-400 mt-0.5 truncate">
-                        {ownPrices ? `${price} · ${tim("ownMemberPrices")}` : price}
-                        {overNote && <> · <span style={{ color: "#b42318" }} data-testid="ticket-flat-off-over">{overNote}</span></>}
-                        {freeNote && <> · <span style={{ color: "#b45309" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-                  </div>
-                  <div className="flex flex-wrap border-t border-black/[.08]">
-                    <Fact k={tx("capacity")} v={cap != null ? tx("spots", { count: cap }) : tx("unlimited")} />
-                    <Fact k={tx("signUpForm")} v={
-                      shared && shared.ownFormTierIds.includes(t.id) ? tx("ownForm")
+              const body = (
+                <>
+                  <span className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <Well hue={PRICING_HUES.ticket} size={40}><Ticket /></Well>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-zinc-900">{t?.name || tx("unnamedTier")}</span>
+                      {(subLine || overNote || freeNote) && (
+                        <span className="mt-0.5 block truncate text-[13px] text-zinc-500">
+                          {subLine}
+                          {overNote && <>{subLine ? " · " : ""}<span style={{ color: "#b42318" }} data-testid="ticket-flat-off-over">{overNote}</span></>}
+                          {freeNote && <>{subLine ? " · " : ""}<span style={{ color: "#b45309" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="grid grid-cols-2 gap-x-4 gap-y-3 pl-[54px] sm:flex sm:items-center sm:gap-0 sm:pl-0">
+                    <Col label={tx("price")}>{price}</Col>
+                    <Col label={tx("places")}>
+                      {cap != null
+                        ? <>{cap}{capSet && <Own label={tx("own")} />}</>
+                        : capSet ? tx("sharesPlaces", { count: eventCap!.eventCapacity as number }) : tx("unlimited")}
+                    </Col>
+                    <Col label={tx("signUpForm")}>
+                      {ownForm ? <>{tx("ownFormShort")}<Own label={tx("own")} /></>
                         : shared?.formData ? tx("eventsForm")
-                          : hasForm ? tx("linked") : tx("notSet")
-                    } />
-                    <Fact
-                      k={tx("status")}
-                      v={published ? tx("published") : tx("draft")}
-                      color={published ? "#15803d" : "#a16207"}
-                    />
-                  </div>
+                          : hasForm ? tx("linked") : tx("notSet")}
+                    </Col>
+                    <span className="sm:w-[112px] sm:shrink-0 self-end sm:self-auto">
+                      <StatusDot published={published} label={published ? tx("published") : tx("draft")} />
+                    </span>
+                  </span>
+                  {canEdit && <ChevronRight className="hidden h-[18px] w-[18px] shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400 sm:block" />}
+                </>
+              );
+              const rowCls = `group flex w-full flex-col gap-3 px-5 py-4 text-left sm:flex-row sm:items-center sm:gap-4 ${i ? "border-t border-black/[.07]" : ""}`;
+              return canEdit ? (
+                <button key={t.id} type="button" onClick={() => openTier(t.id)} data-testid={`pricing-ticket-${t.id}`}
+                  className={`${rowCls} cursor-pointer transition-colors duration-150 hover:bg-black/[.02]`}>
+                  {body}
                 </button>
+              ) : (
+                <div key={t.id} className={rowCls} data-testid={`pricing-ticket-${t.id}`}>{body}</div>
               );
             })}
           </div>
         )}
-
-        {canEdit && (
-        <>
-        {/* Same dashed affordance and brand-tinted hover as the wizard. Inline
-            handlers rather than Tailwind variants because the brand colour is a
-            CSS custom property set per community, which arbitrary variants
-            cannot read at build time. */}
-        <button
-          type="button"
-          onClick={() => openTier("__new__")}
-          onMouseEnter={(e) => {
-            const b = "var(--brand-color, #b8336a)";
-            e.currentTarget.style.color = b;
-            e.currentTarget.style.borderColor = "color-mix(in srgb, var(--brand-color, #b8336a) 35%, transparent)";
-            e.currentTarget.style.background = "color-mix(in srgb, var(--brand-color, #b8336a) 6%, transparent)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = "";
-            e.currentTarget.style.borderColor = "";
-            e.currentTarget.style.background = "";
-          }}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[13px] font-medium text-zinc-500 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-all duration-150"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          {tx("addTicketType")}
-        </button>
-
-        {/* The event's own sign-up form (T-421), for the whole event. */}
-        {shared && (() => {
-          const own = tiers.filter((t: any) => shared.ownFormTierIds.includes(t.id)).map((t: any) => String(t.name ?? "").trim()).filter(Boolean);
-          return (
-            <button
-              type="button"
-              onClick={() => openTier(EVENT_FORM)}
-              className="mt-3 group w-full flex items-center gap-3 rounded-[12px] bg-white border border-black/[.08] px-4 py-3 text-left cursor-pointer hover:border-black/[.2] transition-colors duration-150"
-              data-testid="event-form-row"
-            >
-              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-black/[.06] text-black/[.64] shrink-0"><ClipboardList className="h-4 w-4" /></span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-[14px] font-semibold text-zinc-800">{tx("registrationForm")}</span>
-                <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
-                  {formSummary(shared.formData) || tx("registrationFormEmpty")}
-                  {own.length > 0 ? ` · ${tx("registrationFormOwn", { tickets: own.join(", "), count: own.length })}` : ""}
-                </span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-            </button>
-          );
-        })()}
-
-        {/* The event's member prices (T-448), for every paid ticket now and later. */}
-        {memberPricingOn && segments !== null && segments.length > 0 && (() => {
-          const anyPaid = hasPaidTicket(tiers.map((t: any) => {
-            const { minor, currency } = tierPrice(t);
-            return { name: String(t?.name ?? "") || "-", price: minor > 0 ? String(toDisplay(minor, currency)) : "0", currency, priceMode: t?.priceMode === "pwyw" ? "pwyw" as const : "fixed" as const };
-          }));
-          const summary = itemPrices ? itemMemberPricingSummary(itemPrices, segments, tierPrice(tiers[0]).currency, tim) : null;
-          return (
-            <button
-              type="button"
-              onClick={() => anyPaid && setItemPricesOpen(true)}
-              disabled={!anyPaid}
-              className="mt-3 group w-full flex items-center gap-3 rounded-[12px] bg-white border border-black/[.08] px-4 py-3 text-left enabled:cursor-pointer enabled:hover:border-black/[.2] transition-colors duration-150 disabled:opacity-60"
-              data-testid="item-member-prices-row"
-            >
-              <span className="flex items-center justify-center w-8 h-8 rounded-full shrink-0 bg-black/[.06] text-black/[.64]"><BadgePercent className="h-4 w-4" /></span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-[14px] font-semibold text-zinc-800">{tim("row")}</span>
-                <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
-                  {!anyPaid ? tim("rowNeedsPaid") : itemPrices === null ? tim("rowLoading") : summary ?? tim("rowOff")}
-                </span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />
-            </button>
-          );
-        })()}
-        </>
-        )}
-      </div>
-
-      <div>
-        {/* "Donations" once: the heading carries the title and the explainer,
-            the row below is a plain settings row between two hairlines. */}
-        <DonationsHeading />
-        <div className="border-y py-4" style={{ borderColor: "color-mix(in srgb, var(--text-color, #18181b) 10%, transparent)" }}>
-        <DonationsSection
-          donation={donation}
-          onUpdate={updateDonation}
-          defaultCurrency={tierPrice(tiers[0]).currency}
-        />
-        {/* Its own Save, because donations persist through their own endpoint
-            and not with the tiers. Appears only once something changed: a
-            permanently-enabled Save invites a write that would send a cleared
-            config for a host who came only to look. */}
-        {canEdit && donationDirty && (
-          <div className="flex justify-end pt-3">
-            <button
-              type="button"
-              onClick={saveDonation}
-              disabled={savingDonation}
-              className="px-4 py-2 text-[13px] font-medium rounded-lg cursor-pointer disabled:opacity-40"
-              style={{ background: theme.brand, color: theme.onBrand }}
-            >
-              {savingDonation ? tx("saving") : tx("saveDonations")}
-            </button>
-          </div>
-        )}
-        </div>
-      </div>
+      </section>
 
       {/*
         * Discount codes (backend docs/features/discount-codes.md, Phase 3).
@@ -483,6 +609,48 @@ export function PricingView({
           // Share modal links to.
           itemUrl={`https://${communityTag}.cobuntu.com/events/${encodeURIComponent(event?.slug || event?.id || eventId)}`}
         />
+      )}
+
+      {/* The event capacity, in its own window: Save holds the change until
+          pressed, so closing leaves the event as it was. */}
+      {capOpen && eventCap && (
+        <ModalShell onClose={() => setCapOpen(false)}>
+          <ModalHeading onClose={() => setCapOpen(false)} icon={<Users />} title={tcapTitle("capacityRowTitle")} subtitle={tcap("help")} className="mb-4" />
+          <div className="mb-5" data-testid="pricing-capacity-window">
+            <EventCapacitySection
+              value={capDraft}
+              onChange={setCapDraft}
+              taken={eventCap.taken}
+              ticketCapacities={tiers.map((t: any) => (t?.capacity != null ? Number(t.capacity) : null))}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setCapOpen(false)} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>
+            <button type="button" onClick={saveCapacity} disabled={savingCap} className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}>
+              {savingCap ? tc("savingDots") : tc("save")}
+            </button>
+          </div>
+        </ModalShell>
+      )}
+
+      {/* Donations, in their own window. Saved through their own endpoint,
+          never with the tickets; Save appears only once something changed, so
+          a host who only came to look never sends a cleared config. */}
+      {donationsOpen && canEdit && (
+        <ModalShell onClose={cancelDonations}>
+          <ModalHeading onClose={cancelDonations} icon={<Heart />} title={tx("donations")} subtitle={tx("donationsWindowSub")} className="mb-4" />
+          <div className="mb-5 max-h-[60vh] overflow-y-auto">
+            <DonationsSection donation={donation} onUpdate={updateDonation} defaultCurrency={currency} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={cancelDonations} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>
+            {donationDirty && (
+              <button type="button" onClick={saveDonation} disabled={savingDonation} className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}>
+                {savingDonation ? tx("saving") : tx("saveDonations")}
+              </button>
+            )}
+          </div>
+        </ModalShell>
       )}
 
       {editingTier && (
