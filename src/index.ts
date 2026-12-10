@@ -280,7 +280,7 @@ export { EventManagePage, visibleViews, type EventManagePageProps, type ViewKey 
  */
 export { SECTION_KEYS } from "./page/sections/SectionsNav";
 export { getEventManagementConfig } from "./config";
-export { EventManageHeader, type EventManageHeaderProps } from "./page/EventManageHeader";
+export { EventManageHeader, type EventManageHeaderProps, type EventManageState } from "./page/EventManageHeader";
 /*
  * The header's owner line, and the two answers it draws: whose event this is
  * and what the viewer is to it. Exported apart from the header because the

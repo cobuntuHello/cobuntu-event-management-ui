@@ -387,8 +387,8 @@ export const OVERVIEW_MESSAGES_EN = {
       // The manage page header (feat/manage-page-redesign).
       manageHeader: {
         yourAccess: "Your access",
-        // The chip over the title, and the kind beside it (Dec 2026 header).
-        state: "{state, select, ended {Ended} live {Live} other {Draft}}",
+        // The state, a fact beside where; the kind names the badge (Dec 2026 header).
+        state: "{state, select, ended {Ended} live {Active} unpublished {Unpublished} other {Draft}}",
         kind: "Event",
         communityOwned: "Community-owned",
         memberOwned: "Member's event",

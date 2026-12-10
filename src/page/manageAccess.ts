@@ -92,9 +92,18 @@ export function eventManageAccess(event: any, opts: EventManageAccessOptions): M
 }
 
 /** The word on the chip above the title: Ended, Live or Draft. */
-export function eventManageState(event: any): "ended" | "live" | "draft" {
+/**
+ * The header's state. `itemStatus` is the event's own (DRAFT while unfinished,
+ * CREATED once finished); `status` on the payload is derived from the listings
+ * and cannot tell an unfinished draft from a finished event nobody lists.
+ * An older backend sends no itemStatus: then a never-listed event stays
+ * "draft", as before.
+ */
+export function eventManageState(event: any): "ended" | "live" | "draft" | "unpublished" {
+  if (event?.itemStatus === "DRAFT") return "draft";
   const end = event?.endDate ? new Date(event.endDate) : null;
   if (end && end < new Date()) return "ended";
   const live = (event?.communities ?? []).some((c: any) => c?.status === "ACTIVE" && !c?.isHidden);
-  return live ? "live" : "draft";
+  if (live) return "live";
+  return event?.itemStatus ? "unpublished" : "draft";
 }

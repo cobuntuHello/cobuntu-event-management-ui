@@ -122,6 +122,14 @@ describe("eventManageState", () => {
     expect(eventManageState({ communities: [row(FSC, "ACTIVE", { isHidden: true })] })).toBe("draft");
     expect(eventManageState({ communities: [] })).toBe("draft");
   });
+
+  it("tells an unfinished draft from a finished event nobody lists, by itemStatus", () => {
+    expect(eventManageState({ itemStatus: "DRAFT", communities: [] })).toBe("draft");
+    expect(eventManageState({ itemStatus: "CREATED", communities: [] })).toBe("unpublished");
+    expect(eventManageState({ itemStatus: "CREATED", communities: [row(FSC, "PAUSED")] })).toBe("unpublished");
+    expect(eventManageState({ itemStatus: "CREATED", communities: [row(FSC)] })).toBe("live");
+    expect(eventManageState({ itemStatus: "CREATED", endDate: "2020-01-01T00:00:00Z", communities: [] })).toBe("ended");
+  });
 });
 
 describe("EventManageHeader with the grid", () => {
@@ -134,7 +142,7 @@ describe("EventManageHeader with the grid", () => {
     previewLabel: "Preview",
   };
 
-  it("draws the state, the kind, the title and the grid, and no Your access card", () => {
+  it("draws the state as a fact, the kind as a picture, the title and the grid, and no Your access card", () => {
     render(
       <EventManageHeader
         {...props}
@@ -144,7 +152,7 @@ describe("EventManageHeader with the grid", () => {
       />,
     );
     expect(screen.getByTestId("header-state").textContent).toBe("Ended");
-    expect(document.body.textContent).toContain("Event");
+    expect(screen.getByRole("img", { name: "Event" })).toBe(screen.getByTestId("header-kind"));
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("emui-hd-title");
     expect(screen.getByTestId("manage-access-you").textContent).toContain("Leader");
     expect(screen.getByTestId("manage-access-can").textContent).toContain("Read only");
@@ -166,10 +174,26 @@ describe("EventManageHeader with the grid", () => {
     expect(screen.getByTestId("header-state").textContent).toBe("Ended");
   });
 
-  it("wears no community's colour", () => {
+  it("draws the kind badge two rows tall from 768px, tinted in the community's colour (Dec 2026)", () => {
     const src = readFileSync(resolve(__dirname, "../page/EventManageHeader.tsx"), "utf8");
-    expect(src).not.toMatch(/--brand-color/);
-    expect(src).toMatch(/\.emui-hd-badge\{[^}]*background:rgba\(21,21,21,\.06\)/);
+    expect(src).toMatch(/\.emui-hd-badge\{--emui-kind:var\(--brand-color,#52525b\)/);
+    expect(src).toMatch(/@media \(min-width:768px\)\{\.emui-hd-badge\{width:120px;height:120px/);
+  });
+
+  it("words and colours every state: Active green, Draft amber, Unpublished and Ended grey", () => {
+    const cases: Array<["live" | "draft" | "unpublished" | "ended", string, string]> = [
+      ["live", "Active", "#16a34a"],
+      ["draft", "Draft", "#d97706"],
+      ["unpublished", "Unpublished", "#52525b"],
+      ["ended", "Ended", "#52525b"],
+    ];
+    for (const [state, word, color] of cases) {
+      const { unmount } = render(<EventManageHeader {...props} state={state} />);
+      const fact = screen.getByTestId("header-state");
+      expect(fact.textContent).toBe(word);
+      expect((fact.querySelector(".emui-hd-statetile") as HTMLElement).style.getPropertyValue("--emui-state")).toBe(color);
+      unmount();
+    }
   });
 });
 
