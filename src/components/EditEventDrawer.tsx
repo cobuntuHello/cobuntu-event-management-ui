@@ -12,6 +12,7 @@ import { useStripeStatus, StripeRequiredWarning } from "./stripe-status";
 import { DistributionEditModal } from "./DistributionEditModal";
 import { markdownToPlainText } from "../lib/htmlToPlainText";
 import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
+import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 /**
  * Right-side edit-event drawer. The host edits the full set of event
@@ -552,8 +553,8 @@ function ModalHeader({ title, onClose }: { title: string; onClose: () => void })
 function ModalFooter({ onCancel, onSave }: { onCancel: () => void; onSave: () => void }) {
   return (
     <div className="px-6 py-4 border-t border-zinc-100 flex justify-end gap-2 shrink-0">
-      <button onClick={onCancel} className="px-4 py-2 text-[13px] text-zinc-500 rounded-lg hover:bg-zinc-100 cursor-pointer">Cancel</button>
-      <button onClick={onSave} className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer">Save</button>
+      <button type="button" onClick={onCancel} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>Cancel</button>
+      <button type="button" onClick={onSave} className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}>Save</button>
     </div>
   );
 }

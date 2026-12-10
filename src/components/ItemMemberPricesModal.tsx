@@ -22,6 +22,7 @@ import {
   type PricedTicket,
 } from "./itemMemberPricing";
 import { MemberPriceFlatList } from "./MemberPriceFlatList";
+import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 /** A ticket as the window needs it: enough to tell inheriting from own. */
 export type ItemPricesTier = PricedTicket & {
@@ -57,7 +58,6 @@ export interface ItemMemberPricesModalProps {
   onEditTier?: (key: string) => void;
 }
 
-const ACCENT = "#cc8450";
 
 /**
  * "Member prices" for the whole event (T-448, boards T448-WholeModal /
@@ -127,26 +127,26 @@ export function ItemMemberPricesModal({
       title={tx("title")}
       subtitle={tx("subtitle")}
       footer={
-        <div className="flex items-center gap-2" data-testid="item-member-prices-footer">
+        <div className="flex items-center justify-end gap-2" data-testid="item-member-prices-footer">
+          {/* Both buttons on the right: Turn off is a muted secondary, Save
+              the brand primary, like every other window's footer. */}
           {value.length > 0 && (
             <button
               type="button"
               onClick={() => void run([])}
               disabled={saving}
               data-testid="item-member-prices-turn-off"
-              className="h-11 px-3.5 -ml-3.5 rounded-[10px] text-[14px] font-medium text-zinc-700 cursor-pointer disabled:opacity-50"
+              className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
             >
               {tx("turnOff")}
             </button>
           )}
-          <span className="flex-1" />
           <button
             type="button"
             onClick={() => void run(next)}
             disabled={!canSave}
             data-testid="item-member-prices-save"
-            className="h-11 px-7 rounded-[10px] text-[15px] font-semibold cursor-pointer disabled:cursor-default"
-            style={canSave ? { background: ACCENT, color: "#fff" } : { background: "#e4e4e7", color: "#a1a1aa" }}
+            className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
           >
             {saving ? tx("saving") : tx("save")}
           </button>
