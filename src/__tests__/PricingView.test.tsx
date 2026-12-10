@@ -399,9 +399,9 @@ describe("PricingView: for the whole event", () => {
     routes({ eventCapacity: 120 });
     renderView();
     const well = (await screen.findByTestId("pricing-tile-capacity")).querySelector("span[aria-hidden]") as HTMLElement;
-    expect(well.style.color).toBe("rgb(22, 163, 74)");
+    expect(well.style.color).toMatch(/#16a34a|rgb\(22, 163, 74\)/);
     const donations = screen.getByTestId("pricing-tile-donations").querySelector("span[aria-hidden]") as HTMLElement;
-    expect(donations.style.color).toBe("rgb(225, 29, 72)");
+    expect(donations.style.color).toMatch(/#e11d48|rgb\(225, 29, 72\)/);
   });
 });
 
