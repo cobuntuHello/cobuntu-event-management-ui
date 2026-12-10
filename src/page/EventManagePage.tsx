@@ -401,9 +401,16 @@ export function EventManagePage({
    * to fix a wrong detail on a past event; "read-only" is for the host who
    * no longer gets to rewrite what attendees already paid for, not for the
    * person whose whole job here is oversight.
+   *
+   * Only STAFF bypass it. The admin app sets forceModerator for every
+   * community leader, so an ended event stayed editable there while the
+   * community app locked it for the same leader. When the app says who is
+   * viewing (headerProps.viewer), its isSupport flag decides; without a
+   * viewer, forceModerator still does, as before.
    */
   const hasEnded = event?.endDate ? new Date(event.endDate) < new Date() : false;
-  const effectiveCanEdit = canEdit && (!hasEnded || !!forceModerator);
+  const staff = headerProps?.viewer ? headerProps.viewer.isSupport === true : !!forceModerator;
+  const effectiveCanEdit = canEdit && (!hasEnded || staff);
 
   return (
     /*
@@ -425,7 +432,7 @@ export function EventManagePage({
     <ManageAccessProvider
       canEdit={effectiveCanEdit}
       capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}
-      endedOnly={canEdit && hasEnded && !forceModerator}
+      endedOnly={canEdit && hasEnded && !staff}
     >
       <div>
         {/*

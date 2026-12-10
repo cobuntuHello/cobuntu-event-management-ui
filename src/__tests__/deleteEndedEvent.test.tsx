@@ -142,7 +142,7 @@ describe("the wiring", () => {
   const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 
   it("the manage page marks read-only-because-ended, and only that", () => {
-    expect(read("page/EventManagePage.tsx")).toContain("endedOnly={canEdit && hasEnded && !forceModerator}");
+    expect(read("page/EventManagePage.tsx")).toContain("endedOnly={canEdit && hasEnded && !staff}");
   });
 
   it("the actions bar asks useCanDelete and lets Delete through read-only with it", () => {
