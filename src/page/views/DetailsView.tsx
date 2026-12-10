@@ -16,7 +16,6 @@ import {
   LocationEditModal,
   SlugEditModal,
   TagsEditModal,
-  EventRevenueKPIs,
 } from "@cobuntu/event-management-ui";
 import { getEventStatus } from "../helpers";
 import { EventImagesDialog } from "../../components/EventImagesDialog";
@@ -28,9 +27,9 @@ import { DonationsSummaryCard } from "../../components/DonationsSummaryCard";
 import { useCan } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 // feat/manage-event-restructure / attendees-unified: the
-// AttendeesAndInvitationsSection moved to the new Attendees tab.
-// Only its paid-event revenue KPIs stay on Overview, via the standalone
-// EventRevenueKPIs component (imported above from @cobuntu/event-management-ui).
+// AttendeesAndInvitationsSection moved to the new Attendees tab. Its revenue
+// tiles (EventRevenueKPIs) are not on Details either: money is not a detail of
+// the event, so the tab carries none.
 
 // All event-management modals now live in @cobuntu/event-management-ui
 
@@ -142,11 +141,9 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
       <DonationsSummaryCard communityTag={communityTag} eventId={eventId} />
 
       {/* AttendeesAndInvitationsSection moved to the Attendees tab
-          (attendees-unified). Only the paid-event revenue KPIs stay
-          on Overview. EventListingsSection moved to its own Listings
-          tab — was inline here previously but competed for screen
-          real estate with Settings + per-field quick edits. */}
-      <EventRevenueKPIs event={event} communityTag={communityTag} />
+          (attendees-unified) and EventListingsSection to its own Listings
+          tab. The revenue tiles (paid attendees, revenue, fees, net) were
+          removed from Details on purpose, not moved: they are not details. */}
 
       {/* (MembershipFunnelSection removed alongside the BE module kill —
           the funnel feature will be rebuilt as pure-FE later under
