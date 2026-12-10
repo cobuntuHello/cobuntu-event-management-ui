@@ -158,20 +158,27 @@ describe("an ended event is locked", () => {
   });
 
   it("folds it into the access gate, not into one view", () => {
-    expect(page).toContain("const effectiveCanEdit = canEdit && (!hasEnded || !!forceModerator);");
+    expect(page).toContain("const effectiveCanEdit = canEdit && (!hasEnded || staff);");
     expect(page).toMatch(/<ManageAccessProvider\s+canEdit=\{effectiveCanEdit\}/);
   });
 
-  it("lets a moderator through regardless — oversight isn't a writer the rule means to lock out", () => {
-    // forceModerator is the same signal visibleViews already trusts for tab
-    // access; the read-only gate used to be the one place that forgot it,
-    // so a superadmin reviewing an ended event got a Settings button that
-    // looked clickable and silently did nothing.
-    const hasEnded = true;
-    const canEdit = true;
-    const forceModerator = true;
-    const effectiveCanEdit = canEdit && (!hasEnded || forceModerator);
-    expect(effectiveCanEdit).toBe(true);
+  it("lets staff through regardless, and only staff: oversight isn't a writer the rule means to lock out", () => {
+    // A superadmin reviewing an ended event once got a Settings button that
+    // looked clickable and silently did nothing. But the admin app sets
+    // forceModerator for EVERY leader, so trusting it kept ended events
+    // editable for leaders there while the community app locked them. When
+    // the app names the viewer, its isSupport flag is the staff signal.
+    expect(page).toContain("const staff = headerProps?.viewer ? headerProps.viewer.isSupport === true : !!forceModerator;");
+    const gate = (viewer: { isSupport?: boolean } | null, forceModerator: boolean) => {
+      const staff = viewer ? viewer.isSupport === true : forceModerator;
+      const canEdit: boolean = true;
+      const hasEnded: boolean = true;
+      return canEdit && (!hasEnded || staff);
+    };
+    expect(gate({ isSupport: true }, true)).toBe(true); // staff in the admin
+    expect(gate({}, true)).toBe(false); // a leader in the admin: locked, as in the community app
+    expect(gate(null, true)).toBe(true); // no viewer from the app: forceModerator, as before
+    expect(gate({}, false)).toBe(false); // the community app
   });
 
   it("leaves a dateless event editable", () => {
