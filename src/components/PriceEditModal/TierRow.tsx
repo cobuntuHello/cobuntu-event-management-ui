@@ -91,19 +91,19 @@ export function TierRow({
             publishing the event. */}
         {!t.publishedAt && (
           <span
-            className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shrink-0"
+            className="text-[12px] font-medium text-amber-700 shrink-0"
             title={tx("draftTitle")}
           >
             {tx("draft")}
           </span>
         )}
         {t.hasForm && (
-          <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
+          <span className="text-[12px] font-medium text-emerald-700 shrink-0">
             {tx("formEnabled")}
           </span>
         )}
         {t.priceMode === "pwyw" && (
-          <span className="text-[10px] font-semibold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full shrink-0">
+          <span className="text-[12px] font-medium text-zinc-500 shrink-0">
             {tx("pwyw")}
           </span>
         )}

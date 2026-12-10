@@ -175,7 +175,7 @@ export function EventCard({
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium text-zinc-900">{startDate ? formatEventDate(event.startDate) : t("noDate")}</p>
                   {isLive && <span className="text-[12.5px] font-medium px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600">{t("live")}</span>}
-                  {isPast && <span className="text-[12.5px] font-medium px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500">{t("ended")}</span>}
+                  {isPast && <span className="text-[12.5px] font-medium text-zinc-500">{t("ended")}</span>}
                 </div>
                 {startDate && endDate && (
                   <p className="text-sm text-zinc-500">
@@ -212,15 +212,11 @@ export function EventCard({
 
             {/* Publish Status */}
             <div className="flex items-start gap-3 rounded-lg py-1">
-              <div className={`shrink-0 w-11 h-11 rounded-lg border flex items-center justify-center ${
-                isPublished ? "border-emerald-200 bg-emerald-50" :
-                isPast ? "border-zinc-200 bg-zinc-50" :
-                missingRequirements.length > 0 ? "border-amber-200 bg-amber-50" : "border-zinc-200 bg-white"
-              }`}>
+              <div className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center bg-black/[.06]">
                 {isPublished ? (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-emerald-500"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-black/[.64]"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                 ) : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isPast ? "text-zinc-400" : "text-amber-500"}><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isPast ? "text-black/[.44]" : "text-amber-600"}><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                 )}
               </div>
               <div className="flex-1 min-w-0 flex flex-col justify-center min-h-[2.75rem]">

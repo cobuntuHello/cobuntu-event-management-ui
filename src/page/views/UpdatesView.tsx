@@ -368,14 +368,14 @@ function StatusBadge({ status }: { status: Recipient["status"] }) {
             : status === "FAILED" ? t("statusFailed")
               : status;
   const colors: Record<string, string> = {
-    PENDING: "bg-zinc-100 text-zinc-600",
-    SENT: "bg-blue-50 text-blue-700",
-    DELIVERED: "bg-emerald-50 text-emerald-700",
-    OPENED: "bg-emerald-100 text-emerald-700",
-    FAILED: "bg-red-50 text-red-700",
+    PENDING: "text-zinc-500",
+    SENT: "text-zinc-600",
+    DELIVERED: "text-emerald-700",
+    OPENED: "text-emerald-700",
+    FAILED: "text-red-700",
   };
   return (
-    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${colors[status] || "bg-zinc-100 text-zinc-600"}`}>
+    <span className={`text-[12px] font-medium ${colors[status] || "text-zinc-600"}`}>
       {label}
     </span>
   );
