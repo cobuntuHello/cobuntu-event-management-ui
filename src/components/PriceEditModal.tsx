@@ -70,7 +70,7 @@ import {
   type MemberPricingRow,
   type MemberPricingTierState,
 } from "./PriceEditModal/member-pricing";
-import { ModalHeading } from "../ui/modal-heading";
+import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
 /**
  * Single source of truth for ticket-tier management on an event.
@@ -1349,9 +1349,10 @@ export function PriceEditModal({
         type="button"
         onClick={onClose}
         aria-label={tx("close")}
-        className="absolute -top-1 -right-1 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 transition-colors cursor-pointer"
+        className="absolute -top-1 -right-1 z-10 flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer"
+        style={{ color: "color-mix(in srgb, var(--text-color, #18181b) 55%, transparent)", background: "color-mix(in srgb, var(--text-color, #18181b) 6%, transparent)" }}
       >
-        <X className="h-[18px] w-[18px]" />
+        <X className="h-4 w-4" />
       </button>}
       {/* ─── Header ─── ONE breadcrumb + ONE title + ONE subtitle. */}
       {!v2Shell && <div className="shrink-0 mb-4 pr-9">
@@ -1595,7 +1596,7 @@ export function PriceEditModal({
             <button
               type="button"
               onClick={() => (openedDirect ? onClose() : setActiveTier(null))}
-              className="px-4 py-2 text-[13px] font-medium text-zinc-600 rounded-lg hover:bg-zinc-100 cursor-pointer"
+              className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
             >
               {openedDirect ? tx("cancel") : tx("back")}
             </button>
@@ -1610,7 +1611,7 @@ export function PriceEditModal({
                   const idx = activeIdx();
                   if (idx != null) duplicateTier(idx);
                 }}
-                className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer transition-colors"
+                className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
               >
                 {tx("duplicate")}
               </button>
@@ -1620,7 +1621,7 @@ export function PriceEditModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-[13px] font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
+            className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
           >
             {tx("cancel")}
           </button>
@@ -1638,7 +1639,7 @@ export function PriceEditModal({
           <button
             type="button"
             onClick={closeEventFormView}
-            className="px-4 py-2 text-[13px] font-medium text-zinc-700 bg-zinc-100 rounded-lg hover:bg-zinc-200 cursor-pointer transition-colors"
+            className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
           >
             {tx("back")}
           </button>
@@ -1647,7 +1648,7 @@ export function PriceEditModal({
           <button
             type="button"
             onClick={() => setActiveStep(null)}
-            className="px-4 py-2 text-[13px] font-medium text-zinc-700 bg-zinc-100 rounded-lg hover:bg-zinc-200 cursor-pointer transition-colors"
+            className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
           >
             {tx("back")}
           </button>
@@ -1663,7 +1664,7 @@ export function PriceEditModal({
           onClick={onSaveClicked}
           disabled={saving || loading || memberPricingPending}
           title={memberPricingPending ? tx("loadingMemberPricing") : undefined}
-          className="px-4 py-2 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 cursor-pointer transition-colors"
+          className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
         >
           {saving ? tx("saving") : tx("save")}
         </button>

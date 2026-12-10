@@ -142,14 +142,18 @@ export function LocationAddButtons({
   onAdd,
   disabled = false,
   className,
+  compact = false,
 }: {
   onAdd: (kind: "PHYSICAL" | "ONLINE") => void;
   disabled?: boolean;
   className?: string;
+  /** The edit-location window's look: hairline outline, no grey block. */
+  compact?: boolean;
 }) {
   const t = useEventT(NS);
-  const base =
-    "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer disabled:opacity-50";
+  const base = compact
+    ? "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[rgba(21,21,21,.12)] bg-transparent px-3 text-[13px] font-medium text-[rgba(21,21,21,.64)] transition-colors hover:bg-[rgba(21,21,21,.04)] hover:text-[#151515] cursor-pointer disabled:opacity-50"
+    : "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer disabled:opacity-50";
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       <button type="button" disabled={disabled} onClick={() => onAdd("PHYSICAL")} className={base}>
@@ -184,6 +188,14 @@ interface Props {
    * "Online" heading, keeping the field and the primary / remove controls.
    */
   bare?: boolean;
+  /**
+   * The manage page's Edit location window. Each row is ONE line: the kind's
+   * glyph, the field, and its controls. The window's header already says
+   * "location" with a pin, so the row drops its own "In person" heading and
+   * icon plate, and the add buttons become hairline outlines instead of grey
+   * blocks. Off by default so the classic create form's dialog is unchanged.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -191,7 +203,7 @@ interface Props {
  * with one marked primary (the one cards/emails feature). Physical rows get
  * Google Places autocomplete; online rows a validated URL field.
  */
-export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors, bare = false }: Props) {
+export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors, bare = false, compact = false }: Props) {
   const t = useEventT(NS);
   const rows = value;
 
@@ -215,12 +227,12 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
     onChange(rows.map((r) => ({ ...r, isPrimary: r.key === key })));
 
   return (
-    <div className="space-y-4">
+    <div className={compact ? "space-y-3" : "space-y-4"}>
       {rows.length === 0 && !bare && (
         <p className="text-[13px] text-zinc-500">{t("noLocationYet")}</p>
       )}
 
-      <div className="space-y-3">
+      <div className={compact ? "space-y-2" : "space-y-3"}>
         {rows.map((row) => (
           <LocationRow
             key={row.key}
@@ -229,6 +241,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
             canRemove={rows.length > 0}
             showPrimary={filledCount > 1}
             bare={bare}
+            compact={compact}
             onPatch={(patch) => update(row.key, patch)}
             onRemove={() => remove(row.key)}
             onMakePrimary={() => setPrimary(row.key)}
@@ -237,7 +250,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
         ))}
       </div>
 
-      {!hideAddButtons && <LocationAddButtons onAdd={add} disabled={disabled} />}
+      {!hideAddButtons && <LocationAddButtons onAdd={add} disabled={disabled} compact={compact} />}
 
       {!isGoogleMapsConfigured() && (
         <div className="text-xs text-zinc-500 flex items-center gap-1">
@@ -250,7 +263,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
 }
 
 function LocationRow({
-  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error, bare = false,
+  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error, bare = false, compact = false,
 }: {
   row: EventLocationValue;
   disabled: boolean;
@@ -261,6 +274,7 @@ function LocationRow({
   onMakePrimary: () => void;
   error?: string;
   bare?: boolean;
+  compact?: boolean;
 }) {
   const t = useEventT(NS);
   const isPhysical = row.kind === "PHYSICAL";
@@ -286,6 +300,35 @@ function LocationRow({
   // In the wizard's location window the tile above already names the kind, so
   // the row is just its field and its controls: no second frame, no repeated
   // heading (the box-in-a-box the window was meant to get rid of).
+  if (compact) {
+    return (
+      <div data-testid="location-row-compact">
+        <div
+          className={cn(
+            "flex items-start gap-3 rounded-[10px] border bg-white py-1.5 pl-3 pr-1.5 transition-colors",
+            "focus-within:border-[rgba(21,21,21,.32)]",
+            error ? "border-red-300" : "border-[rgba(21,21,21,.12)]",
+          )}
+        >
+          {/* The kind, as a quiet glyph on the field's own line: the window's
+              header already carries the pin in a well, so a plate and an
+              "In person" heading here only repeated it. */}
+          <span className="mt-2 flex-none text-[rgba(21,21,21,.44)]" aria-hidden>
+            {isPhysical ? <MapPin className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            {isPhysical ? (
+              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} compact />
+            ) : (
+              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} />
+            )}
+          </div>
+          {controls}
+        </div>
+        {error && <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>}
+      </div>
+    );
+  }
   if (bare) {
     return (
       <div data-testid="location-row-bare">
@@ -380,7 +423,7 @@ function LocationRow({
   );
 }
 
-function PhysicalInput({ row, disabled, onPatch }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void }) {
+function PhysicalInput({ row, disabled, onPatch, compact = false }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; compact?: boolean }) {
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -389,10 +432,18 @@ function PhysicalInput({ row, disabled, onPatch }: { row: EventLocationValue; di
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [lookupFailed, setLookupFailed] = useState(false);
   const t = useEventT(NS);
+  /*
+   * Search only once the person has TYPED here. Opening an event that already
+   * has a saved address used to run the lookup on mount and open the list
+   * unasked, so the window showed the address twice: once in the field and
+   * again as the one suggestion under it. Picking a suggestion clears it too,
+   * so the picked address does not reopen its own list.
+   */
+  const typed = useRef(false);
 
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
-    if (row.address.trim() && isGoogleMapsConfigured()) {
+    if (typed.current && row.address.trim() && isGoogleMapsConfigured()) {
       debounce.current = setTimeout(async () => {
         setLoading(true);
         try {
@@ -442,6 +493,7 @@ function PhysicalInput({ row, disabled, onPatch }: { row: EventLocationValue; di
       if (d) onPatch({ address: placeAddress(d), latitude: d.geometry.location.lat, longitude: d.geometry.location.lng });
       else onPatch({ address: s.description, latitude: null, longitude: null });
     } catch { onPatch({ address: s.description, latitude: null, longitude: null }); }
+    typed.current = false;
     setOpen(false);
   };
 
@@ -450,11 +502,15 @@ function PhysicalInput({ row, disabled, onPatch }: { row: EventLocationValue; di
       <Input type="text" value={row.address} disabled={disabled}
         placeholder={t("searchPlacePlaceholder")}
         // Any hand-edit drops the pin — it's only valid for the picked address.
-        onChange={(e) => onPatch({ address: e.target.value, latitude: null, longitude: null })}
+        onChange={(e) => { typed.current = true; onPatch({ address: e.target.value, latitude: null, longitude: null }); }}
         className="w-full pr-8 h-8 rounded-none border-0 bg-transparent px-0 text-[14px] focus:border-0 focus:ring-0" />
       {loading && <div className="absolute right-3 top-1/2 -translate-y-1/2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-zinc-400" /></div>}
       {row.latitude != null && row.longitude != null && (
-        <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><MapPin className="h-3 w-3" /> {t("pinnedOnMap")}</span>
+        compact ? (
+          <span className="-mt-0.5 mb-1 block text-[12px] text-[rgba(21,21,21,.44)]">{t("pinnedOnMap")}</span>
+        ) : (
+          <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><MapPin className="h-3 w-3" /> {t("pinnedOnMap")}</span>
+        )
       )}
       {/*
         * The suggestion list sits IN FLOW, not absolutely positioned.

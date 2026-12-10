@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "../ui/button";
 import { SharedModalShell } from "../ui/modal-shell";
+import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 import { useEventT } from "../i18n";
 import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEventImage } from "../config";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
@@ -92,13 +92,14 @@ export function EventImagesDialog({
             type="button"
             disabled={saving}
             onClick={() => onOpenChange(false)}
-            className="px-4 py-2 text-[13px] font-medium text-zinc-600 rounded-lg hover:bg-zinc-100 cursor-pointer"
+            className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
           >
             {tButtons("cancel")}
           </button>
-          <Button type="button" disabled={saving || uploading || rules === undefined} onClick={() => { void save(); }}>
+          <button type="button" disabled={saving || uploading || rules === undefined} onClick={() => { void save(); }}
+            className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}>
             {saving ? tButtons("saving") : tButtons("save")}
-          </Button>
+          </button>
         </div>
       }
     >

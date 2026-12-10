@@ -12,6 +12,7 @@ import { useGuestSuggestions } from "./useGuestSuggestions";
 import { apiBase } from "../helpers";
 import { tierHasForm } from "../tierFacts";
 import { UserPlus } from "lucide-react";
+import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../../ui/modal-heading";
 
 interface Props {
     event: any;
@@ -244,13 +245,13 @@ export function AddAttendeesModal({
                     <div className="flex items-center justify-between gap-3">
                         <button
                             onClick={() => { finished.current = false; setAdded(null); setNotAdded([]); setAlreadyIn(0); }}
-                            className="px-4 py-2.5 text-[13px] rounded-lg cursor-pointer bg-zinc-100 text-zinc-900 hover:bg-zinc-200"
+                            className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
                         >
                             {tx("addMore")}
                         </button>
                         <button
                             onClick={onClose}
-                            className="px-5 py-2.5 text-[13px] font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
+                            className={MODAL_BUTTON_PRIMARY} style={MODAL_BUTTON_PRIMARY_STYLE}
                         >
                             {tx("done")}
                         </button>
