@@ -78,6 +78,12 @@ export interface EventManageHeaderProps {
    * viewer and what the page enforces; when present it replaces the card.
    */
   accessGrid?: ManageAccessInput | null;
+  /**
+   * The page draws the grid at the top of its Overview tab (EventManagePage
+   * does, since 10 Dec 2026): the header then draws neither the grid nor the
+   * card it replaces, and stays who owns it, when and where.
+   */
+  accessGridOnOverview?: boolean;
   /** Opens the Communities tab from the grid's "Listed on" count. */
   onOpenListings?: () => void;
   /**
@@ -172,6 +178,7 @@ export function EventManageHeader({
   meta,
   access,
   accessGrid,
+  accessGridOnOverview,
   onOpenListings,
   state,
   onBack,
@@ -339,7 +346,7 @@ export function EventManageHeader({
         )}
       </div>
 
-      {accessGrid ? <ManageAccessGrid {...accessGrid} onOpenListings={onOpenListings} className="mt-5 md:mt-6" /> : null}
+      {accessGrid && !accessGridOnOverview ? <ManageAccessGrid {...accessGrid} onOpenListings={onOpenListings} className="mt-5 md:mt-6" /> : null}
     </div>
   );
 }

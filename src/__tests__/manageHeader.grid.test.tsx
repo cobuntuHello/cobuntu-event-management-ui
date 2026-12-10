@@ -151,6 +151,21 @@ describe("EventManageHeader with the grid", () => {
     expect(screen.queryByTestId("header-access")).toBeNull();
   });
 
+  it("leaves the grid out when the page draws it on the Overview, and draws no Your access card either", () => {
+    render(
+      <EventManageHeader
+        {...props}
+        state="ended"
+        relationship="You manage this as a community leader"
+        accessGridOnOverview
+        accessGrid={{ kind: "event", role: "cohost", owner: { kind: "community", name: "FSC" }, canEdit: false, ended: true, listings: [{ name: "FSC" }] }}
+      />,
+    );
+    expect(screen.queryByTestId("manage-access")).toBeNull();
+    expect(screen.queryByTestId("header-access")).toBeNull();
+    expect(screen.getByTestId("header-state").textContent).toBe("Ended");
+  });
+
   it("wears no community's colour", () => {
     const src = readFileSync(resolve(__dirname, "../page/EventManageHeader.tsx"), "utf8");
     expect(src).not.toMatch(/--brand-color/);
@@ -165,6 +180,10 @@ describe("the page wiring", () => {
   });
   it("the Listed on count opens the Communities tab when the viewer has it", () => {
     expect(page).toContain('allowed.includes("communities") ? () => onViewChange("communities") : undefined');
+  });
+  it("draws the grid at the top of the Overview tab, not in the header", () => {
+    expect(page).toContain("accessGridOnOverview\n");
+    expect(page).toMatch(/active === "overview" && accessGrid \? \([\s\S]*?<ManageAccessGrid \{\.\.\.accessGrid\} onOpenListings=\{openListings\} \/>\s*\{content\}/);
   });
   it("fills the chip over the title from the event", () => {
     expect(page).toContain("state={headerProps.state ?? eventManageState(event)}");

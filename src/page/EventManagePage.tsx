@@ -16,6 +16,7 @@ import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { getEventManagementConfig } from "../config";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
+import { ManageAccessGrid } from "@cobuntu/management-ui-shared";
 import { eventManageAccess, eventManageState } from "./manageAccess";
 import { eventHeaderMeta } from "./headerMeta";
 import { ManageAccessProvider } from "../lib/manageAccess";
@@ -412,6 +413,30 @@ export function EventManagePage({
   const staff = headerProps?.viewer ? headerProps.viewer.isSupport === true : !!forceModerator;
   const effectiveCanEdit = canEdit && (!hasEnded || staff);
 
+  /*
+   * The access grid (You / You can / Listed on), filled in here from the event
+   * so the apps need not compute it. It reads `effectiveCanEdit`, the same
+   * truth the views enforce, so it never promises an edit the page refuses.
+   * An app passes `viewer` in headerProps so leaders are recognised; without it
+   * the grid still knows the creator and co-hosts.
+   *
+   * It sits at the top of the OVERVIEW tab, not in the header (10 Dec 2026):
+   * the header says who owns it, when and where; what the viewer may do with
+   * it is part of the overview of the thing, beside its figures. Only with the
+   * package's own header: a custom `header` slot keeps its standalone notice.
+   */
+  const accessGrid = headerProps && !header
+    ? (headerProps.accessGrid !== undefined
+        ? headerProps.accessGrid
+        : eventManageAccess(event, {
+            viewer: headerProps.viewer ?? (viewerUserId ? { viewerUserId, communityTag } : null),
+            forceModerator,
+            canEdit: effectiveCanEdit,
+            ended: hasEnded,
+          }))
+    : null;
+  const openListings = headerProps?.onOpenListings ?? (allowed.includes("communities") ? () => onViewChange("communities") : undefined);
+
   return (
     /*
      * The nav sits OUTSIDE the provider's read-only effect on purpose: moving
@@ -436,31 +461,21 @@ export function EventManagePage({
     >
       <div>
         {/*
-          * The shared header carries the event's state, its when and where,
-          * and the access grid (You / You can / Listed on), all filled in here
-          * from the event so the apps need not compute them. The grid reads
-          * `effectiveCanEdit`, the same truth the views enforce, so it never
-          * promises an edit the page refuses. An app passes `viewer` in
-          * headerProps so leaders are recognised; without it the grid still
-          * knows the creator and co-hosts. A custom `header` slot knows none
-          * of this, so it still gets the standalone notice.
+          * The shared header carries the event's state, owner, when and where,
+          * filled in here from the event so the apps need not compute them.
+          * It is handed the access grid only so it knows not to draw the
+          * Your access card the grid replaces; the grid itself is drawn on the
+          * Overview tab, below. A custom `header` slot knows none of this, so
+          * it still gets the standalone notice.
           */}
         {header ?? (headerProps ? (
           <EventManageHeader
             {...headerProps}
             meta={headerProps.meta ?? eventHeaderMeta(event)}
             state={headerProps.state ?? eventManageState(event)}
-            accessGrid={
-              headerProps.accessGrid !== undefined
-                ? headerProps.accessGrid
-                : eventManageAccess(event, {
-                    viewer: headerProps.viewer ?? (viewerUserId ? { viewerUserId, communityTag } : null),
-                    forceModerator,
-                    canEdit: effectiveCanEdit,
-                    ended: hasEnded,
-                  })
-            }
-            onOpenListings={headerProps.onOpenListings ?? (allowed.includes("communities") ? () => onViewChange("communities") : undefined)}
+            accessGrid={accessGrid}
+            accessGridOnOverview
+            onOpenListings={openListings}
             access={
               headerProps.access !== undefined
                 ? headerProps.access
@@ -484,7 +499,14 @@ export function EventManagePage({
           renderShareQr={renderShareQr}
         />
         <SectionsNav communityTag={communityTag} activeView={active} onViewChange={onViewChange} visibleViews={allowed} lockedViews={lockedViews} />
-        <ViewTransition viewKey={active}>{content}</ViewTransition>
+        <ViewTransition viewKey={active}>
+          {active === "overview" && accessGrid ? (
+            <div className="flex flex-col gap-5">
+              <ManageAccessGrid {...accessGrid} onOpenListings={openListings} />
+              {content}
+            </div>
+          ) : content}
+        </ViewTransition>
       </div>
     </ManageAccessProvider>
   );
