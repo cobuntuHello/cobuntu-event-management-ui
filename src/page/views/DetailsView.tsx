@@ -87,7 +87,7 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
   const canEdit = useCan("details");
   const canCurate = useCanCurate();
   const canPrice = useCan("pricing");
-  const setModal: typeof setModalState = (v) => {
+  const setModal = (v: EventModal) => {
     // Every modal here edits a field, so all stay shut when read-only (T-370).
     // Share and duplicate moved to the actions bar above the tabs. The name,
     // tags and category stay open after the event ends (useCanCurate).
