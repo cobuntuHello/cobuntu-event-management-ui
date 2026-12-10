@@ -179,6 +179,14 @@ export const OVERVIEW_MESSAGES_EN = {
         peopleRemovedBody: "They're told the event is cancelled and would need to register again.",
         hiddenEverywhere: "No one can find or buy it until you publish it again.",
       },
+      categoryEditModal: {
+        updated: "Category updated",
+        failed: "Failed to update the category",
+        title: "Edit category",
+        subtitle: "Choose where this event belongs so people can find it. Your community's admins decide the list.",
+        subCategory: "Sub-category",
+        optional: "Optional",
+      },
       tagsEditModal: {
         updated: "Tags updated",
         failed: "Failed to update tags",
@@ -320,6 +328,8 @@ export const OVERVIEW_MESSAGES_EN = {
         ended: "Ended",
         tags: "Tags",
         addTags: "Add tags...",
+        category: "Category",
+        addCategory: "Choose a category",
         eventEnded: "Event has ended",
         eventPublished: "Event is published",
         notPublishedYet: "Not published yet",

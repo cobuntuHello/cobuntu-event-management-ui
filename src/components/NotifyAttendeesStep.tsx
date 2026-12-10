@@ -46,7 +46,12 @@ const EMAIL_WIDTH = 600;
  * hear about. `save(body)` resolves "saved" (nothing to ask, already saved) or
  * "asked" (the step is showing: render `pending`, then call `confirm`).
  */
-export function useSaveWithNotify(communityTag: string, eventId: string) {
+/*
+ * `ended`: the event is over. A rename then is tidying (Dec 2026: name and
+ * the like stay editable after the end), not news for the people who came,
+ * so it saves without asking whether to email them.
+ */
+export function useSaveWithNotify(communityTag: string, eventId: string, opts: { ended?: boolean } = {}) {
   const updateEvent = useUpdateEvent();
   const { apiBaseUrl } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
@@ -67,14 +72,14 @@ export function useSaveWithNotify(communityTag: string, eventId: string) {
   }, [apiBaseUrl, communityTag, eventId, jsonHeaders]);
 
   const save = React.useCallback(async (body: Record<string, unknown>): Promise<"saved" | "asked"> => {
-    const preview = await fetchPreview(body);
+    const preview = opts.ended ? null : await fetchPreview(body);
     if (preview && preview.changedFields.length > 0 && preview.recipients.total > 0) {
       setPending({ body, preview });
       return "asked";
     }
     await updateEvent(communityTag, eventId, body);
     return "saved";
-  }, [fetchPreview, updateEvent, communityTag, eventId]);
+  }, [fetchPreview, updateEvent, communityTag, eventId, opts.ended]);
 
   /** Save the pending edit, emailing the attendees when `notify` is true. */
   const confirm = React.useCallback(async (notify: boolean) => {

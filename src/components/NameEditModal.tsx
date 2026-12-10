@@ -19,7 +19,9 @@ export function NameEditModal({ event, communityTag, onClose, onSaved, showToast
   const t = useEventT("eventsUi.manageUi.nameEditModal");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
   const tn = useEventT("eventsUi.manageUi.notifyAttendees");
-  const flow = useSaveWithNotify(communityTag, event.id);
+  // An ended event's rename is tidying: no "tell your attendees?" step.
+  const ended = !!event?.endDate && new Date(event.endDate).getTime() < Date.now();
+  const flow = useSaveWithNotify(communityTag, event.id, { ended });
   const [name, setName] = useState(event.name || "");
   const [saving, setSaving] = useState(false);
 
