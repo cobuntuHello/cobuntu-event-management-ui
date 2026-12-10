@@ -5,6 +5,8 @@ import { ManageOwnerLine } from "./ManageOwnerLine";
 import type { ManageOwner } from "./manageOwner";
 import type { HeaderMeta } from "./headerMeta";
 import { useEventT } from "../create-wizard/i18n";
+import { ManageAccessGrid, type ManageAccessInput } from "@cobuntu/management-ui-shared";
+import type { ManageViewer } from "./manageOwner";
 
 /**
  * The manage page's header — breadcrumbs, identity, Back and Preview.
@@ -30,6 +32,13 @@ import { useEventT } from "../create-wizard/i18n";
  * relationship ("You manage this as a co-host"), or why it is read-only
  * ("This event ended"). It replaced both the relationship text on the owner
  * line and the read-only banner that sat under the header.
+ *
+ * Then the /manage header redesign (Dec 2026): /manage is the EVENT, listed in
+ * any number of communities, so it wears none of them. The tile is neutral, not
+ * the community's colour; the state and the kind sit over a large title; when
+ * and where join the owner line; and the "Your access" card became the grid
+ * under it (You / You can / Listed on, ManageAccessGrid from the shared
+ * package), which EventManagePage fills from the event and the viewer.
  */
 
 export interface EventManageHeaderProps {
@@ -64,6 +73,21 @@ export interface EventManageHeaderProps {
    * is one. EventManagePage passes the read-only explanation here.
    */
   access?: { title?: string | null; body: string } | null;
+  /**
+   * The grid's three answers. EventManagePage fills it from the event, the
+   * viewer and what the page enforces; when present it replaces the card.
+   */
+  accessGrid?: ManageAccessInput | null;
+  /** Opens the Communities tab from the grid's "Listed on" count. */
+  onOpenListings?: () => void;
+  /**
+   * Who is looking, so EventManagePage can tell which role they hold. The same
+   * object the app gives eventManageRelationship. The header itself never
+   * reads it.
+   */
+  viewer?: ManageViewer | null;
+  /** The chip over the title. EventManagePage fills it from the event. */
+  state?: "ended" | "live" | "draft" | null;
   onBack: () => void;
   backLabel: string;
   onPreview: () => void;
@@ -111,18 +135,23 @@ const ShieldIcon = () => (
 );
 
 const HEADER_CSS = `
-.emui-hd-badge{width:48px;height:48px;border-radius:15px;background:var(--brand-color,#cc8450);color:var(--brand-contrast,#fff);box-shadow:0 4px 0 color-mix(in srgb,var(--brand-color,#cc8450) 70%,#000);transform:rotate(-6deg);display:flex;align-items:center;justify-content:center;flex:none}
-@media (min-width:768px){.emui-hd-badge{width:60px;height:60px;border-radius:19px;box-shadow:0 5px 0 color-mix(in srgb,var(--brand-color,#cc8450) 70%,#000)}}
-.emui-hd-card{background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px}
-.emui-hd-wash{background:color-mix(in srgb,var(--brand-color,#cc8450) 10%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
-.emui-hd-lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a6a52}
+.emui-hd-badge{width:56px;height:56px;border-radius:18px;background:#27272a;color:#fff;box-shadow:0 5px 0 #09090b;transform:rotate(-6deg);display:flex;align-items:center;justify-content:center;flex:none}
+@media (min-width:768px){.emui-hd-badge{width:76px;height:76px;border-radius:24px;box-shadow:0 6px 0 #09090b}.emui-hd-badge svg{width:30px;height:30px}}
+.emui-hd-state{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border:1px solid #d4d4d8;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#52525b}
+.emui-hd-kind{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#71717a}
+.emui-hd-title{margin:10px 0 0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
+@media (min-width:768px){.emui-hd-title{font-size:56px;margin-top:12px}}
+.emui-hd-ico{color:#71717a}
+.emui-hd-card{background:#fff;border:2px solid #ececec;border-bottom-width:4px;border-radius:18px}
+.emui-hd-wash{background:#f4f4f5;color:#52525b}
+.emui-hd-lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#71717a}
 /* Unlayered: beats any Tailwind v4 utility (those live in @layer), so never switch a
    .emui-hd-btn on or off with width classes; draw one button that fits every width. */
-.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
-.emui-hd-btn:hover{border-color:var(--brand-color,#cc8450)}
+.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #ececec;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+.emui-hd-btn:hover{border-color:#a1a1aa}
 .emui-hd-btn:active{transform:translateY(2px)}
-.emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #efe6dd;background:#fff;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000);cursor:pointer}
-.emui-hd-chip:hover{border-color:var(--brand-color,#cc8450)}
+.emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #ececec;background:#fff;font-size:12.5px;font-weight:600;color:#3f3f46;cursor:pointer}
+.emui-hd-chip:hover{border-color:#a1a1aa}
 `;
 
 export function EventManageHeader({
@@ -133,6 +162,9 @@ export function EventManageHeader({
   subtitle,
   meta,
   access,
+  accessGrid,
+  onOpenListings,
+  state,
   onBack,
   backLabel,
   onPreview,
@@ -190,22 +222,28 @@ export function EventManageHeader({
 
       <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-4 md:gap-5">
-          <span className="emui-hd-badge mt-1" aria-hidden><CalendarIcon /></span>
+          <span className="emui-hd-badge mt-1 md:mt-2" aria-hidden><CalendarIcon /></span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[24px] font-semibold leading-tight text-zinc-900 md:text-[30px]">{title}</h1>
-            <ManageOwnerLine owner={owner} relationship={ownership} className="mt-2" />
-            {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
+            <div className="flex items-center gap-2.5">
+              {state ? <span className="emui-hd-state" data-testid="header-state">{t("state", { state })}</span> : null}
+              <span className="emui-hd-kind">{t("kind")}</span>
+            </div>
+            <h1 className="emui-hd-title">{title}</h1>
+            {/* The owner, then when and where: one line on a desktop, stacked on a phone. */}
+            <div className="mt-3 flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
+            <ManageOwnerLine owner={owner} relationship={ownership} />
+            {(meta?.when || first) && (owner ? <span aria-hidden className="hidden text-zinc-300 md:inline">|</span> : null)}
             {(meta?.when || first) && (
-              <div className="mt-2.5 flex flex-col gap-2 text-[14px] text-zinc-700 md:flex-row md:flex-wrap md:items-center md:gap-x-5">
+              <div className="flex flex-col gap-2 text-[14px] text-zinc-700 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
                 {meta?.when && (
                   <span className="inline-flex items-center gap-2" data-testid="header-when">
-                    <span className="text-[#8a6a52]"><ClockIcon /></span>
+                    <span className="emui-hd-ico"><ClockIcon /></span>
                     {meta.when}
                   </span>
                 )}
                 {first && (
                   <span className="inline-flex min-w-0 flex-wrap items-center gap-2" data-testid="header-where">
-                    <span className="text-[#8a6a52]">{first.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
+                    <span className="emui-hd-ico">{first.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
                     <span className="min-w-0">{placeLabel(first)}</span>
                     {places.length > 1 && (
                       <button
@@ -223,11 +261,13 @@ export function EventManageHeader({
                 )}
               </div>
             )}
+            </div>
+            {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
             {places.length > 1 && placesOpen && (
               <ul id={placesId} className="emui-hd-card mt-3 flex list-none flex-col gap-2 p-3 text-[14px] text-zinc-700">
                 {places.map((p, i) => (
                   <li key={i} className="flex items-center gap-2">
-                    <span className="text-[#8a6a52]">{p.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
+                    <span className="emui-hd-ico">{p.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
                     {placeLabel(p)}
                   </li>
                 ))}
@@ -236,7 +276,7 @@ export function EventManageHeader({
           </div>
         </div>
 
-        {card && (
+        {!accessGrid && card && (
           <aside className="emui-hd-card flex items-start gap-3 px-4 py-3.5 md:w-[340px] md:shrink-0" data-testid="header-access">
             <span className="emui-hd-wash flex h-9 w-9 flex-none items-center justify-center rounded-[11px]" aria-hidden><ShieldIcon /></span>
             <div className="min-w-0">
@@ -261,6 +301,8 @@ export function EventManageHeader({
           </div>
         )}
       </div>
+
+      {accessGrid ? <ManageAccessGrid {...accessGrid} onOpenListings={onOpenListings} className="mt-5 md:mt-6" /> : null}
     </div>
   );
 }

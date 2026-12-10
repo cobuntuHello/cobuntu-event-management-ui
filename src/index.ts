@@ -294,6 +294,12 @@ export {
   type ManageRelationship,
   type ManageViewer,
 } from "./page/manageOwner";
+/*
+ * The access grid's three answers for an event (You / You can / Listed on),
+ * for an app that draws its own header around the shared ManageAccessGrid,
+ * as the admin does. EventManageHeader fills it by itself.
+ */
+export { eventManageAccess, eventManageState, type EventManageAccessOptions } from "./page/manageAccess";
 
 /**
  * Agenda item duration.
