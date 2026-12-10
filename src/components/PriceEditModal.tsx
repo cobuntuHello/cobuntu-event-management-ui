@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BellRing, ClipboardList, Copy, Plus, Ticket, Wallet, X } from "lucide-react";
 import { MemberPricingScopeContext, type MemberPricingScope } from "./MemberPricingSection";
@@ -54,7 +54,7 @@ import { useEventT } from "../create-wizard/i18n";
 import { TierEditView } from "./PriceEditModal/TierEditView";
 import { ItemMemberPricingContext } from "./PriceEditModal/TierMemberPricesSection";
 import { flatOffOverPriceError, ownRowsFirstError, ITEM_MEMBER_PRICES_NS, type ItemMemberPrice } from "./itemMemberPricing";
-import { DeleteTicketButton, DeleteTicketConfirm, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
+import { DeleteTicketButton, DeleteTicketConfirm, DeleteTicketReason, deleteBlockReason } from "./PriceEditModal/DeleteTicket";
 import { typedPriceFromStored, vatRateFor } from "./PriceEditModal/vat";
 import { StepView } from "./PriceEditModal/StepView";
 import { FooterSlotContext, PendingCommitContext, type PendingCommit } from "./PriceEditModal/footer-slot";
@@ -1281,6 +1281,7 @@ export function PriceEditModal({
   // asks in the footer first. The question belongs to one ticket, so it is
   // dropped whenever the editor moves to another ticket or step.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteReasonId = useId();
   useEffect(() => { setConfirmingDelete(false); }, [activeTier, activeStep, eventFormView]);
   const deleteReason = deleteBlockReason(activeDraft, visible.length);
   const deleteActiveTier = () => {
@@ -1303,27 +1304,33 @@ export function PriceEditModal({
   const v2Footer = deleteQuestion ? (
     <div className="flex items-center gap-2">{deleteQuestion}</div>
   ) : (
-    <div className="flex items-center gap-1">
-      {activeDraft?.id && (
-        <button type="button" className="cw2-gbtn" onClick={duplicateActiveTier}><Copy size={16} />{tx("duplicate")}</button>
-      )}
-      <DeleteTicketButton v2 reason={deleteReason} onAsk={() => setConfirmingDelete(true)} />
-      <span className="flex-1" />
-      <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
-        {saving ? tx("saving") : tx("save")}
-      </button>
+    // Every footer button sits on the right; the reason Delete is off reads
+    // on its own line above them, never squeezed in between.
+    <div>
+      <DeleteTicketReason id={deleteReasonId} reason={deleteReason} />
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        <DeleteTicketButton v2 reason={deleteReason} reasonId={deleteReasonId} onAsk={() => setConfirmingDelete(true)} />
+        {activeDraft?.id && (
+          <button type="button" className="cw2-gbtn" onClick={duplicateActiveTier}><Copy size={16} />{tx("duplicate")}</button>
+        )}
+        <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
+          {saving ? tx("saving") : tx("save")}
+        </button>
+      </div>
     </div>
   );
   const Shell = v2Shell ? SharedModalShell : ModalShell;
   const formFooter = (
-    <div className="flex items-center gap-2">
+    <div>
+      <p className="m-0 mb-2.5 text-right text-xs text-zinc-500">{tx("v2FormFoot")}</p>
+      <div className="flex items-center justify-end gap-2">
       {!openEventForm && (
         <button type="button" className="cw2-gbtn" onClick={closeEventFormView}>{tx("back")}</button>
       )}
-      <span className="flex-1 text-xs text-zinc-500">{tx("v2FormFoot")}</span>
       <button type="button" className="cw2-pribtn" onClick={onSaveClicked} disabled={saving || loading || memberPricingPending}>
         {saving ? tx("saving") : tx("save")}
       </button>
+      </div>
     </div>
   );
   const shellProps = v2Form
@@ -1585,7 +1592,12 @@ export function PriceEditModal({
       {!v2Shell && deleteQuestion && (
         <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">{deleteQuestion}</div>
       )}
-      {!v2Shell && !deleteQuestion && <div className="shrink-0 flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100">
+      {/* Every footer button is right-aligned (Delete, Duplicate, Cancel,
+          Save); the reason a disabled Delete can't run reads on its own line
+          above them, so the row never crams text between buttons. */}
+      {!v2Shell && !deleteQuestion && <div className="shrink-0 mt-4 pt-4 border-t border-zinc-100">
+        {activeDraft && !eventFormView && !activeStep && <DeleteTicketReason id={deleteReasonId} reason={deleteReason} />}
+        <div className="flex flex-wrap items-center justify-end gap-2">
         {eventFormView || (activeDraft && activeStep) ? (
           // Drill-in sub-step (Sales window / Registration form): Back is
           // right-aligned beside Save (rendered below, after the slot), so the
@@ -1593,17 +1605,11 @@ export function PriceEditModal({
           null
         ) : activeDraft ? (
           <>
-            <button
-              type="button"
-              onClick={() => (openedDirect ? onClose() : setActiveTier(null))}
-              className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
-            >
-              {openedDirect ? tx("cancel") : tx("back")}
-            </button>
             {/* Delete is ALWAYS shown (no hiding features without
-                explanation). When it can't run it is disabled with its reason
-                beside it (T-457): a ticket with sales, or the last ticket. */}
-            <DeleteTicketButton v2={false} reason={deleteReason} onAsk={() => setConfirmingDelete(true)} />
+                explanation). When it can't run it is disabled and its reason
+                reads above the buttons (T-457): a ticket with sales, or the
+                last ticket. */}
+            <DeleteTicketButton v2={false} reason={deleteReason} reasonId={deleteReasonId} onAsk={() => setConfirmingDelete(true)} />
             {activeDraft.id && (
               <button
                 type="button"
@@ -1616,6 +1622,13 @@ export function PriceEditModal({
                 {tx("duplicate")}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => (openedDirect ? onClose() : setActiveTier(null))}
+              className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}
+            >
+              {openedDirect ? tx("cancel") : tx("back")}
+            </button>
           </>
         ) : (
           <button
@@ -1626,7 +1639,6 @@ export function PriceEditModal({
             {tx("cancel")}
           </button>
         )}
-        <div className="flex-1" />
         {/* Per-step action slot. Steps with their own primary actions
             (e.g. the form builder's "+ Question" / "+ Page break") portal
             their buttons in here so the footer is the modal's single
@@ -1668,6 +1680,7 @@ export function PriceEditModal({
         >
           {saving ? tx("saving") : tx("save")}
         </button>
+        </div>
       </div>}
       </div>
       </PendingCommitContext.Provider>

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { WizardMotionStyles } from "@cobuntu/management-ui-shared";
 import { useEventT } from "../../create-wizard/i18n";
 import { isTierLocked } from "./helpers";
+import { MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../../ui/modal-heading";
 import type { DraftTier } from "./types";
 
 /**
@@ -15,7 +16,7 @@ import type { DraftTier } from "./types";
  *  - the last ticket cannot go (an event always sells or registers through
  *    at least one), and
  *  - a ticket with sales cannot go (real buyers hold it; refund them first).
- * Delete is then disabled with its reason beside it. It used to stay enabled
+ * Delete is then disabled with its reason on a line above the footer buttons. It used to stay enabled
  * and answer a press with a toast, so the host only learned it was not allowed
  * after trying.
  *
@@ -47,42 +48,61 @@ export function WizardFocusStyles() {
   return <style>{FOCUS_CSS}</style>;
 }
 
+/**
+ * The disabled Delete's reason, on its own line above the footer buttons.
+ * Beside the button it squeezed the row into five things at once (Cancel,
+ * Delete, two lines of reason, Duplicate, Save); every footer now keeps only
+ * buttons, right-aligned, and the reason reads above them.
+ */
+export function DeleteTicketReason({ id, reason }: { id: string; reason: "hasSales" | "lastTicket" | null }) {
+  const tx = useEventT("eventsUi.manageUi.priceEditModal");
+  const why = reason === "hasSales" ? tx("deleteHasSales") : reason === "lastTicket" ? tx("deleteLastTicket") : null;
+  if (!why) return null;
+  return (
+    <p id={id} className="m-0 mb-2.5 text-right text-[12px] leading-snug text-zinc-500" data-testid="delete-ticket-reason">
+      {why}
+    </p>
+  );
+}
+
 export function DeleteTicketButton({
   reason,
   onAsk,
   v2,
+  reasonId,
 }: {
   reason: "hasSales" | "lastTicket" | null;
   onAsk: () => void;
-  /** The playful wizard look; the manage page keeps its zinc footer. */
+  /** The playful wizard look; the manage page uses the standard muted button. */
   v2: boolean;
+  /**
+   * The id of a DeleteTicketReason the footer renders above its buttons.
+   * Without one the reason is drawn here, beside the button (standalone use).
+   */
+  reasonId?: string;
 }) {
-  const tx = useEventT("eventsUi.manageUi.priceEditModal");
-  const whyId = React.useId();
+  const ownId = React.useId();
+  const whyId = reasonId ?? ownId;
   const blocked = reason != null;
-  const why = reason === "hasSales" ? tx("deleteHasSales") : reason === "lastTicket" ? tx("deleteLastTicket") : null;
+  const tx = useEventT("eventsUi.manageUi.priceEditModal");
   return (
     <>
       <WizardFocusStyles />
       <button
         type="button"
-        className={v2 ? "cw2-gbtn emui-wfocus" : "emui-wfocus inline-flex h-11 items-center gap-2 rounded-lg px-3.5 text-[13px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"}
+        className={v2 ? "cw2-gbtn emui-wfocus" : `emui-wfocus ${MODAL_BUTTON_SECONDARY} text-red-700`}
         data-danger={blocked ? undefined : ""}
         data-testid="delete-ticket"
         disabled={blocked}
         aria-disabled={blocked || undefined}
         aria-describedby={blocked ? whyId : undefined}
         onClick={blocked ? undefined : onAsk}
-        style={blocked ? { color: "#c4c4c8", cursor: "not-allowed", background: "transparent" } : undefined}
+        style={v2 ? (blocked ? { color: "#c4c4c8", cursor: "not-allowed", background: "transparent" } : undefined) : MODAL_BUTTON_SECONDARY_STYLE}
       >
-        <Trash2 size={16} aria-hidden />
+        <Trash2 size={15} aria-hidden />
         {tx("delete")}
       </button>
-      {why && (
-        <span id={whyId} className="min-w-0 text-[13px] text-zinc-500" data-testid="delete-ticket-reason">
-          {why}
-        </span>
-      )}
+      {!reasonId && <DeleteTicketReason id={whyId} reason={reason} />}
     </>
   );
 }
