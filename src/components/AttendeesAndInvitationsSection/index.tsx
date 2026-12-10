@@ -23,6 +23,14 @@ import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
 import { formatShortDate } from "../../page/helpers";
+import {
+  ActiveFilterChips, AnswerTag, GroupHeader, NoFilterMatches, PeopleFilterToolbar, ShownCount, usePeopleFilters,
+  type PeopleFilterConfig,
+} from "../peopleFilters/PeopleFilters";
+import {
+  activeCount, answerColumns, answerValues, applyFilters, groupPeople, NO_FILTERS, questionsOf, sortPeople,
+  type GroupKey, type Person, type SortKey,
+} from "../peopleFilters/engine";
 
 interface Props {
   event: any;
@@ -190,6 +198,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // Client-side filter over the sub-list on screen (name, @handle, email).
   // The email left the row in the redesign; searching still finds it.
   const [query, setQuery] = useState("");
+  // Filter, sort and group (option A, approved 10 Dec): over the attendance
+  // lists only (Registered, Pending, Rejected, Cancelled), client-side, since
+  // the event read already carries every attendee with their form answers.
+  const tf = useEventT("eventsUi.manageUi.peopleFilters");
+  const pf = usePeopleFilters();
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(""), 2500); }
 
@@ -441,9 +454,12 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   }
 
   /** The attendee list as Excel or CSV (T-397, attendeeExport.ts). */
+  // What Export writes: everyone, or, once a filter is on, the list as filtered
+  // and searched on screen (set below, after the filters run).
+  let exportSource: any[] = attendees;
   function exportAttendees(format: ExportFormat) {
     const table = attendeeExportTable({
-      attendees,
+      attendees: exportSource,
       eventName: event?.name || event?.title || "",
       eventCurrency: currency,
       isPaid,
@@ -572,6 +588,70 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     },
   };
   const current = lists[tab];
+
+  /*
+   * FILTER, SORT, GROUP. Each attendee becomes a Person once, so the engine
+   * never reads the row's own shape. How they got their place, from what the
+   * row already says: a host's gift, a host's add, a place someone else bought
+   * for them (a companion), or their own sign-up.
+   */
+  const filterable = tab === "approved" || tab === "pending" || tab === "rejected" || tab === "cancelled";
+  const howOf = (a: any): string => (a.giftedBy ? "gift" : a.addedBy ? "added" : a.companion ? "companion" : "self");
+  const toPerson = (a: any): Person<any> => {
+    const sale = findSaleForAttendee(a);
+    const tierId: string | null = a.tier?.id ?? a.tierId ?? null;
+    return {
+      key: String(a.id),
+      name: String(a.name || a.user?.name || a.email || ""),
+      option: tierId ? { id: tierId, name: String(a.tier?.name ?? "") } : null,
+      how: howOf(a),
+      paid: sale ? { minor: sale.grossAmount, currency: sale.currency } : null,
+      at: a.registeredAt ?? a.createdAt ?? null,
+      answers: a.formAnswers && Array.isArray(a.formAnswers.fields) ? a.formAnswers : null,
+      item: a,
+    };
+  };
+  const words = { yes: tf("yes"), no: tf("no") };
+  const people: Person<any>[] = filterable ? current.shown.map(toPerson) : [];
+  const allPeople: Person<any>[] = filterable ? attendees.map(toPerson) : [];
+  const tierOrder: Array<{ id: string; name: string }> = (event?.tiers || [])
+    .filter((t: any) => t?.id)
+    .map((t: any) => ({ id: String(t.id), name: String(t.name ?? "") }));
+  // A ticket an attendee holds that the event no longer lists still gets a row.
+  for (const p of allPeople) if (p.option && !tierOrder.some((o) => o.id === p.option!.id)) tierOrder.push(p.option);
+  const howKeys = ["self", "added", "gift", "companion"].filter((k) => allPeople.some((p) => p.how === k));
+  const howLabel: Record<string, string> = { self: tf("howSelf"), added: tf("howAdded"), gift: tf("howGift"), companion: tf("howCompanion") };
+  const filterCfg: PeopleFilterConfig = {
+    t: tf,
+    noun: "attendees",
+    optionWord: "ticket",
+    // One ticket is nothing to choose between.
+    options: tierOrder.length > 1 ? tierOrder : [],
+    how: howKeys.length > 1 ? howKeys.map((k) => ({ key: k, label: howLabel[k] })) : undefined,
+    dateWord: "registered",
+    showPaid: isPaid,
+    zeroAmount: `${SYMBOLS[currency] || currency} 0.00`, // zero is an amount, never "free"
+    sorts: (["newest", "oldest", "name", ...(isPaid ? ["paid"] : [])] as SortKey[]),
+    groups: ([
+      "none",
+      ...(tierOrder.length > 1 ? ["option"] : []),
+      ...(howKeys.length > 1 ? ["how"] : []),
+    ] as GroupKey[]),
+  };
+  // A group-by that this list no longer offers (its second ticket was removed) reads as none.
+  const groupBy: GroupKey = filterCfg.groups.includes(pf.group) ? pf.group : "none";
+  const questions = filterable ? questionsOf(people, words) : [];
+  const filtersOn = filterable && activeCount(pf.filters) > 0;
+  const filtered = filterable ? sortPeople(applyFilters(people, pf.filters, Date.now(), words), pf.sort) : [];
+  const groups = filterable && groupBy !== "none"
+    ? groupPeople(filtered, groupBy, groupBy === "option" ? tierOrder.map((o) => o.id) : howKeys)
+    : null;
+  // The answer column: the first question being filtered on (one column fits).
+  const answerCol = filterable ? answerColumns(pf.filters)[0] ?? null : null;
+  const answerFor = (a: any): string => (answerCol ? answerValues(toPerson(a), answerCol.question, words).join(", ") : "");
+  const fmtAmount = (minor: number, cur: string) => `${SYMBOLS[cur] || cur} ${(minor / 100).toFixed(2)}`;
+  // Export follows what is on screen, but only for the Registered list it already exports.
+  if (filtersOn && tab === "approved") exportSource = filtered.map((p) => p.item);
 
   /*
    * The shared option-B empty card, standing on its own (no list card around
@@ -749,7 +829,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       {/* Sub-lists + search. The segmented control scrolls sideways on a
           phone when it has more pills than fit (sideways only: the page stays
           the one vertical scroller). */}
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="-mx-1 min-w-0 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             role="group"
@@ -780,9 +860,10 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           </div>
         </div>
 
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
         {(current.total > 0 || q) && (
           <label
-            className="flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 sm:w-[280px]"
+            className={`flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 ${filterable ? "sm:w-[240px]" : "sm:w-[280px]"}`}
             style={{ background: PAGE_BG, borderColor: tone(14), borderRadius: PILL_RADIUS, color: tone(50) }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -798,7 +879,29 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
             />
           </label>
         )}
+        {filterable && current.total > 0 && (
+          <PeopleFilterToolbar
+            cfg={filterCfg}
+            people={people}
+            questions={questions}
+            filters={pf.filters}
+            onFilters={pf.setFilters}
+            sort={pf.sort}
+            onSort={pf.setSort}
+            group={groupBy}
+            onGroup={pf.setGroup}
+            words={words}
+          />
+        )}
+        </div>
       </div>
+
+      {filtersOn && current.total > 0 && (
+        <>
+          <ActiveFilterChips cfg={filterCfg} filters={pf.filters} onFilters={pf.setFilters} shown={filtered.length} total={current.total} />
+          <ShownCount cfg={filterCfg} filters={pf.filters} shown={filtered.length} total={current.total} />
+        </>
+      )}
 
       {/* The list. Every sub-list grows to its full height on purpose: a
           fixed-height box with its own scrollbar inside a page that also
@@ -810,53 +913,41 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         <ManageCard>
           <p className="px-5 py-10 text-center text-[13px]" style={{ color: tone(58) }}>{tx("noMatches")}</p>
         </ManageCard>
+      ) : filtersOn && filtered.length === 0 ? (
+        <ManageCard>
+          <NoFilterMatches cfg={filterCfg} onClear={() => pf.setFilters(NO_FILTERS)} />
+        </ManageCard>
       ) : (
         <ManageCard data-testid="attendee-list">
           {hasColumns && (
-            <ColumnHeader className={HEADER_GRID}>
+            <ColumnHeader className={answerCol ? HEADER_GRID_ANSWER : HEADER_GRID}>
               <span className="col-span-2">{tx("colAttendee")}</span>
               <span>{tx("colTicket")}</span>
               <span>{tx("colPaid")}</span>
+              {answerCol && <span className="truncate">{answerCol.label}</span>}
               <span>{tx("colStatus")}</span>
               <span />
             </ColumnHeader>
           )}
 
-          {tab === "approved" && current.shown.map((a: any, i: number) => (
-            <ApprovedRow
-              key={a.id}
-              a={a}
-              divided={i > 0}
-              sale={findSaleForAttendee(a)}
-              isPaid={isPaid}
-              onOpen={() => setDrawerAttendee(a)}
-              onRefund={canRefund ? (sale) => setRefundSale(sale) : undefined}
-            />
-          ))}
-
-          {tab === "pending" && current.shown.map((a: any, i: number) => (
-            <PendingRow key={a.id} a={a}
-              divided={i > 0}
-              sale={findSaleForAttendee(a)}
-              loading={loadingAction === a.id}
-              isPast={isPast}
-              canAct={canGuests}
-              onApprove={() => handleAttendeeAction(a.id, "approve")}
-              onReject={() => handleAttendeeAction(a.id, "reject")}
-              onOpen={() => setDrawerAttendee(a)} />
-          ))}
-
-          {tab === "rejected" && current.shown.map((a: any, i: number) => (
-            <RejectedRow key={a.id} a={a} divided={i > 0}
-              sale={findSaleForAttendee(a)}
-              onOpen={() => setDrawerAttendee(a)} />
-          ))}
-
-          {tab === "cancelled" && current.shown.map((a: any, i: number) => (
-            <CancelledRow key={a.id} a={a} divided={i > 0}
-              sale={findSaleForAttendee(a)}
-              onOpen={() => setDrawerAttendee(a)} />
-          ))}
+          {/* The attendance lists, filtered, sorted and (if asked) grouped. */}
+          {filterable && (groups
+            ? groups.map((g, gi) => {
+                const name = g.key === ""
+                  ? (groupBy === "option" ? tf("noTicket") : tf("howSelf"))
+                  : groupBy === "option" ? (tierOrder.find((o) => o.id === g.key)?.name || tf("noTicket")) : (howLabel[g.key] ?? g.key);
+                const open = !pf.folded.has(g.key);
+                return (
+                  <div key={`g-${g.key}`} data-testid="attendee-group">
+                    <GroupHeader cfg={filterCfg} by={groupBy} name={name} count={g.people.length}
+                      total={g.total ? fmtAmount(g.total.minor, g.total.currency) : null}
+                      open={open} onToggle={() => pf.toggleFold(g.key)} first={gi === 0} />
+                    {/* Every row under a group heading is divided from what is above it. */}
+                    {open && g.people.map((p) => renderAttendeeRow(p.item, true))}
+                  </div>
+                );
+              })
+            : filtered.map((p, i) => renderAttendeeRow(p.item, i > 0)))}
 
           {tab === "refunded" && (current.shown as SaleRow[]).map((sale, i) => (
             <RefundedRow key={sale.id} sale={sale} divided={i > 0} />
@@ -917,6 +1008,29 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // releases the funds or auto-refunds the buyer net of Stripe's fee.
   // All four components + their handlers were deleted in this PR.
 
+  /** One attendance row for the list on screen, with the answer being filtered on, if any. */
+  function renderAttendeeRow(a: any, divided: boolean) {
+    const answer = answerCol ? answerFor(a) : undefined;
+    const sale = findSaleForAttendee(a);
+    if (tab === "pending") return (
+      <PendingRow key={a.id} a={a} divided={divided} sale={sale} answer={answer}
+        loading={loadingAction === a.id}
+        isPast={isPast}
+        canAct={canGuests}
+        onApprove={() => handleAttendeeAction(a.id, "approve")}
+        onReject={() => handleAttendeeAction(a.id, "reject")}
+        onOpen={() => setDrawerAttendee(a)} />
+    );
+    if (tab === "rejected") return <RejectedRow key={a.id} a={a} divided={divided} sale={sale} answer={answer} onOpen={() => setDrawerAttendee(a)} />;
+    if (tab === "cancelled") return <CancelledRow key={a.id} a={a} divided={divided} sale={sale} answer={answer} onOpen={() => setDrawerAttendee(a)} />;
+    return (
+      <ApprovedRow key={a.id} a={a} divided={divided} sale={sale} answer={answer}
+        isPaid={isPaid}
+        onOpen={() => setDrawerAttendee(a)}
+        onRefund={canRefund ? (s) => setRefundSale(s) : undefined} />
+    );
+  }
+
   /** Who bought a companion place: their email, or the member they are in this list. */
   function purchaserLabel(a: any): string | null {
     if (a.purchaserEmail) return a.purchaserEmail;
@@ -951,9 +1065,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9" />;
   }
 
-  function ApprovedRow({ a, sale, isPaid, onOpen, onRefund, divided }: {
+  function ApprovedRow({ a, sale, isPaid, onOpen, onRefund, divided, answer }: {
     a: any;
     sale?: SaleRow;
+    /** The answer to the question being filtered on; undefined = no answer column. */
+    answer?: string;
     isPaid: boolean;
     onOpen: () => void;
     /** Absent: the viewer's role does not refund (item roles: the Owner's alone). */
@@ -1061,6 +1177,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         ticket={a.tier?.name}
         paid={paid}
         status={<StatusDot tone="green" label={tx("confirmed")} />}
+        answer={answer}
         actions={actions}
         onOpen={onOpen}
         divided={divided}
@@ -1073,7 +1190,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // path (the would-be attendee can never actually attend), so we lock
   // Approve on past events. Reject stays open — it's the legitimate
   // cleanup path for the pending queue post-event.
-  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast, divided, canAct = true }: { a: any; sale?: SaleRow; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean; divided: boolean; /** False: the viewer's role reads requests but does not decide them. */ canAct?: boolean }) {
+  function PendingRow({ a, sale, loading, onApprove, onReject, onOpen, isPast, divided, canAct = true, answer }: { a: any; sale?: SaleRow; answer?: string; loading: boolean; onApprove: () => void; onReject: () => void; onOpen: () => void; isPast: boolean; divided: boolean; /** False: the viewer's role reads requests but does not decide them. */ canAct?: boolean }) {
     // Held money for paid+approval applicants. Under the Reserve-Before-
     // Decide flow the buyer pre-paid at reservation time; the funds sit in
     // Cobuntu's platform escrow with sale.payoutStatus='ESCROW' until the host
@@ -1093,6 +1210,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         paid={heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
         paidTitle={heldInEscrow ? tx("heldTitle") : undefined}
         status={<StatusDot tone="amber" label={tx("pending")} />}
+        answer={answer}
         actions={!canAct ? undefined :
           <>
             <button type="button" onClick={onApprove} disabled={loading || isPast}
@@ -1135,7 +1253,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return null;
   }
 
-  function RejectedRow({ a, sale, onOpen, divided }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean }) {
+  function RejectedRow({ a, sale, onOpen, divided, answer }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean; answer?: string }) {
     const refund = refundWords(sale);
     return (
       <ListRow
@@ -1147,13 +1265,14 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         paid={refund?.text ?? null}
         paidTitle={refund?.title}
         status={<StatusDot tone="red" label={tx("rejected")} />}
+        answer={answer}
         onOpen={onOpen}
         divided={divided}
       />
     );
   }
 
-  function CancelledRow({ a, sale, onOpen, divided }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean }) {
+  function CancelledRow({ a, sale, onOpen, divided, answer }: { a: any; sale?: SaleRow; onOpen: () => void; divided: boolean; answer?: string }) {
     // Why they left: self-cancel / admin removal / (historical) 48h payment
     // timeout, so hosts can scan exits at a glance without opening the
     // drawer. PAYMENT_TIMEOUT will be backfilled to NULL in the matching
@@ -1175,6 +1294,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         paid={refund?.text ?? null}
         paidTitle={refund?.title}
         status={<StatusDot tone="grey" label={tx("cancelled")} />}
+        answer={answer}
         onOpen={onOpen}
         divided={divided}
       />
@@ -1331,9 +1451,18 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
 const ROW_GRID =
   "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
 const HEADER_GRID = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(20px,auto)] md:gap-x-4";
+/*
+ * The same table with one more column, the answer to the question being
+ * filtered on (so a host sees why each person matched). Desktop only: on a
+ * phone the answer is a line under the name instead, since a column has no
+ * room there. Literal classes for the same reason as above.
+ */
+const ROW_GRID_ANSWER =
+  "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_minmax(20px,auto)] md:gap-x-4";
+const HEADER_GRID_ANSWER = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_minmax(20px,auto)] md:gap-x-4";
 
 function ListRow({
-  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided,
+  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided, answer,
 }: {
   avatar: React.ReactNode;
   name: string;
@@ -1353,8 +1482,11 @@ function ListRow({
   /** The whole row opens the attendee drawer. */
   onOpen?: () => void;
   divided?: boolean;
+  /** The answer being filtered on. undefined = no answer column; "" = they gave none. */
+  answer?: string;
 }) {
   const clickable = !!onOpen;
+  const withAnswer = answer !== undefined;
   return (
     <div
       role={clickable ? "button" : undefined}
@@ -1366,7 +1498,7 @@ function ListRow({
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen!(); }
       } : undefined}
-      className={`group ${ROW_GRID} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
+      className={`group ${withAnswer ? ROW_GRID_ANSWER : ROW_GRID} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
       style={divided ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}
     >
       <div className="self-center [grid-area:1/1/3/2] md:[grid-area:1/1/2/2]">{avatar}</div>
@@ -1380,6 +1512,11 @@ function ListRow({
           <p className="hidden truncate text-[12.5px] md:block" style={{ color: tone(58) }}>{sub.join(" · ")}</p>
         )}
         {lines}
+        {/* Phone: the answer as a line under the name. The desktop column
+            below carries it for screen readers, so this copy is hidden from them. */}
+        {withAnswer && answer && (
+          <p className="mt-1 md:hidden" aria-hidden="true"><AnswerTag text={answer} /></p>
+        )}
       </div>
 
       <div className="min-w-0 truncate text-[12.5px] [grid-area:2/2/3/3] md:[grid-area:1/3/2/4] md:text-[13.5px]" style={{ color: TEXT }}>
@@ -1396,21 +1533,27 @@ function ListRow({
         {paid}
       </div>
 
-      <div className="self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:[grid-area:1/5/2/6] md:justify-self-start md:pl-0">
+      {withAnswer && (
+        <div className="hidden min-w-0 md:block md:[grid-area:1/5/2/6]" data-testid="answer-cell">
+          <AnswerTag text={answer ?? ""} />
+        </div>
+      )}
+
+      <div className={`self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:justify-self-start md:pl-0 ${withAnswer ? "md:[grid-area:1/6/2/7]" : "md:[grid-area:1/5/2/6]"}`}>
         {status}
       </div>
 
       {trailing ? (
-        <div className="self-center pl-1 [grid-area:1/5/3/6] md:[grid-area:1/6/2/7] md:pl-0" onClick={(e) => e.stopPropagation()}>
+        <div className={`self-center pl-1 [grid-area:1/5/3/6] md:pl-0 ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} onClick={(e) => e.stopPropagation()}>
           {trailing}
         </div>
       ) : clickable ? (
-        <Chevron className="hidden self-center md:block md:[grid-area:1/6/2/7]" />
+        <Chevron className={`hidden self-center md:block ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} />
       ) : null}
 
       {actions && (
         <div
-          className="mt-2 flex flex-wrap items-center gap-2 [grid-area:3/2/4/6] md:[grid-area:2/4/3/6] md:mt-1.5"
+          className={`mt-2 flex flex-wrap items-center gap-2 [grid-area:3/2/4/6] md:mt-1.5 ${withAnswer ? "md:[grid-area:2/4/3/7]" : "md:[grid-area:2/4/3/6]"}`}
           onClick={(e) => e.stopPropagation()}
         >
           {actions}
