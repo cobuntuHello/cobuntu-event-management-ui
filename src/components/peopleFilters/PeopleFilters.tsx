@@ -12,8 +12,8 @@ import {
 } from "./engine";
 
 /**
- * The filter, sort and group controls of a people list (option A, approved
- * 10 Dec): one Filter button opening a panel with every filter, Sort and
+ * The filter, sort and group controls of a people list: one Filter button
+ * opening a panel with every filter, Sort and
  * Group as their own menus, active filters as chips you can remove.
  *
  * On a phone the panel and both menus are bottom sheets with a sticky footer,
