@@ -1,8 +1,8 @@
 /**
- * The facts under the manage title (board B1, 10 Dec 2026): the owner, when
- * and where, each a 44px tile with two short lines. It replaced one line
- * joined by "·" and "|", which on a phone could leave a separator alone at the
- * end of a line.
+ * The facts under the manage title: a 44px tile with short lines each. The
+ * owner stays; when and where left the header in Dec 2026 because the Details
+ * tab already shows them. The helpers that build them (eventWhenParts,
+ * splitPlace) are still exported and still tested here.
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -55,8 +55,8 @@ const header = (meta: any) =>
     />,
   );
 
-describe("the three tiles", () => {
-  it("owner, date and place, with no separators to strand", () => {
+describe("the facts under the title", () => {
+  it("the owner as a tile, and no date or place (the Details tab has them)", () => {
     const { container } = header(eventHeaderMeta({
       startDate: "2026-11-29T17:00:00Z", endDate: "2026-11-29T18:00:00Z", timezone: "UTC",
       locations: [{ kind: "ONLINE", isPrimary: true }],
@@ -69,21 +69,10 @@ describe("the three tiles", () => {
     expect(mark.style.borderRadius).toBe("12px");
     expect(mark.className).not.toContain("ring-");
 
-    const when = screen.getByTestId("header-when");
-    expect(when.querySelector(".emui-hd-mon")!.textContent).toBe("NOV");
-    expect(when.querySelector(".emui-hd-day")!.textContent).toBe("29");
-    expect(when.textContent).toContain("Sunday, November 29");
-    expect(when.textContent).toContain("5:00 PM–6:00 PM");
-
-    expect(screen.getByTestId("header-where").textContent).toBe("Online");
-    expect(container.textContent).not.toMatch(/[·|]/);
-  });
-
-  it("an app's own one-line when still shows, beside a clock", () => {
-    header({ when: "Sat 13 Dec · 09:00–11:00", places: [] });
-    const when = screen.getByTestId("header-when");
-    expect(when.textContent).toBe("Sat 13 Dec · 09:00–11:00");
-    expect(when.querySelector(".emui-hd-mon")).toBeNull();
+    expect(screen.queryByTestId("header-when")).toBeNull();
     expect(screen.queryByTestId("header-where")).toBeNull();
+    expect(container.textContent).not.toContain("November 29");
+    expect(container.textContent).not.toContain("Online");
+    expect(container.textContent).not.toMatch(/[·|]/);
   });
 });
