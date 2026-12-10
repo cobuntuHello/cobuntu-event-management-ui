@@ -92,8 +92,15 @@ export interface EventManageHeaderProps {
    * reads it.
    */
   viewer?: ManageViewer | null;
-  /** The chip over the title. EventManagePage fills it from the event. */
-  state?: "ended" | "live" | "draft" | null;
+  /**
+   * The state, drawn as a fact beside where (Dec 2026). EventManagePage fills
+   * it from the event (eventManageState):
+   *   draft        unfinished (the item is still a DRAFT)
+   *   unpublished  finished, and no community lists it as active
+   *   live         a community lists it as active (worded "Active")
+   *   ended        its end time has passed
+   */
+  state?: EventManageState | null;
   onBack: () => void;
   backLabel: string;
   onPreview: () => void;
@@ -107,11 +114,32 @@ export interface EventManageHeaderProps {
   actions?: React.ReactNode;
 }
 
-const CalendarIcon = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" />
+export type EventManageState = "ended" | "live" | "draft" | "unpublished";
+
+/*
+ * The kind, drawn two-tone in the community's colour (Dec 2026, the picked
+ * header): a tinted page, a solid header band, and one day marked. A plain
+ * grey outline read as a placeholder at this size.
+ */
+const CalendarArt = () => (
+  <svg className="emui-hd-art" viewBox="0 0 48 48" fill="none" aria-hidden>
+    <rect x="6" y="9" width="36" height="33" rx="6" fill="var(--emui-kind-tint)" stroke="var(--emui-kind)" strokeWidth="2.5" />
+    <path d="M6 15a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v4H6z" fill="var(--emui-kind)" />
+    <path d="M16 5v8M32 5v8" stroke="var(--emui-kind)" strokeWidth="2.5" strokeLinecap="round" />
+    {[[15, 27], [24, 27], [33, 27], [15, 35], [33, 35]].map(([cx, cy]) => (
+      <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.2" fill="var(--emui-kind)" opacity=".35" />
+    ))}
+    <circle cx="24" cy="35" r="2.2" fill="var(--emui-kind)" />
   </svg>
 );
+
+/* One icon and one colour per state, so the state reads before its word. */
+const STATE_LOOK: Record<EventManageState, { color: string; icon: React.ReactNode }> = {
+  live: { color: "#16a34a", icon: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></> },
+  draft: { color: "#d97706", icon: <><path d="M12 20h9" /><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8.8-2.9a2 2 0 0 1 .5-.9z" /></> },
+  unpublished: { color: "#52525b", icon: <><path d="M10.7 5.1A10.7 10.7 0 0 1 21.9 11.7a1 1 0 0 1 0 .7 10.7 10.7 0 0 1-1.4 2.5" /><path d="M14.1 14.2a3 3 0 0 1-4.2-4.2" /><path d="M17.5 17.5A10.7 10.7 0 0 1 2.1 12.3a1 1 0 0 1 0-.7 10.7 10.7 0 0 1 4.4-5.1" /><path d="m2 2 20 20" /></> },
+  ended: { color: "#52525b", icon: <path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.3 2q2 0 3.1-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.5" /> },
+};
 const ExternalIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -141,11 +169,13 @@ const ShieldIcon = () => (
 );
 
 const HEADER_CSS = `
-.emui-hd-badge{width:52px;height:52px;border-radius:14px;background:rgba(21,21,21,.06);color:#151515;display:flex;align-items:center;justify-content:center;flex:none}
-@media (min-width:768px){.emui-hd-badge{width:64px;height:64px;border-radius:16px}.emui-hd-badge svg{width:28px;height:28px}}
-.emui-hd-state,.emui-hd-kind{display:inline-flex;align-items:center;font-size:13px;font-weight:500;color:rgba(21,21,21,.44)}
-.emui-hd-title{margin:10px 0 0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
-@media (min-width:768px){.emui-hd-title{font-size:56px;margin-top:12px}}
+.emui-hd-badge{--emui-kind:var(--brand-color,#52525b);--emui-kind-tint:color-mix(in srgb,var(--emui-kind) 18%,#fff);width:56px;height:56px;border-radius:15px;background:linear-gradient(180deg,color-mix(in srgb,var(--emui-kind) 9%,#fff),color-mix(in srgb,var(--emui-kind) 5%,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--emui-kind) 14%,transparent);display:flex;align-items:center;justify-content:center;flex:none}
+.emui-hd-art{width:30px;height:30px}
+/* Two rows tall from 768px: level with the title (56px) and the facts under
+   it (20px gap + 44px tiles), so it fills the space left of the facts. */
+@media (min-width:768px){.emui-hd-badge{width:120px;height:120px;border-radius:24px}.emui-hd-art{width:56px;height:56px}}
+.emui-hd-title{margin:0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
+@media (min-width:768px){.emui-hd-title{font-size:56px}}
 .emui-hd-ico{color:rgba(21,21,21,.44)}
 .emui-hd-card{background:#fff;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
 .emui-hd-wash{background:rgba(21,21,21,.06);color:rgba(21,21,21,.64);border-radius:999px!important}
@@ -158,9 +188,12 @@ const HEADER_CSS = `
 .emui-hd-chip:hover{border-color:rgba(21,21,21,.24)}
 /* The facts under the title (B1): a 44px tile, then two short lines. */
 .emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
-.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:#fff;border:1px solid rgba(21,21,21,.08);color:rgba(21,21,21,.64);display:flex;align-items:center;justify-content:center}
-.emui-hd-tile svg{width:18px;height:18px}
-.emui-hd-datetile{flex-direction:column;background:#fff}
+.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(21,21,21,.05);color:#27272a;display:flex;align-items:center;justify-content:center}
+.emui-hd-tile svg{width:20px;height:20px}
+.emui-hd-datetile{flex-direction:column}
+/* The state's tile takes the state's colour (green Active, amber Draft, grey
+   Unpublished and Ended). */
+.emui-hd-statetile{background:color-mix(in srgb,var(--emui-state) 12%,transparent);color:var(--emui-state)}
 .emui-hd-mon{font-size:9px;font-weight:600;letter-spacing:.08em;color:rgba(21,21,21,.44);line-height:1}
 .emui-hd-day{font-size:19px;font-weight:600;line-height:1.05;color:#151515}
 .emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -186,6 +219,7 @@ export function EventManageHeader({
   actions,
 }: EventManageHeaderProps) {
   const t = useEventT("eventsUi.manageUi.manageHeader");
+  const look = state ? STATE_LOOK[state] : null;
   const [placesOpen, setPlacesOpen] = React.useState(false);
   const placesId = React.useId();
   const hasCrumbs = breadcrumbs.length > 0;
@@ -237,12 +271,9 @@ export function EventManageHeader({
 
       <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-4 md:gap-5">
-          <span className="emui-hd-badge mt-1 md:mt-2" aria-hidden><CalendarIcon /></span>
+          {/* The kind, as a picture: the word is its accessible name. */}
+          <span className="emui-hd-badge" role="img" aria-label={t("kind")} data-testid="header-kind"><CalendarArt /></span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2.5">
-              {state ? <span className="emui-hd-state" data-testid="header-state">{t("state", { state })}</span> : null}
-              <span className="emui-hd-kind">{t("kind")}</span>
-            </div>
             <h1 className="emui-hd-title">{title}</h1>
             {/*
               * The owner, when and where as three facts, each a tile and two
@@ -250,7 +281,7 @@ export function EventManageHeader({
               * stacked on a phone. It replaced one line joined by "·" and "|",
               * which on a phone could leave a separator alone at a line's end.
               */}
-            {(owner || meta?.when || first) && (
+            {(owner || meta?.when || first || look) && (
               <div className="mt-5 flex flex-col gap-3.5 md:flex-row md:flex-wrap md:gap-x-10">
                 {owner && (
                   <div className="emui-hd-fact" data-testid="manage-owner-line">
@@ -299,6 +330,21 @@ export function EventManageHeader({
                           )}
                         </div>
                       )}
+                    </div>
+                  </div>
+                )}
+                {/*
+                  * The state, a fact at the size of the others (Dec 2026): it
+                  * used to be a small grey word over the title, and "Ended" was
+                  * missed. Its tile takes the state's colour and icon.
+                  */}
+                {state && look && (
+                  <div className="emui-hd-fact" data-testid="header-state" data-state={state}>
+                    <span className="emui-hd-tile emui-hd-statetile" style={{ "--emui-state": look.color } as React.CSSProperties} aria-hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{look.icon}</svg>
+                    </span>
+                    <div className="min-w-0">
+                      <div className="emui-hd-f1">{t("state", { state })}</div>
                     </div>
                   </div>
                 )}
