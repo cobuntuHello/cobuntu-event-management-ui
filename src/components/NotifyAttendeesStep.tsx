@@ -21,9 +21,10 @@
  */
 
 import * as React from "react";
-import { ChevronLeft, Users } from "lucide-react";
+import { ChevronLeft, Users, BellRing } from "lucide-react";
 import { useEventManagementConfig, useJsonHeaders, useUpdateEvent } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { ModalHeading } from "../ui/modal-heading";
 
 export interface EventUpdatePreview {
   changedFields: Array<{ key: string; label: string }>;
@@ -110,7 +111,7 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm }: Step
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden /> {t("backToEditing")}
       </button>
 
-      <h3 className="text-lg font-semibold text-zinc-900">{onlyTheLink ? t("titleLink") : t("titleChange")}</h3>
+      <ModalHeading icon={<BellRing />} title={onlyTheLink ? t("titleLink") : t("titleChange")} />
 
       <div className="flex items-center gap-2.5">
         <span className="h-8 w-8 shrink-0 rounded-lg bg-zinc-100 text-zinc-600 flex items-center justify-center" aria-hidden>

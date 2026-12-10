@@ -5,6 +5,8 @@ import { ModalShell } from "../ui/modal-shell";
 import { EventLocationsField, makeLocation, locationErrors, type EventLocationValue } from "../ui/event-locations-field";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { MapPin } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 interface Props {
   event: any;
@@ -111,7 +113,7 @@ export function LocationEditModal({ event, communityTag, onClose, onSaved, showT
 
   return (
     <ModalShell onClose={onClose} width="w-full sm:w-[480px]">
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">{t("title")}</h3>
+      <ModalHeading icon={<MapPin />} title={t("title")} className="mb-4" />
       <EventLocationsField
         value={locations}
         onChange={setLocations}

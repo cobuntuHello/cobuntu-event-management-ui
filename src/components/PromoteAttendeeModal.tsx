@@ -5,6 +5,7 @@ import { useEventManagementConfig } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { UserAvatarFallback } from "../ui/user-avatar-fallback";
 import { AttendeesActionModalShell } from "./attendees-action/AttendeesActionModalShell";
+import { UserPlus } from "lucide-react";
 
 type Attendee = {
     id: string;
@@ -156,6 +157,7 @@ export function PromoteAttendeeModal({
 
     return (
         <AttendeesActionModalShell
+          icon={<UserPlus />}
             isOpen={open}
             onClose={onClose}
             title={tx("title")}

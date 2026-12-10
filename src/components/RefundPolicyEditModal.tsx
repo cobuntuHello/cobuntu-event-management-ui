@@ -5,6 +5,8 @@ import { ModalShell } from "../ui/modal-shell";
 import { useUpdateEvent } from "../config";
 import { useEventT, getEventT } from "../create-wizard/i18n";
 import { RefundPolicyField, type RefundPolicyValue } from "@cobuntu/management-ui-shared";
+import { RotateCcw } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 /**
  * Edit `events.refundPolicy` on the manage page, using the SAME RefundPolicyField
@@ -48,10 +50,7 @@ export function RefundPolicyEditModal({ event, communityTag, onClose, onSaved, s
 
     return (
         <ModalShell onClose={onClose}>
-            <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{t("title")}</h3>
-            <p className="text-[12px] text-zinc-500 mb-4">
-                {t("subtitle")}
-            </p>
+            <ModalHeading icon={<RotateCcw />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
 
             <div className="mb-5">
                 <RefundPolicyField value={value} onChange={setValue} anchor="EVENT_START" />

@@ -4,6 +4,8 @@ import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useEffect, useState, type ReactNode } from "react";
 import { useWizardT } from "./i18n";
 import { WizardLink } from "./navigation";
+import { BookOpen } from "lucide-react";
+import { ModalIconWell } from "../ui/modal-heading";
 
 /**
  * "Before you host your first event in X": three things to know, shown once
@@ -28,11 +30,15 @@ export function FirstTimeCreatorModal({
   sellingGuideHref,
   fullGuideHref,
   kind = "event",
+  withIcon = false,
 }: {
   communityTag: string;
   communityName: string;
   sellingGuideHref: string;
   fullGuideHref: string;
+  /** Lead the heading with an icon well (the v2 wizard's refined windows).
+   *  Off for the classic flow, whose host apps keep its look as it is. */
+  withIcon?: boolean;
   kind?: "product" | "event";
 }) {
   const t = useWizardT("marketplaceUi.firstTimeCreatorModal");
@@ -76,6 +82,7 @@ export function FirstTimeCreatorModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        {withIcon && <ModalIconWell className="mb-4"><BookOpen /></ModalIconWell>}
         <h2 id="ftc-modal-title" className="text-xl font-semibold mb-2" style={{ color: "var(--text-color)" }}>
           {t("heading", { kind, communityName })}
         </h2>

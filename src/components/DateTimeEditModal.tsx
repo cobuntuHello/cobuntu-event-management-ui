@@ -5,6 +5,8 @@ import { ModalShell } from "../ui/modal-shell";
 import { EventTimestamps } from "../ui/event-timestamps";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { CalendarClock } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 /**
  * Event times are stored UTC with the intended wall-clock timezone alongside
@@ -190,7 +192,7 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
 
   return (
     <ModalShell onClose={onClose} width="w-full sm:w-[540px]">
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">{t("title")}</h3>
+      <ModalHeading icon={<CalendarClock />} title={t("title")} className="mb-4" />
       <EventTimestamps
         startDate={startDate}
         endDate={endDate}

@@ -1288,6 +1288,7 @@ function WizardInner({
           communityName={communityName}
           sellingGuideHref={hrefs.sellingGuide}
           fullGuideHref={hrefs.fullGuide}
+          withIcon={v2}
         />
       )}
 
@@ -1851,6 +1852,7 @@ function cnJoin(...parts: Array<string | false | null | undefined>): string {
 const V2_FORM_CSS = `
 .themed-event-form .cw2-form .bg-white{background-color:#fff!important}
 .cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:none!important;transform:none!important;transition:border-color .15s ease}
+.cw2-form .rounded-2xl.bg-zinc-50.border-dashed{border-style:dashed;border-color:rgba(21,21,21,.16)}
 .cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:rgba(21,21,21,.2)}
 .cw2-form .uppercase{text-transform:none!important;letter-spacing:normal!important}
 .cw2-form p.uppercase.text-zinc-400{color:rgba(21,21,21,.44);font-size:12.5px;font-weight:500}

@@ -11,6 +11,8 @@ import {
     ceilingFor,
     type TierAccessValue,
 } from "@cobuntu/management-ui-shared";
+import { Accessibility } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 /**
  * Edit `events.accessibility` — who can RSVP for / purchase tickets
@@ -79,8 +81,7 @@ export function AccessibilityEditModal({ event, communityTag, onClose, onSaved, 
 
     return (
         <ModalShell onClose={onClose}>
-            <h3 className="text-[15px] font-semibold text-zinc-900 mb-1">{t("title")}</h3>
-            <p className="text-[12px] text-zinc-500 mb-4">{t("subtitle")}</p>
+            <ModalHeading icon={<Accessibility />} title={t("title")} subtitle={t("subtitle")} className="mb-4" />
 
             {/* The same control the create form uses: full-width tap rows,
                 radios for Public/All members/Specific tiers. */}

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { PenLine } from "lucide-react";
+import { ModalHeading } from "../ui/modal-heading";
 
 interface Props {
   event: any;
@@ -62,7 +64,7 @@ export function NameEditModal({ event, communityTag, onClose, onSaved, showToast
 
   return (
     <ModalShell onClose={onClose}>
-      <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">{t("title")}</h3>
+      <ModalHeading icon={<PenLine />} title={t("title")} className="mb-4" />
       <input
         type="text"
         value={name}
