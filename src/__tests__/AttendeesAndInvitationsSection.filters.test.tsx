@@ -64,6 +64,7 @@ describe("Attendees filters: the panel", () => {
   it("applies the draft on Show and drops it on Cancel", async () => {
     const user = userEvent.setup();
     renderSection();
+    await screen.findByTestId("attendee-list");
     expect(rowNames()).toEqual(["Marta", "Tiago", "Lucas"]);
 
     let dialog = await filterByTicket(user, "Early bird");
