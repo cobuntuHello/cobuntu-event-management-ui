@@ -314,7 +314,7 @@ function DetailDrawer({ detail, onClose }: { detail: BroadcastDetail; onClose: (
           </div>
 
           <div>
-            <h3 className="text-[12px] font-semibold text-zinc-700 uppercase tracking-wide mb-2">{t("recipientsHeading", { count: detail.recipients.length })}</h3>
+            <h3 className="text-[12.5px] font-medium text-zinc-700 mb-2">{t("recipientsHeading", { count: detail.recipients.length })}</h3>
             <div className="border border-zinc-200 rounded-lg divide-y divide-zinc-100">
               {detail.recipients.map((r, i) => (
                 <div key={i} className="flex items-center justify-between px-3 py-2.5">

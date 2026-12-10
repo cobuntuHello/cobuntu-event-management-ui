@@ -141,32 +141,30 @@ const ShieldIcon = () => (
 );
 
 const HEADER_CSS = `
-.emui-hd-badge{width:56px;height:56px;border-radius:18px;background:#27272a;color:#fff;box-shadow:0 5px 0 #09090b;transform:rotate(-6deg);display:flex;align-items:center;justify-content:center;flex:none}
-@media (min-width:768px){.emui-hd-badge{width:76px;height:76px;border-radius:24px;box-shadow:0 6px 0 #09090b}.emui-hd-badge svg{width:30px;height:30px}}
-.emui-hd-state{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border:1px solid #d4d4d8;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#52525b}
-.emui-hd-kind{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#71717a}
+.emui-hd-badge{width:52px;height:52px;border-radius:14px;background:rgba(21,21,21,.06);color:#151515;display:flex;align-items:center;justify-content:center;flex:none}
+@media (min-width:768px){.emui-hd-badge{width:64px;height:64px;border-radius:16px}.emui-hd-badge svg{width:28px;height:28px}}
+.emui-hd-state,.emui-hd-kind{display:inline-flex;align-items:center;font-size:13px;font-weight:500;color:rgba(21,21,21,.44)}
 .emui-hd-title{margin:10px 0 0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
 @media (min-width:768px){.emui-hd-title{font-size:56px;margin-top:12px}}
-.emui-hd-ico{color:#71717a}
-.emui-hd-card{background:#fff;border:2px solid #ececec;border-bottom-width:4px;border-radius:18px}
-.emui-hd-wash{background:#f4f4f5;color:#52525b}
-.emui-hd-lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#71717a}
+.emui-hd-ico{color:rgba(21,21,21,.44)}
+.emui-hd-card{background:#fff;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
+.emui-hd-wash{background:rgba(21,21,21,.06);color:rgba(21,21,21,.64);border-radius:999px!important}
+.emui-hd-lbl{font-size:12.5px;font-weight:500;color:rgba(21,21,21,.44)}
 /* Unlayered: beats any Tailwind v4 utility (those live in @layer), so never switch a
    .emui-hd-btn on or off with width classes; draw one button that fits every width. */
-.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#18181b;border:2px solid #ececec;border-bottom-width:4px;border-radius:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
-.emui-hd-btn:hover{border-color:#a1a1aa}
-.emui-hd-btn:active{transform:translateY(2px)}
-.emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:2px solid #ececec;background:#fff;font-size:12.5px;font-weight:600;color:#3f3f46;cursor:pointer}
-.emui-hd-chip:hover{border-color:#a1a1aa}
+.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(21,21,21,.04);color:#151515;border:0;border-radius:10px;font-weight:500;cursor:pointer;transition:background-color .15s ease}
+.emui-hd-btn:hover{background:rgba(21,21,21,.08)}
+.emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(21,21,21,.12);background:#fff;font-size:12.5px;font-weight:500;color:#3f3f46;cursor:pointer}
+.emui-hd-chip:hover{border-color:rgba(21,21,21,.24)}
 /* The facts under the title (B1): a 44px tile, then two short lines. */
 .emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
-.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:#f4f4f5;box-shadow:inset 0 0 0 1px #e4e4e7;color:#3f3f46;display:flex;align-items:center;justify-content:center}
+.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:#fff;border:1px solid rgba(21,21,21,.08);color:rgba(21,21,21,.64);display:flex;align-items:center;justify-content:center}
 .emui-hd-tile svg{width:18px;height:18px}
 .emui-hd-datetile{flex-direction:column;background:#fff}
-.emui-hd-mon{font-size:9px;font-weight:700;letter-spacing:.12em;color:#71717a;line-height:1}
-.emui-hd-day{font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-size:22px;line-height:.95;color:#18181b}
+.emui-hd-mon{font-size:9px;font-weight:600;letter-spacing:.08em;color:rgba(21,21,21,.44);line-height:1}
+.emui-hd-day{font-size:19px;font-weight:600;line-height:1.05;color:#151515}
 .emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.emui-hd-f2{font-size:13px;line-height:1.35;color:#71717a;margin-top:2px}
+.emui-hd-f2{font-size:13px;line-height:1.35;color:rgba(21,21,21,.44);margin-top:2px}
 `;
 
 export function EventManageHeader({

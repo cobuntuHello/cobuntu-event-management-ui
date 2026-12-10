@@ -57,7 +57,7 @@ export function ColumnHeader({ className = "", children }: { className?: string;
   return (
     <div
       aria-hidden="true"
-      className={`hidden md:grid px-5 py-[11px] text-[11px] font-semibold uppercase tracking-[0.06em] ${className}`}
+      className={`hidden md:grid px-5 py-[11px] text-[12.5px] font-medium ${className}`}
       style={{ background: "rgba(128,128,128,0.035)", borderBottom: `1px solid ${HAIRLINE_SOFT}`, color: tone(55) }}
     >
       {children}

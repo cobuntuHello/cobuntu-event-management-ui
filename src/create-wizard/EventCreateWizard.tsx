@@ -1839,16 +1839,18 @@ function cnJoin(...parts: Array<string | false | null | undefined>): string {
 }
 
 /*
- * v2's look on the form steps (approved 28 Nov 2026, the "Playful" rows):
- * the form's rows become chunky cards that lift under the pointer, section
- * labels take the warm ink. Scoped to .cw2-form so the manage drawer and admin,
- * which render the same EventForm, are untouched. Buttons keep their design:
- * nothing here matches a WizardButton or the form's own buttons, only rows.
+ * v2's look on the form steps: the form's rows become white cards with a
+ * hairline, and section labels read in sentence case. Scoped to .cw2-form so the
+ * classic (v1) form that host apps restyle keeps its own classes and look: the
+ * host-app contract tests find blocks by p.uppercase, so the class stays in
+ * EventForm and only this v2 scope reads it in sentence case. Buttons keep their
+ * design: nothing here matches a WizardButton or the form's own buttons, only rows.
  */
 const V2_FORM_CSS = `
 .themed-event-form .cw2-form .bg-white{background-color:#fff!important}
-.cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px;box-shadow:none!important;transition:transform .2s cubic-bezier(.3,1.6,.5,1),border-color .2s}
-.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{transform:translateY(-3px);border-color:var(--brand-color,#cc8450)}
-.cw2-form p.uppercase.text-zinc-400{color:#8a6a52;font-weight:700;letter-spacing:.1em}
+.cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:none!important;transform:none!important;transition:border-color .15s ease}
+.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:rgba(21,21,21,.2)}
+.cw2-form .uppercase{text-transform:none!important;letter-spacing:normal!important}
+.cw2-form p.uppercase.text-zinc-400{color:rgba(21,21,21,.44);font-size:12.5px;font-weight:500}
 @media (prefers-reduced-motion:reduce){.cw2-form *{transition:none!important}}
 `;

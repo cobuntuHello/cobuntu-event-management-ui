@@ -212,10 +212,10 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
      * hidden: a visible one on a phone is a desktop widget rendered at the
      * wrong size, and the fade is the affordance that replaces it.
      */
-    <div className="relative -mx-1 mb-6 border-b-2 border-[#efe6dd]">
+    <div className="relative -mx-1 mb-6 border-b border-black/[.08]">
       <div
         ref={containerRef}
-        className="relative flex items-center gap-1 overflow-x-auto px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative flex items-center gap-[22px] overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
       {SECTIONS.filter((s) => !visibleViews || visibleViews.includes(s.key)).map((s) => {
         const active = s.key === activeView;
@@ -230,16 +230,16 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
             title={disabled ? t("comingSoon") : undefined}
             aria-current={active ? "page" : undefined}
             /*
-             * The active tab is a pill in the community's colour, the wizard v2
-             * look: a wash behind it and the darker shade of the brand for text.
-             * 44px tall, the touch target, at every width.
+             * Underline tabs: grey text, the current tab in ink with a 2px ink
+             * underline that sits on the strip's hairline. 44px tall, the touch
+             * target, at every width.
              */
-            className={`relative inline-flex min-h-11 items-center rounded-xl px-3.5 text-[14px] whitespace-nowrap transition-colors ${
+            className={`relative inline-flex min-h-11 items-center px-0 text-[14px] font-medium whitespace-nowrap transition-colors ${
               disabled
                 ? "text-zinc-300 cursor-not-allowed"
                 : active
-                  ? "font-bold cursor-pointer bg-[color-mix(in_srgb,var(--brand-color,#cc8450)_10%,#fff)] text-[color-mix(in_srgb,var(--brand-color,#cc8450)_78%,#000)]"
-                  : "font-medium text-zinc-600 hover:bg-[#f6efe8] hover:text-zinc-900 cursor-pointer"
+                  ? "cursor-pointer text-[#151515] shadow-[inset_0_-2px_0_#151515]"
+                  : "text-black/[.44] hover:text-[#151515] cursor-pointer"
             }`}
           >
             {sectionLabel(t, s.key)}

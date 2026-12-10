@@ -164,7 +164,7 @@ export function MemberPricingSection({
             {r.enabled && (
               <div className="grid grid-cols-[1fr_110px_88px] gap-2 px-3 pb-3 -mt-0.5">
                 <div>
-                  <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider mb-1">{t("discount")}</p>
+                  <p className="text-[12.5px] font-medium text-zinc-400 mb-1">{t("discount")}</p>
                   <Select
                     value={r.mode}
                     onChange={(v) => onRowChange(idx, { mode: v as MemberPricingMode })}
@@ -179,7 +179,7 @@ export function MemberPricingSection({
                   />
                 </div>
                 <div>
-                  <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider mb-1">
+                  <p className="text-[12.5px] font-medium text-zinc-400 mb-1">
                     {r.mode === "PERCENT_OFF" ? t("percent") : amountBeforeVat ? t("amountBeforeVat") : t("amount")}
                   </p>
                   <input
@@ -192,7 +192,7 @@ export function MemberPricingSection({
                   />
                 </div>
                 <div>
-                  <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider mb-1" title={t("priorityTitle")}>{t("priority")}</p>
+                  <p className="text-[12.5px] font-medium text-zinc-400 mb-1" title={t("priorityTitle")}>{t("priority")}</p>
                   <input
                     type="number" step="1" value={r.priority}
                     onChange={(e) => onRowChange(idx, { priority: e.target.value })}

@@ -52,7 +52,7 @@ const SEG_ON: React.CSSProperties = {
   background: "#fff",
   color: "#18181b",
   fontWeight: 600,
-  boxShadow: "0 1px 2px rgba(0,0,0,.08), 0 0 0 2px #efe6dd",
+  boxShadow: "0 1px 2px rgba(0,0,0,.08), 0 0 0 1px rgba(21,21,21,.12)",
 };
 const STEP_BTN: React.CSSProperties = {
   display: "flex",

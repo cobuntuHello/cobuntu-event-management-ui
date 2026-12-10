@@ -216,7 +216,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
         <div className="flex-1 overflow-y-auto">
           {/* Contact + registration meta */}
           <div className="px-5 pt-5">
-            <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-3">{tx("contact")}</p>
+            <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("contact")}</p>
             <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">
               <InfoRow label={tx("email")}>
                 {attendee.email ? (
@@ -259,7 +259,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
               server-side in normalizeAttendees). */}
           {attendee.internalNote && (
             <div className="px-5 pt-6">
-              <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-3">{tx("internalNote")}</p>
+              <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("internalNote")}</p>
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3">
                 <p className="text-sm text-zinc-800 whitespace-pre-wrap break-words">{attendee.internalNote}</p>
                 <p className="text-[11px] text-zinc-400 mt-2">{tx("internalNoteHint")}</p>
@@ -270,7 +270,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
           {/* Form answers */}
           {hasAnswers && (
             <div className="px-5 pt-6 pb-6">
-              <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-3">{tx("formAnswers")}</p>
+              <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("formAnswers")}</p>
               <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">
                 {fields.map((f) => {
                   const v = answers[f.id];
