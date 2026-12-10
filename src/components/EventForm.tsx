@@ -1697,7 +1697,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                         {facts ? ` · ${facts}` : null}
                       </>
                     ) : facts}
-                    price={blank ? tf("priceNeeded") : parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}
+                    price={blank ? tf("priceNeeded") : formatPrice(Math.max(parseFloat(t.price) || 0, 0), t.currency)}
                     priceNeeded={blank}
                     onClick={() => openTierEditor(t.localId)}
                   />
@@ -2025,7 +2025,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                         ) : priceOnCard && suggested ? (
                           <p className="text-[12px] text-zinc-500 mt-0.5 truncate" data-testid="tier-price-suggested">{tf("priceSuggested")}</p>
                         ) : (
-                          <p className="text-[12px] text-zinc-400 mt-0.5 truncate">{parseFloat(t.price) > 0 ? formatPrice(parseFloat(t.price), t.currency) : tf("free")}</p>
+                          <p className="text-[12px] text-zinc-400 mt-0.5 truncate">{formatPrice(Math.max(parseFloat(t.price) || 0, 0), t.currency)}</p>
                         )}
                       </div>
                       <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />

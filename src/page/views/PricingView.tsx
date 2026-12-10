@@ -281,7 +281,7 @@ export function PricingView({
               // amount is a suggestion the buyer can change.
               const price = t?.priceMode === "pwyw"
                 ? tx("payWhatYouWant")
-                : minor > 0 ? `${getSymbol(cur)}${major.toFixed(2)}` : tx("free");
+                : `${getSymbol(cur)}${(minor > 0 ? major : 0).toFixed(2)}`; // zero is €0.00, never "Free"
               const cap = t?.capacity != null ? Number(t.capacity) : null;
               // T-448: a paid ticket that keeps its own member prices says so.
               const ownPrices = memberPricingOn && (minor > 0 || t?.priceMode === "pwyw")

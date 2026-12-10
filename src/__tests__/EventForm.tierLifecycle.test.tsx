@@ -155,9 +155,10 @@ describe("EventForm — the seeded Standard tier", () => {
     expect(tierRowNames()[0]).toMatch(/Standard/);
   });
 
-  it("reads as Free, since the seed does not charge", async () => {
+  it("reads as €0.00 (never Free), since the seed does not charge", async () => {
     renderWithConfig(<EventForm communityTag="c-1" />);
-    expect(tierRowNames()[0]).toMatch(/Free/);
+    expect(tierRowNames()[0]).toMatch(/€0\.00/);
+    expect(tierRowNames()[0]).not.toMatch(/Free/);
   });
 
   it("DOES submit the untouched seed — it's what satisfies the min-one-tier requirement", async () => {
