@@ -41,6 +41,25 @@ describe("NameEditModal", () => {
     expect(props.showToast).toHaveBeenCalledWith("Name updated");
   });
 
+  it("renames an ended event without asking to email the people who came", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockFetch([
+      { method: "POST", url: /update-email-preview$/, body: { changedFields: ["name"], recipients: { total: 40, withAccount: 40, emailOnly: 0 } } },
+      { method: "PUT", url: "/events/evt-1", body: { ok: true } },
+    ]);
+    const props = baseProps({ event: { ...event, endDate: "2026-11-01T12:00:00Z" } });
+    renderWithConfig(<NameEditModal {...props} />);
+
+    const input = screen.getByDisplayValue("Old name");
+    await user.clear(input);
+    await user.type(input, "Series 1, session 3");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.some(([u]: any) => String(u).endsWith("update-email-preview"))).toBe(false);
+    expect(JSON.parse(putCalls(fetchMock)[0][1]?.body as string)).toEqual({ name: "Series 1, session 3" });
+  });
+
   it("on Save failure: toasts the backend error, does NOT call onSaved", async () => {
     const user = userEvent.setup();
     mockFetch([

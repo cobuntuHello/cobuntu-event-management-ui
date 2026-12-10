@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   PriceEditModal,
@@ -24,7 +24,10 @@ import { EventImagesDialog } from "../../components/EventImagesDialog";
 import { EventCard } from "../sections/EventCard";
 import { DescriptionSection } from "../sections/DescriptionSection";
 import { DonationsSummaryCard } from "../../components/DonationsSummaryCard";
-import { useCan } from "../../lib/manageAccess";
+import { useCan, useCanCurate } from "../../lib/manageAccess";
+import { CategoryEditModal } from "../../components/CategoryEditModal";
+import type { CategoryOption } from "../../components/CategoryPickerRow";
+import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 // feat/manage-event-restructure / attendees-unified: the
 // AttendeesAndInvitationsSection moved to the new Attendees tab. Its revenue
@@ -36,7 +39,10 @@ import { useEventT } from "../../create-wizard/i18n";
 // feat/manage-event-restructure: "distribution" removed from EventModal —
 // it now lives inside the SettingsDrawer (along with viewability, accessibility,
 // and the refund policy), invoked by the Settings quick action card.
-export type EventModal = "name" | "datetime" | "location" | "price" | "slug" | "tags" | null;
+export type EventModal = "name" | "datetime" | "location" | "price" | "slug" | "tags" | "category" | null;
+
+/* What the event is called and how it is filed: open after it ends (useCanCurate). */
+const CURATION_MODALS: ReadonlySet<EventModal> = new Set(["name", "tags", "category"]);
 
 interface Props {
   event: any;
@@ -79,17 +85,51 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
   // Item roles: the fields are 'details', the price is 'pricing' (Owner,
   // Co-host and Editor hold both; Door and Viewer neither).
   const canEdit = useCan("details");
+  const canCurate = useCanCurate();
   const canPrice = useCan("pricing");
-  const setModal: typeof setModalState = (v) => {
+  const setModal = (v: EventModal) => {
     // Every modal here edits a field, so all stay shut when read-only (T-370).
-    // Share and duplicate moved to the actions bar above the tabs.
-    if (v === "price" ? !canPrice : !canEdit && v !== null) return;
+    // Share and duplicate moved to the actions bar above the tabs. The name,
+    // tags and category stay open after the event ends (useCanCurate).
+    if (v === null) { setModalState(v); return; }
+    const allowed = v === "price" ? canPrice : CURATION_MODALS.has(v) ? canCurate : canEdit;
+    if (!allowed) return;
     setModalState(v);
   };
   const setBannerCropOpen: typeof setBannerCropOpenState = (v) => {
-    if (!canEdit && v !== false) return;
+    if (!canCurate && v !== false) return;
     setBannerCropOpenState(v);
   };
+
+  /*
+   * The community's EVENT categories, for the Category row (Dec 2026). The
+   * read is public; a failure or an empty list hides the row, since a
+   * community without a taxonomy has nothing to pick from.
+   */
+  const { apiBaseUrl } = useEventManagementConfig();
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  useEffect(() => {
+    if (!communityTag) return;
+    let active = true;
+    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/categories`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data?.categories;
+        if (active) setCategories(Array.isArray(list) ? list : []);
+      })
+      .catch(() => { if (active) setCategories([]); });
+    return () => { active = false; };
+  }, [apiBaseUrl, communityTag]);
+
+  // Where this community files it: its listing's category, else the event's own.
+  const listing = (event?.event_communities ?? event?.listings ?? []).find?.((l: any) => (l?.communities?.tag ?? l?.community?.tag ?? l?.communityTag) === communityTag);
+  const categoryId: string | null = listing?.categoryId ?? event?.categoryId ?? null;
+  const subCategoryId: string | null = listing?.categoryId ? (listing.subCategoryId ?? null) : (event?.subCategoryId ?? null);
+  const pickedCategory = categories.find((c) => c.id === categoryId) ?? null;
+  const pickedSub = pickedCategory?.subcategories?.find((s) => s.id === subCategoryId) ?? null;
+  const categoryLabel = pickedCategory
+    ? pickedSub ? `${pickedCategory.name} · ${pickedSub.name}` : pickedCategory.name
+    : null;
 
   // (Community fetch removed alongside the funnel-feature kill —
   // the only consumer was MembershipFunnelSection's prerequisite
@@ -121,6 +161,9 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
         onEditBanner={() => setBannerCropOpen(true)}
         onEditTags={() => setModal("tags")}
         readOnly={!canEdit}
+        curateReadOnly={!canCurate}
+        category={categories.length > 0 ? { label: categoryLabel } : null}
+        onEditCategory={() => setModal("category")}
       />
 
       {/*
@@ -152,6 +195,18 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
       {modal === "name" && <NameEditModal event={event} communityTag={communityTag} onClose={close} onSaved={saved} showToast={showToast} />}
       {modal === "datetime" && <DateTimeEditModal event={event} communityTag={communityTag} onClose={close} onSaved={saved} showToast={showToast} />}
       {modal === "location" && <LocationEditModal event={event} communityTag={communityTag} onClose={close} onSaved={saved} showToast={showToast} />}
+      {modal === "category" && (
+        <CategoryEditModal
+          event={event}
+          communityTag={communityTag}
+          categories={categories}
+          categoryId={pickedCategory ? categoryId : null}
+          subCategoryId={pickedSub ? subCategoryId : null}
+          onClose={close}
+          onSaved={saved}
+          showToast={showToast}
+        />
+      )}
       {modal === "tags" && <TagsEditModal event={event} communityTag={communityTag} onClose={close} onSaved={saved} showToast={showToast} />}
       {modal === "price" && (
         <PriceEditModal

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ManageOwnerMark } from "./ManageOwnerLine";
 import type { ManageOwner } from "./manageOwner";
-import { splitPlace, type HeaderMeta } from "./headerMeta";
+import type { HeaderMeta } from "./headerMeta";
 import { useEventT } from "../create-wizard/i18n";
 import { ManageAccessGrid, type ManageAccessInput } from "@cobuntu/management-ui-shared";
 import type { ManageViewer } from "./manageOwner";
@@ -64,8 +64,8 @@ export interface EventManageHeaderProps {
    */
   subtitle?: string;
   /**
-   * When and where, from `eventHeaderMeta(event)`. EventManagePage fills it in
-   * from the event when the app does not, so the apps need not change.
+   * When and where, from `eventHeaderMeta(event)`. No longer drawn (Dec 2026):
+   * the Details tab shows both. Kept so callers that pass it still compile.
    */
   meta?: HeaderMeta | null;
   /**
@@ -81,7 +81,7 @@ export interface EventManageHeaderProps {
   /**
    * The page draws the grid at the top of its Overview tab (EventManagePage
    * does, since 10 Dec 2026): the header then draws neither the grid nor the
-   * card it replaces, and stays who owns it, when and where.
+   * card it replaces, and stays who owns it and its state.
    */
   accessGridOnOverview?: boolean;
   /** Opens the Communities tab from the grid's "Listed on" count. */
@@ -93,7 +93,7 @@ export interface EventManageHeaderProps {
    */
   viewer?: ManageViewer | null;
   /**
-   * The state, drawn as a fact beside where (Dec 2026). EventManagePage fills
+   * The state, drawn as a fact beside the owner (Dec 2026). EventManagePage fills
    * it from the event (eventManageState):
    *   draft        unfinished (the item is still a DRAFT)
    *   unpublished  finished, and no community lists it as active
@@ -146,22 +146,6 @@ const ExternalIcon = () => (
     <polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" />
   </svg>
 );
-const ClockIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-  </svg>
-);
-const PinIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
-  </svg>
-);
-const GlobeIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" />
-    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-  </svg>
-);
 const ShieldIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -172,7 +156,8 @@ const HEADER_CSS = `
 .emui-hd-badge{--emui-kind:var(--brand-color,#52525b);--emui-kind-tint:color-mix(in srgb,var(--emui-kind) 18%,#fff);width:56px;height:56px;border-radius:15px;background:linear-gradient(180deg,color-mix(in srgb,var(--emui-kind) 9%,#fff),color-mix(in srgb,var(--emui-kind) 5%,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--emui-kind) 14%,transparent);display:flex;align-items:center;justify-content:center;flex:none}
 .emui-hd-art{width:30px;height:30px}
 /* Two rows tall from 768px: level with the title (56px) and the facts under
-   it (20px gap + 44px tiles), so it fills the space left of the facts. */
+   it (20px gap + 44px tiles: the owner and the state), so it fills the space
+   left of the facts. */
 @media (min-width:768px){.emui-hd-badge{width:120px;height:120px;border-radius:24px}.emui-hd-art{width:56px;height:56px}}
 .emui-hd-title{margin:0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
 @media (min-width:768px){.emui-hd-title{font-size:56px}}
@@ -184,18 +169,13 @@ const HEADER_CSS = `
    .emui-hd-btn on or off with width classes; draw one button that fits every width. */
 .emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(21,21,21,.04);color:#151515;border:0;border-radius:10px;font-weight:500;cursor:pointer;transition:background-color .15s ease}
 .emui-hd-btn:hover{background:rgba(21,21,21,.08)}
-.emui-hd-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(21,21,21,.12);background:#fff;font-size:12.5px;font-weight:500;color:#3f3f46;cursor:pointer}
-.emui-hd-chip:hover{border-color:rgba(21,21,21,.24)}
-/* The facts under the title (B1): a 44px tile, then two short lines. */
+/* The facts under the title: a 44px tile, then one or two short lines. */
 .emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
 .emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(21,21,21,.05);color:#27272a;display:flex;align-items:center;justify-content:center}
 .emui-hd-tile svg{width:20px;height:20px}
-.emui-hd-datetile{flex-direction:column}
 /* The state's tile takes the state's colour (green Active, amber Draft, grey
    Unpublished and Ended). */
 .emui-hd-statetile{background:color-mix(in srgb,var(--emui-state) 12%,transparent);color:var(--emui-state)}
-.emui-hd-mon{font-size:9px;font-weight:600;letter-spacing:.08em;color:rgba(21,21,21,.44);line-height:1}
-.emui-hd-day{font-size:19px;font-weight:600;line-height:1.05;color:#151515}
 .emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .emui-hd-f2{font-size:13px;line-height:1.35;color:rgba(21,21,21,.44);margin-top:2px}
 `;
@@ -206,7 +186,6 @@ export function EventManageHeader({
   owner,
   relationship,
   subtitle,
-  meta,
   access,
   accessGrid,
   accessGridOnOverview,
@@ -220,17 +199,11 @@ export function EventManageHeader({
 }: EventManageHeaderProps) {
   const t = useEventT("eventsUi.manageUi.manageHeader");
   const look = state ? STATE_LOOK[state] : null;
-  const [placesOpen, setPlacesOpen] = React.useState(false);
-  const placesId = React.useId();
   const hasCrumbs = breadcrumbs.length > 0;
 
   // The card says why this viewer is here; the owner line says what the event is.
   const card = access ?? (relationship ? { title: null, body: relationship } : null);
   const ownership = owner ? (owner.kind === "community" ? t("communityOwned") : t("memberOwned")) : null;
-  const places = meta?.places ?? [];
-  const first = places[0];
-  const placeLabel = (p: { kind: string; label: string }) => (p.kind === "ONLINE" ? t("online") : p.label);
-  const firstPlace = first ? (first.kind === "ONLINE" ? { primary: t("online"), secondary: null } : splitPlace(first.label)) : { primary: "", secondary: null };
 
   return (
     <div className="mb-7">
@@ -276,12 +249,12 @@ export function EventManageHeader({
           <div className="min-w-0 flex-1">
             <h1 className="emui-hd-title">{title}</h1>
             {/*
-              * The owner, when and where as three facts, each a tile and two
-              * short lines (board B1, 10 Dec 2026): side by side on a desktop,
-              * stacked on a phone. It replaced one line joined by "·" and "|",
-              * which on a phone could leave a separator alone at a line's end.
+              * The owner and the state as facts, each a tile and short lines:
+              * side by side on a desktop, stacked on a phone. When and where
+              * were facts here too until Dec 2026; the Details tab already
+              * shows both, so the header no longer repeats them.
               */}
-            {(owner || meta?.when || first || look) && (
+            {(owner || look) && (
               <div className="mt-5 flex flex-col gap-3.5 md:flex-row md:flex-wrap md:gap-x-10">
                 {owner && (
                   <div className="emui-hd-fact" data-testid="manage-owner-line">
@@ -289,47 +262,6 @@ export function EventManageHeader({
                     <div className="min-w-0">
                       <div className="emui-hd-f1">{owner.name}</div>
                       {ownership && <div className="emui-hd-f2">{ownership}</div>}
-                    </div>
-                  </div>
-                )}
-                {meta?.when && (
-                  <div className="emui-hd-fact" data-testid="header-when">
-                    {meta.date ? (
-                      <span className="emui-hd-tile emui-hd-datetile" aria-hidden>
-                        <span className="emui-hd-mon">{meta.date.month}</span>
-                        <span className="emui-hd-day">{meta.date.day}</span>
-                      </span>
-                    ) : (
-                      <span className="emui-hd-tile" aria-hidden><ClockIcon /></span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="emui-hd-f1">{meta.date ? meta.date.primary : meta.when}</div>
-                      {meta.date?.secondary && <div className="emui-hd-f2">{meta.date.secondary}</div>}
-                    </div>
-                  </div>
-                )}
-                {first && (
-                  <div className="emui-hd-fact" data-testid="header-where">
-                    <span className="emui-hd-tile" aria-hidden>{first.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
-                    <div className="min-w-0">
-                      <div className="emui-hd-f1">{firstPlace.primary}</div>
-                      {(firstPlace.secondary || places.length > 1) && (
-                        <div className="emui-hd-f2 flex flex-wrap items-center gap-2">
-                          {firstPlace.secondary && <span className="min-w-0">{firstPlace.secondary}</span>}
-                          {places.length > 1 && (
-                            <button
-                              type="button"
-                              className="emui-hd-chip"
-                              aria-expanded={placesOpen}
-                              aria-controls={placesId}
-                              aria-label={t("showAllLocations", { count: places.length })}
-                              onClick={() => setPlacesOpen((o) => !o)}
-                            >
-                              {t("moreLocations", { count: places.length - 1 })}
-                            </button>
-                          )}
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
@@ -351,16 +283,6 @@ export function EventManageHeader({
               </div>
             )}
             {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
-            {places.length > 1 && placesOpen && (
-              <ul id={placesId} className="emui-hd-card mt-3 flex list-none flex-col gap-2 p-3 text-[14px] text-zinc-700">
-                {places.map((p, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <span className="emui-hd-ico">{p.kind === "ONLINE" ? <GlobeIcon /> : <PinIcon />}</span>
-                    {placeLabel(p)}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </div>
 

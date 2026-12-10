@@ -78,27 +78,13 @@ const header = (over: Partial<Parameters<typeof EventManageHeader>[0]> = {}) =>
   );
 
 describe("the header", () => {
-  it("shows when and the first place, with the rest behind a +N chip", () => {
-    header();
-    expect(screen.getByTestId("header-when").textContent).toContain("Sat 13 Dec · 09:00–11:00");
-    // The place tile's two lines: the venue, then the rest of the address.
-    expect(screen.getByTestId("header-where").textContent).toContain("Impact Hub Lisboa");
-    expect(screen.getByTestId("header-where").textContent).toContain("Penha de França");
-    const chip = screen.getByRole("button", { name: "Show all 3 locations" });
-    expect(chip.textContent).toBe("+2");
-    expect(chip).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Second place")).toBeNull();
-    fireEvent.click(chip);
-    expect(chip).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Second place")).toBeInTheDocument();
-    expect(screen.getAllByText("Online")).toHaveLength(1);
-  });
-
-  it("has no chip for a single place", () => {
-    header({ meta: { when: null, places: [{ kind: "ONLINE", label: "" }] } });
-    expect(screen.getByTestId("header-where").textContent).toContain("Online");
-    expect(screen.queryByRole("button", { name: /locations/i })).toBeNull();
+  it("leaves when and where to the Details tab, even when they are passed", () => {
+    const { container } = header();
     expect(screen.queryByTestId("header-when")).toBeNull();
+    expect(screen.queryByTestId("header-where")).toBeNull();
+    expect(screen.queryByRole("button", { name: /locations/i })).toBeNull();
+    expect(container.textContent).not.toContain("Sat 13 Dec");
+    expect(container.textContent).not.toContain("Penha de França");
   });
 
   it("says what kind of owner it is", () => {

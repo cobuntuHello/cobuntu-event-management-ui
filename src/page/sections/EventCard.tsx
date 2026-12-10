@@ -32,6 +32,16 @@ interface Props {
    * field then reads as plain text: no pencil on hover, no click (T-370).
    */
   readOnly?: boolean;
+  /**
+   * The name, the pictures, the tags and the category: what the event is
+   * called and how it is filed. They stay editable after it ends (Dec 2026),
+   * so a host can tidy a past series; only the when, where and price freeze.
+   * Default: the same as readOnly.
+   */
+  curateReadOnly?: boolean;
+  /** The category and sub-category, already resolved to names. Absent: no row. */
+  category?: { label: string | null } | null;
+  onEditCategory?: () => void;
 }
 
 export function EventCard({
@@ -39,9 +49,14 @@ export function EventCard({
   onEditName, onEditDateTime, onEditLocation, onEditPrice, onEditSlug, onEditBanner,
   onEditTags,
   readOnly = false,
+  curateReadOnly,
+  category,
+  onEditCategory,
 }: Props) {
   // A field that cannot change any more: past, or not this viewer's to change.
   const locked = readOnly || isPast;
+  // Name, pictures, tags, category: open after the end (see curateReadOnly).
+  const curateLocked = curateReadOnly ?? readOnly;
   const [urlCopied, setUrlCopied] = useState(false);
   const t = useEventT("eventsUi.manageUi.eventCard");
   const [imgSize, setImgSize] = useState(280);
@@ -77,7 +92,7 @@ export function EventCard({
             `max-sm:!*` utilities force-override the inline style at
             < 640px. */}
         <div className="shrink-0 overflow-hidden rounded-xl relative group max-sm:!w-full max-sm:!h-auto max-sm:aspect-[16/9]" style={{ width: imgSize, height: imgSize }}>
-            {!locked && (
+            {!curateLocked && (
               <button onClick={onEditBanner} className="absolute inset-0 w-full h-full z-10 cursor-pointer" style={{ bottom: "40px" }} />
             )}
             {event.bannerUrl ? (
@@ -85,7 +100,7 @@ export function EventCard({
             ) : (
               <EventBannerPlaceholder seed={event.name || event.id} />
             )}
-            {!locked && (
+            {!curateLocked && (
               <div onClick={onEditBanner}
                 className="absolute top-3 right-3 h-8 w-8 bg-black/60 backdrop-blur-sm rounded-full flex items-center justify-center cursor-pointer hover:bg-black/80 transition-all z-20 opacity-0 group-hover:opacity-100">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
@@ -110,7 +125,7 @@ export function EventCard({
         <div ref={rightRef} className="flex-1 flex flex-col justify-between min-h-0">
           <div className="flex flex-col gap-1 flex-1">
             {/* Name */}
-            <InfoRow onClick={!locked ? onEditName : undefined} disabled={locked}
+            <InfoRow onClick={!curateLocked ? onEditName : undefined} disabled={curateLocked}
               icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>}>
               <p className="text-sm font-medium text-zinc-900 truncate">{event.name || t("untitled")}</p>
             </InfoRow>
@@ -197,32 +212,47 @@ export function EventCard({
                 ticket tier" requirement links to, which is a fix-it shortcut
                 rather than a second home for pricing. */}
 
+            {/* Category and sub-category: the community's own taxonomy, where
+                the event is filed. Shown only when the community has one. */}
+            {category && (
+              <InfoRow onClick={!curateLocked ? onEditCategory : undefined} disabled={curateLocked}
+                icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></svg>}>
+                <div className="flex-1 min-w-0" data-testid="details-category">
+                  <p className="text-xs text-zinc-400">{t("category")}</p>
+                  <p className="text-sm font-medium text-zinc-900 truncate">
+                    {category.label ?? (curateLocked ? t("notSet") : t("addCategory"))}
+                  </p>
+                </div>
+              </InfoRow>
+            )}
+
             {/* Tags */}
-            <InfoRow onClick={!readOnly ? onEditTags : undefined} disabled={readOnly}
+            <InfoRow onClick={!curateLocked ? onEditTags : undefined} disabled={curateLocked}
               icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>}>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-zinc-400">{t("tags")}</p>
                 <p className="text-sm font-medium text-zinc-900 truncate">
                   {event.tags && event.tags.length > 0
                     ? event.tags.map((t: any) => t.name || t.tag?.name).filter(Boolean).join(", ")
-                    : readOnly ? t("notSet") : t("addTags")}
+                    : curateLocked ? t("notSet") : t("addTags")}
                 </p>
               </div>
             </InfoRow>
 
-            {/* Publish Status */}
+            {/* Publish status. Nothing once the event has ended: the header's
+                state already says Ended, and a greyed eye repeating it read as
+                one more field (Dec 2026). */}
+            {!isPast && (
             <div className="flex items-start gap-3 rounded-lg py-1">
               <div className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center bg-black/[.06]">
                 {isPublished ? (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-black/[.64]"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                 ) : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isPast ? "text-black/[.44]" : "text-amber-600"}><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-600"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                 )}
               </div>
               <div className="flex-1 min-w-0 flex flex-col justify-center min-h-[2.75rem]">
-                {isPast ? (
-                  <p className="text-sm font-medium text-zinc-500">{t("eventEnded")}</p>
-                ) : isPublished ? (
+                {isPublished ? (
                   <p className="text-sm font-medium text-emerald-600">{t("eventPublished")}</p>
                 ) : missingRequirements.length > 0 ? (
                   // 2026-06-15 (feat/publish-tier-requirement): each missing
@@ -265,6 +295,7 @@ export function EventCard({
                 )}
               </div>
             </div>
+            )}
 
           </div>
 

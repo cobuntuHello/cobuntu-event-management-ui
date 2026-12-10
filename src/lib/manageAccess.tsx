@@ -120,6 +120,23 @@ export function useCanDelete(): boolean {
 }
 
 /**
+ * May the viewer change what the event is CALLED and how it is FILED: its
+ * name, description, pictures, tags and category?
+ *
+ * Like useCanDelete, this survives the end of the event (Dec 2026). Read-only
+ * on an ended event protects what people bought and turned up for: the when,
+ * where and price. A host tidying a past series (one naming scheme, the right
+ * category, a better cover) changes none of that, and the backend lets these
+ * fields through on a live or ended event for the same reason. Any other
+ * read-only reason (a community that only carries the event) still blocks.
+ */
+export function useCanCurate(): boolean {
+  const { canEdit, capabilities, endedOnly } = useContext(ManageAccessContext);
+  if (!canEdit && !endedOnly) return false;
+  return capabilities === null || capabilities.has("details");
+}
+
+/**
  * Wrap a handler that opens an editing surface.
  *
  * Gating the OPENER rather than each button is what makes this hard to get
