@@ -151,7 +151,7 @@ export function EventCard({
                   {startDate ? (
                     <div className={`flex flex-col w-full h-full ${locked ? "" : "group-hover:opacity-0 transition-opacity"}`}>
                       <div className="bg-zinc-100 px-1.5 py-0.5 flex items-center justify-center">
-                        <span className="text-[9px] font-semibold uppercase tracking-wide text-zinc-500">
+                        <span className="text-[9px] font-medium text-zinc-500">
                           {startDate.toLocaleDateString(eventDateLocale(), { month: "short" })}
                         </span>
                       </div>
@@ -174,8 +174,8 @@ export function EventCard({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium text-zinc-900">{startDate ? formatEventDate(event.startDate) : t("noDate")}</p>
-                  {isLive && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600">{t("live")}</span>}
-                  {isPast && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500">{t("ended")}</span>}
+                  {isLive && <span className="text-[12.5px] font-medium px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600">{t("live")}</span>}
+                  {isPast && <span className="text-[12.5px] font-medium px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-500">{t("ended")}</span>}
                 </div>
                 {startDate && endDate && (
                   <p className="text-sm text-zinc-500">

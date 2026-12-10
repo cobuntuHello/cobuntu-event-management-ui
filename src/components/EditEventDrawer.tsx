@@ -410,7 +410,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
 
           {/* Schedule — inline in drawer */}
           <div className="px-6 py-5 border-b border-zinc-100">
-            <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-3">Schedule</p>
+            <p className="text-[12.5px] font-medium text-zinc-400 mb-3">Schedule</p>
             <EventTimestamps
               startDate={form.startDate} endDate={form.endDate} startTime={form.startTime} endTime={form.endTime} timezone={form.timezone}
               onStartDateChange={v => set("startDate", v)} onEndDateChange={v => set("endDate", v)}
@@ -563,7 +563,7 @@ function ClickableRow({ icon, label, onClick, children }: { icon: React.ReactNod
     <button onClick={onClick} className="w-full flex items-center gap-3 px-6 py-4 border-b border-zinc-100 hover:bg-zinc-50 transition-colors cursor-pointer text-left group">
       <div className="shrink-0">{icon}</div>
       <div className="flex-1 min-w-0">
-        <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider mb-0.5">{label}</p>
+        <p className="text-[12.5px] font-medium text-zinc-400 mb-0.5">{label}</p>
         {children}
       </div>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-300 shrink-0 group-hover:text-zinc-400"><polyline points="9 18 15 12 9 6"/></svg>

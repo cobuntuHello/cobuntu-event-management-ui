@@ -388,7 +388,7 @@ export function EventListingsSection({
             <div className="flex-1 overflow-y-auto border-t border-zinc-100">
               {leaderCommunities.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider px-6 pt-4 pb-2">{tx("yourCommunities")}</p>
+                  <p className="text-[12.5px] font-medium text-zinc-400 px-6 pt-4 pb-2">{tx("yourCommunities")}</p>
                   {leaderCommunities.map((c) => (
                     <button key={c.communityTag} onClick={() => handleLeaderAdd(c)} disabled={addSaving}
                       className="w-full flex items-center gap-3 px-6 py-3.5 hover:bg-zinc-50 cursor-pointer text-left disabled:opacity-50 transition-colors">
@@ -412,7 +412,7 @@ export function EventListingsSection({
               {memberCommunities.length > 0 && (
                 <div>
                   {leaderCommunities.length > 0 && <div className="h-px bg-zinc-100 mx-6" />}
-                  <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider px-6 pt-4 pb-2">{tx("memberOf")}</p>
+                  <p className="text-[12.5px] font-medium text-zinc-400 px-6 pt-4 pb-2">{tx("memberOf")}</p>
                   {memberCommunities.map((c) => (
                     <button key={c.communityTag} onClick={() => handleMemberAdd(c)} disabled={addSaving}
                       className="w-full flex items-center gap-3 px-6 py-3.5 hover:bg-zinc-50 cursor-pointer text-left disabled:opacity-50 transition-colors">

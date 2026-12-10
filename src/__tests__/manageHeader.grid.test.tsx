@@ -169,7 +169,7 @@ describe("EventManageHeader with the grid", () => {
   it("wears no community's colour", () => {
     const src = readFileSync(resolve(__dirname, "../page/EventManageHeader.tsx"), "utf8");
     expect(src).not.toMatch(/--brand-color/);
-    expect(src).toMatch(/\.emui-hd-badge\{[^}]*background:#27272a/);
+    expect(src).toMatch(/\.emui-hd-badge\{[^}]*background:rgba\(21,21,21,\.06\)/);
   });
 });
 

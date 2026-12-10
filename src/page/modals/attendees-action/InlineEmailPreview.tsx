@@ -97,7 +97,7 @@ export function InlineEmailPreview({
     return (
         <div>
             <div className="flex items-baseline justify-between mb-2">
-                <p className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">{tx("emailPreview")}</p>
+                <p className="text-[12.5px] font-medium text-zinc-400">{tx("emailPreview")}</p>
                 <p className="text-[11px] text-zinc-400">{tx("recipient", { name: recipientName })}</p>
             </div>
 
@@ -108,7 +108,7 @@ export function InlineEmailPreview({
                     <span className="w-2 h-2 rounded-full bg-zinc-200" />
                     <span className="w-2 h-2 rounded-full bg-zinc-200" />
                     <span className="w-2 h-2 rounded-full bg-zinc-200" />
-                    <span className="ml-auto text-[10px] text-zinc-400 uppercase tracking-wider">{tx("email")}</span>
+                    <span className="ml-auto text-[12.5px] text-zinc-400">{tx("email")}</span>
                 </div>
                 {/* The actual rendered template. Comes from the BE preview
                     endpoint which renders against the community's actual

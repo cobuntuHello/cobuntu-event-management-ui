@@ -83,7 +83,7 @@ export function DonationsSummaryCard(props: Props) {
         <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">{t("heading")}</p>
+                    <p className="text-[12.5px] font-medium text-zinc-400">{t("heading")}</p>
                     {loading ? (
                         <div className="mt-2 space-y-2">
                             <div className="h-7 w-32 rounded bg-zinc-100 animate-pulse" />

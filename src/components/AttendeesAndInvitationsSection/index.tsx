@@ -701,7 +701,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       {totalInvited > 0 && (
         <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
           <ManageCard className="p-4 sm:p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] mb-2" style={{ color: tone(55) }}>{tx("invitationsSent")}</p>
+            <p className="text-[12.5px] font-medium mb-2" style={{ color: tone(55) }}>{tx("invitationsSent")}</p>
             <p className="text-4xl sm:text-5xl font-semibold tabular-nums leading-none mb-4" style={{ color: TEXT }}>{totalInvited}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] mb-4" style={{ color: tone(62) }}>
               <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{tx("acceptedCount", { count: accepted })}</span>
@@ -721,7 +721,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
 
           <ManageCard className="p-1">
             <div className="flex items-center justify-between px-4 pt-3 pb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: tone(55) }}>{tx("byHost")}</span>
+              <span className="text-[12.5px] font-medium" style={{ color: tone(55) }}>{tx("byHost")}</span>
               <span className="text-[11px] tabular-nums" style={{ color: tone(55) }}>{tx("acceptedSent")}</span>
             </div>
             {byInviter.length > 0 ? (

@@ -1509,7 +1509,7 @@ export function PriceEditModal({
               so it only lives here on the list, never inside a tier editor). */}
           <div className="flex items-center gap-2 pt-2">
             <div className="h-px flex-1 bg-zinc-100" />
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{tx("wholeListing")}</span>
+            <span className="text-[12.5px] font-medium text-zinc-400">{tx("wholeListing")}</span>
             <div className="h-px flex-1 bg-zinc-100" />
           </div>
 

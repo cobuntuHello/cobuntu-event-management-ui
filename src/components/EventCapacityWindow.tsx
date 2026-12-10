@@ -90,8 +90,8 @@ export function EventCapacityWindow({
         )}
 
         {on && tickets.length > 0 && (
-          <div className="mt-[18px] rounded-2xl border-2 border-b-4 border-[#efe6dd] bg-[#fff] px-4 pb-1 pt-1.5">
-            <p className="mb-1.5 mt-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-zinc-500">{tcap("fitTitle")}</p>
+          <div className="mt-[18px] rounded-2xl border border-black/[.08] bg-[#fff] px-4 pb-1 pt-1.5">
+            <p className="mb-1.5 mt-2.5 text-[12.5px] font-medium text-zinc-500">{tcap("fitTitle")}</p>
             {tickets.map((x, i) => (
               <div key={i} className="flex items-center gap-3 border-t border-zinc-100 py-3">
                 <Ticket className="h-4 w-4 shrink-0 text-zinc-400" />

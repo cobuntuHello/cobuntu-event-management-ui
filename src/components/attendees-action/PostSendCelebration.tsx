@@ -178,7 +178,7 @@ function Stat({ label, count, total, accent }: { label: string; count: number; t
     const colorText = accent === "emerald" ? "text-emerald-700" : accent === "red" ? "text-red-600" : "text-zinc-600";
     return (
         <div className="rounded-lg border border-zinc-200 bg-white p-2.5">
-            <p className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider">{label}</p>
+            <p className="text-[12.5px] font-medium text-zinc-400">{label}</p>
             <p className={`text-base font-semibold tabular-nums mt-0.5 ${colorText}`}>{count}<span className="text-[11px] text-zinc-400 ml-1">/{total}</span></p>
             <div className="h-1 rounded-full bg-zinc-100 overflow-hidden mt-1.5">
                 <div className={`h-full ${colorBar} transition-all duration-500`} style={{ width: `${pct}%` }} />

@@ -247,7 +247,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
                   </span>
                   <span className="emui-cm-chev" aria-hidden="true">
                     {href ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8a6a52" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(21,21,21,.44)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
                     ) : null}
                   </span>
                 </>
@@ -334,35 +334,35 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, hubs
 export const COMMUNITIES_CSS = `
 .emui-cm-list{display:flex;flex-direction:column;gap:10px}
 .emui-cm-row{display:grid;grid-template-columns:minmax(220px,2.4fr) repeat(5,minmax(88px,1fr)) 24px;align-items:center;gap:12px;padding:16px 20px;color:#18181b;text-decoration:none;box-sizing:border-box}
-.emui-cm-head{padding-top:0;padding-bottom:6px;font-size:12px;font-weight:600;color:#71717a}
-.emui-cm-card{background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;border-radius:18px}
-.emui-cm-link{cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1),border-color .15s ease}
-.emui-cm-link:hover{color:#18181b;transform:translateY(-2px);border-color:var(--brand-color,#cc8450)}
-.emui-cm-link:focus-visible{outline:3px solid var(--brand-color,#cc8450);outline-offset:2px}
-.emui-cm-total{border-top:2px solid #efe6dd;margin-top:4px;padding-top:18px}
+.emui-cm-head{padding-top:0;padding-bottom:6px;font-size:12.5px;font-weight:500;color:rgba(21,21,21,.44)}
+.emui-cm-card{background:#fff;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
+.emui-cm-link{cursor:pointer;transition:border-color .15s ease}
+.emui-cm-link:hover{color:#18181b;border-color:rgba(21,21,21,.2)}
+.emui-cm-link:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:2px}
+.emui-cm-total{border-top:1px solid rgba(21,21,21,.08);margin-top:4px;padding-top:18px}
 .emui-cm-who{display:flex;align-items:center;gap:12px;min-width:0}
-.emui-cm-av{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none;object-fit:cover;background:color-mix(in srgb,var(--brand-color,#cc8450) 12%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
+.emui-cm-av{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;flex:none;object-fit:cover;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
 .emui-cm-n b{display:block;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.emui-cm-n small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:#52525b}
+.emui-cm-n small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:rgba(21,21,21,.44)}
 .emui-cm-k{display:none}
-.emui-cm-pill{display:inline-flex;margin-left:8px;min-height:22px;align-items:center;padding:0 8px;border-radius:999px;background:#fdf0dc;color:#7c3a06;font-size:12px;font-weight:600}
-.emui-cm-privacy{display:flex;align-items:center;gap:14px;margin-top:20px;padding:14px 18px;border-radius:16px;background:color-mix(in srgb,var(--brand-color,#cc8450) 7%,#fff);border:2px solid color-mix(in srgb,var(--brand-color,#cc8450) 14%,#fff);font-size:13.5px;line-height:1.5;color:#3f3f46}
-.emui-cm-lock{width:36px;height:36px;border-radius:11px;background:#fff;color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000);display:flex;align-items:center;justify-content:center;flex:none}
+.emui-cm-pill{display:inline-flex;margin-left:8px;min-height:22px;align-items:center;font-size:12.5px;font-weight:500;color:#b45309}
+.emui-cm-privacy{display:flex;align-items:center;gap:14px;margin-top:20px;padding:14px 18px;border-radius:12px;background:rgba(21,21,21,.04);border:0;font-size:13.5px;line-height:1.5;color:#3f3f46}
+.emui-cm-lock{width:36px;height:36px;border-radius:999px;background:#fff;color:rgba(21,21,21,.64);display:flex;align-items:center;justify-content:center;flex:none}
 .emui-cm-also{margin-top:20px}
 .emui-cm-chips{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:14px;background:#fff;border:2px solid #efe6dd;font-size:14px;font-weight:600;color:#18181b;box-sizing:border-box}
-.emui-cm-chip-av{width:32px;height:32px;border-radius:10px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--brand-color,#cc8450) 12%,#fff);color:color-mix(in srgb,var(--brand-color,#cc8450) 78%,#000)}
-.emui-cm-more{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;background:#fff;border:2px solid #efe6dd;border-bottom-width:4px;color:#18181b;cursor:pointer}
-.emui-cm-more:hover{border-color:var(--brand-color,#cc8450)}
+.emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:999px;background:#fff;border:1px solid rgba(21,21,21,.08);font-size:14px;font-weight:500;color:#18181b;box-sizing:border-box}
+.emui-cm-chip-av{width:32px;height:32px;border-radius:999px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
+.emui-cm-more{font:inherit;font-size:14px;font-weight:500;min-height:44px;padding:0 16px;border-radius:10px;background:rgba(21,21,21,.04);border:0;color:#151515;cursor:pointer}
+.emui-cm-more:hover{background:rgba(21,21,21,.08)}
 @media (max-width:767px){
   .emui-cm-head{display:none}
   .emui-cm-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;padding:16px}
-  .emui-cm-who{grid-column:1/-1;padding-bottom:12px;border-bottom:2px solid #f4ede6}
+  .emui-cm-who{grid-column:1/-1;padding-bottom:12px;border-bottom:1px solid rgba(21,21,21,.08)}
   .emui-cm-chev{position:absolute;right:16px;top:28px}
   .emui-cm-card{position:relative}
   .emui-cm-k{display:block;font-size:12px;color:#52525b}
   .emui-cm-n b{margin-top:3px;font-size:16px}
-  .emui-cm-total{background:color-mix(in srgb,var(--brand-color,#cc8450) 7%,#fff);border:2px solid color-mix(in srgb,var(--brand-color,#cc8450) 14%,#fff);border-radius:18px;margin-top:2px}
+  .emui-cm-total{background:rgba(21,21,21,.04);border:0;border-radius:14px;margin-top:2px}
   .emui-cm-total>span:first-child{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.emui-cm-link{transition:none}}

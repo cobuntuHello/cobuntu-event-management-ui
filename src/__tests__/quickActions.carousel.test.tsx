@@ -40,9 +40,9 @@ describe("quick actions carousel", () => {
   });
 
   // T-502: tiles that grew to fill the row read as a fixed column grid.
-  it("gives every tile one fixed width that never grows", () => {
-    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{flex:0 0 132px;/);
-    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{flex:0 0 84px;/);
+  it("sizes every tile to its label and never grows it", () => {
+    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{flex:0 0 auto;/);
+    expect(QUICK_ACTIONS_CSS).toMatch(/\.emui-qa-tile\{[^}]*white-space:nowrap/);
     expect(QUICK_ACTIONS_CSS).not.toMatch(/\.emui-qa-tile\{flex:1/);
   });
 

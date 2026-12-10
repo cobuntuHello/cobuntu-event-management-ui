@@ -435,7 +435,7 @@ function TierEditV2({
   const min = locked ? t.salesCount : 0;
   const [morePricing, setMorePricing] = React.useState(false);
   const [nameFocused, setNameFocused] = React.useState(false);
-  const eyebrow = "text-[11px] font-bold uppercase tracking-[.1em] text-[#8a6a52]";
+  const eyebrow = "text-[12.5px] font-medium text-zinc-400";
   // The amount is the headline of the stub; a long one steps down a size so
   // "1 250,50" still fits beside the tear (board EditTicket-StubFocus).
   const priceText = t.price || "";
@@ -453,7 +453,7 @@ function TierEditV2({
               height: 46,
               padding: "0 12px",
               borderRadius: 12,
-              border: `2px solid ${nameFocused ? "#cc8450" : "#efe6dd"}`,
+              border: `1px solid ${nameFocused ? "#cc8450" : "rgba(21,21,21,.12)"}`,
               background: nameFocused ? "#fff" : "#fffdfb",
               boxShadow: nameFocused ? "0 0 0 4px #faf0ea" : "none",
               transition: "border-color .15s, box-shadow .15s",
@@ -500,7 +500,7 @@ function TierEditV2({
               />
             </span>
           )}
-          <span className="text-xs text-[#8a6a52]">{tx("perPerson")}</span>
+          <span className="text-xs text-zinc-500">{tx("perPerson")}</span>
         </div>
       </div>
 
@@ -515,7 +515,7 @@ function TierEditV2({
           style={{
             minHeight: 96,
             padding: "12px 14px",
-            border: "2px solid #efe6dd",
+            border: "1px solid rgba(21,21,21,.12)",
             borderRadius: 12,
             background: "#fff",
             fontSize: 14,

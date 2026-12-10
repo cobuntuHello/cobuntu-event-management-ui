@@ -6,7 +6,7 @@ import { useEventT } from "../create-wizard/i18n";
 import { getSymbol } from "./PriceEditModal/helpers";
 import { shortMoney, ITEM_MEMBER_PRICES_NS, type ItemPriceDraftRow } from "./itemMemberPricing";
 
-const BORDER = "#efe6dd";
+const BORDER = "rgba(21,21,21,.12)";
 const ACCENT = "#cc8450";
 const ERROR = "#b42318";
 /** The boards' amber (their "keeps its own member prices" icon). */
@@ -48,12 +48,12 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
   const tx = useEventT(ITEM_MEMBER_PRICES_NS);
   const sym = getSymbol(currency);
   return (
-    <div data-testid={testId} style={{ background: "#fff", border: `2px solid ${BORDER}`, borderBottomWidth: 4, borderRadius: 16 }}>
+    <div data-testid={testId} style={{ background: "#fff", border: "1px solid rgba(21,21,21,.08)", borderRadius: 14 }}>
       {items.map(({ row: r, name, isFree, error: err, result: res }, i) => (
         <div
           key={r.segmentId}
           data-testid={`item-price-row-${r.segmentId}`}
-          style={{ padding: "8px 12px 8px 16px", borderTop: i > 0 ? "1px solid #f1ebe5" : undefined }}
+          style={{ padding: "8px 12px 8px 16px", borderTop: i > 0 ? "1px solid rgba(21,21,21,.08)" : undefined }}
         >
           <div className="flex items-center gap-3.5" style={{ minHeight: 44 }}>
             <span className="flex-1 min-w-0 flex flex-col gap-px">
@@ -81,7 +81,7 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
                         onClick={() => pressed || onPatch(r.segmentId, { kind: k, value: "" })}
                         className="flex items-center h-11 px-3.5 rounded-[9px] text-[14px] cursor-pointer"
                         style={pressed
-                          ? { background: "#fff", color: "#18181b", fontWeight: 600, boxShadow: `0 1px 2px rgba(0,0,0,.08),0 0 0 2px ${BORDER}` }
+                          ? { background: "#fff", color: "#18181b", fontWeight: 600, boxShadow: "0 1px 2px rgba(0,0,0,.08)" }
                           : { color: "#52525b", fontWeight: 500 }}
                       >
                         {k === "percent" ? tx("percentOff") : tx("amountOff", { symbol: sym })}
@@ -91,7 +91,7 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
                 </span>
                 <label
                   className="inline-flex items-center gap-1.5 h-11 w-[112px] rounded-xl bg-white px-3 text-[15px] font-semibold focus-within:border-[#cc8450]"
-                  style={{ border: `2px solid ${err ? "#e5a3a3" : BORDER}` }}
+                  style={{ border: `1px solid ${err ? "#e5a3a3" : BORDER}` }}
                 >
                   {r.kind === "amount" && <span className="text-zinc-400 font-medium">{sym}</span>}
                   <input
