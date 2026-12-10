@@ -625,7 +625,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     t: tf,
     noun: "attendees",
     optionWord: "ticket",
-    options: tierOrder,
+    // One ticket is nothing to choose between.
+    options: tierOrder.length > 1 ? tierOrder : [],
     how: howKeys.length > 1 ? howKeys.map((k) => ({ key: k, label: howLabel[k] })) : undefined,
     dateWord: "registered",
     showPaid: isPaid,
