@@ -421,6 +421,40 @@ describe("PricingView on an event that has ended", () => {
     expect(screen.getByTestId("pricing-ticket-tier-a").tagName).not.toBe("BUTTON");
   });
 
+  it("looks locked: tiles and ticket rows go clear and fade to grey", async () => {
+    mockFetch([
+      { method: "GET", url: /\/events\/evt-1\/capacity$/, body: { eventCapacity: 40, taken: 3, ticketsTotal: null } },
+      { method: "GET", url: /\/shared-form$/, status: 404, body: {} },
+    ]);
+    renderView({ canEdit: false, endedOnly: true });
+    const cap = await screen.findByTestId("pricing-tile-capacity");
+    expect(cap.getAttribute("data-locked")).toBe("true");
+    expect(cap.style.background).toBe("transparent");
+    expect((cap.firstElementChild as HTMLElement).style.filter).toBe("grayscale(1)");
+    const row = screen.getByTestId("pricing-ticket-tier-a");
+    expect(row.getAttribute("data-locked")).toBe("true");
+    expect((row.firstElementChild as HTMLElement).style.opacity).toBe("0.55");
+    expect(screen.getByTestId("pricing-ticket-list").style.background).toBe("transparent");
+  });
+
+  it("a host who can edit sees nothing locked", async () => {
+    mockFetch([
+      { method: "GET", url: /\/events\/evt-1\/capacity$/, body: { eventCapacity: 40, taken: 0, ticketsTotal: null } },
+      { method: "GET", url: /\/shared-form$/, status: 404, body: {} },
+    ]);
+    renderView();
+    const cap = await screen.findByTestId("pricing-tile-capacity");
+    expect(cap.getAttribute("data-locked")).toBeNull();
+    expect(screen.getByTestId("pricing-ticket-tier-a").getAttribute("data-locked")).toBeNull();
+  });
+
+  it("sets its section headings in the body font, not the community's heading font", () => {
+    const { container } = { container: document.body };
+    renderView();
+    const css = Array.from(container.querySelectorAll("style")).map((x) => x.textContent).join("");
+    expect(css).toContain(".emui-pricing h2{font-family:var(--body-font)");
+  });
+
   it("a community that only carries the event sees no ended note", () => {
     renderView({ canEdit: false });
     expect(screen.queryByTestId("pricing-ended-note")).toBeNull();
