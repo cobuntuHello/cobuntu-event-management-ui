@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BadgePercent, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
 import { type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
@@ -128,6 +128,23 @@ function Well({ hue, size = 44, children }: { hue: string; size?: number; childr
 
 const CARD = "rounded-[14px] bg-white border border-black/[.08]";
 
+/*
+ * LOCKED LOOK. A setting nobody here can change (an event that has ended, or a
+ * community that only carries someone else's event) must not look like one
+ * that opens: the card goes clear with a lighter edge and its contents fade
+ * to grey, colour included. Inline styles, because the host app's card
+ * backgrounds can outrank a utility class.
+ */
+const LOCKED_CARD: CSSProperties = { background: "transparent", borderColor: "rgba(21,21,21,.06)" };
+const LOCKED_BODY: CSSProperties = { opacity: 0.55, filter: "grayscale(1)" };
+
+/*
+ * The host app sets every h2 in its heading font (a display face on some
+ * communities, all capitals on FSC's). Section headings on this tab are body
+ * text, as everywhere else on the manage page.
+ */
+const PRICING_CSS = ".emui-pricing h2{font-family:var(--body-font),ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:normal}";
+
 /**
  * A "For the whole event" tile: what applies to every ticket. Always shown,
  * even when unset, so a host finds the setting behind it. A button when it
@@ -149,7 +166,13 @@ function Tile({ hue, icon, label, value, sub, onOpen, disabled, testId }: {
     </>
   );
   const cls = `${CARD} group flex w-full min-h-[88px] items-center gap-3.5 px-5 py-4 text-left`;
-  if (!onOpen) return <div className={cls} data-testid={testId}>{inner}</div>;
+  if (!onOpen) {
+    return (
+      <div className={cls} style={LOCKED_CARD} data-testid={testId} data-locked="true">
+        <span className="flex min-w-0 flex-1 items-center gap-3.5" style={LOCKED_BODY}>{inner}</span>
+      </div>
+    );
+  }
   return (
     <button type="button" onClick={onOpen} disabled={disabled} data-testid={testId}
       className={`${cls} enabled:cursor-pointer enabled:hover:border-black/[.2] transition-colors duration-150 disabled:opacity-60`}>
@@ -454,7 +477,8 @@ export function PricingView({
       : donation.amounts.filter((a) => a.trim() !== "").map((a) => `${sym}${a}`).join(", ");
 
   return (
-    <div className="space-y-9">
+    <div className="emui-pricing space-y-9">
+      <style>{PRICING_CSS}</style>
       {endedOnly && (
         <div className="flex items-center gap-3 rounded-xl bg-black/[.04] px-[18px] py-3.5 text-[14px] text-zinc-700" data-testid="pricing-ended-note">
           <Lock className="h-[18px] w-[18px] shrink-0" aria-hidden />
@@ -501,7 +525,7 @@ export function PricingView({
         />
 
         {tiers.length > 0 && (
-          <div className={`${CARD} overflow-hidden`} data-testid="pricing-ticket-list">
+          <div className={`${CARD} overflow-hidden`} style={canEdit ? undefined : LOCKED_CARD} data-testid="pricing-ticket-list">
             {tiers.map((t: any, i: number) => {
               // Prices arrive in the SMALLEST UNIT. toDisplay is the same
               // conversion PriceEditModal applies when it loads these rows, so
@@ -582,7 +606,9 @@ export function PricingView({
                   {body}
                 </button>
               ) : (
-                <div key={t.id} className={rowCls} data-testid={`pricing-ticket-${t.id}`}>{body}</div>
+                <div key={t.id} className={rowCls} data-testid={`pricing-ticket-${t.id}`} data-locked="true">
+                  <span className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4" style={LOCKED_BODY}>{body}</span>
+                </div>
               );
             })}
           </div>
