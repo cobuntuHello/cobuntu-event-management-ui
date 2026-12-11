@@ -14,6 +14,7 @@ import { ListingsView } from "./views/ListingsView";
 import { CommunitiesView, type CommunitiesListHere } from "./views/CommunitiesView";
 import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
+import { IntegrationsTab } from "../integrations/IntegrationsTab";
 import { getEventManagementConfig } from "../config";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
 import { ManageAccessGrid } from "@cobuntu/management-ui-shared";
@@ -84,6 +85,11 @@ export function visibleViews(opts: {
   hasReferrals?: boolean;
   /** The host passed a Reviews slot (event reviews), so the tab can appear. */
   hasReviews?: boolean;
+  /**
+   * The viewer works on this event (not a carrying community's leader or a
+   * reviewer): the backend refuses those the Integrations tab.
+   */
+  hasIntegrations?: boolean;
 }): ViewKey[] {
   /*
    * "details" MUST be here, not only in the nav's SECTIONS list. SectionsNav
@@ -110,6 +116,7 @@ export function visibleViews(opts: {
     "agenda",
     // A host slot too; after the people and the plan, money is the outcome.
     ...(opts.hasLedger ? (["ledger"] as ViewKey[]) : []),
+    ...(opts.hasIntegrations ? (["integrations"] as ViewKey[]) : []),
   ];
   return [...base, "activity"];
 }
@@ -261,9 +268,11 @@ export function EventManagePage({
   // loudly, rather than three views deep on a fetch.
   getEventManagementConfig();
 
+  // `canEdit` before the ended rule: a past event still has its sales to read.
+  const hasIntegrations = canEdit && !reviewerMode;
   const allowed = React.useMemo(
-    () => visibleViews({ event, viewerUserId, forceModerator, isLeader, hasLedger: !!ledgerSlot, hasReferrals: !!referralsSlot, hasReviews: !!reviewsSlot }),
-    [event, viewerUserId, forceModerator, isLeader, ledgerSlot, referralsSlot, reviewsSlot],
+    () => visibleViews({ event, viewerUserId, forceModerator, isLeader, hasLedger: !!ledgerSlot, hasReferrals: !!referralsSlot, hasReviews: !!reviewsSlot, hasIntegrations }),
+    [event, viewerUserId, forceModerator, isLeader, ledgerSlot, referralsSlot, reviewsSlot, hasIntegrations],
   );
 
   // A ?view= the viewer may not use falls back rather than rendering an empty
@@ -312,6 +321,16 @@ export function EventManagePage({
     // The old "listings" key arrives here as "communities" (see `wanted`).
     case "communities":
       content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} listHere={communitiesListHere} canEdit={canEdit} reviewerMode={reviewerMode} onReviewerBack={onReviewerBack} />;
+      break;
+    case "integrations":
+      content = (
+        <IntegrationsTab
+          event={event}
+          communityTag={communityTag}
+          showToast={showToast}
+          onOpenAttendees={() => onViewChange("attendees")}
+        />
+      );
       break;
     case "activity":
       content = <EventActivityTab event={event} communityTag={communityTag} />;

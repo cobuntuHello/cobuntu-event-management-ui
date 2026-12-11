@@ -120,6 +120,17 @@ export interface EventManagementConfig {
    * to keep visual consistency with the rest of the surface.
    */
   /**
+   * Which of the two apps this is, so connecting Google Calendar from the
+   * Integrations tab comes back to the same one. Default "app".
+   */
+  integrationsSurface?: "app" | "admin";
+  /**
+   * Where an account's own settings live (disconnect, what syncs), for the
+   * Integrations tab's "Manage accounts" link. Null or omitted hides it.
+   */
+  integrationsSettingsUrl?: (p: { ownerKind: "community" | "user"; communityTag: string; platform?: "luma" | "shotgun" }) => string | null;
+
+  /**
    * Network overrides for an embedding host (embed-event-wizard, phase 2).
    *
    * Each, when set, replaces the URL-built fetch the component would otherwise

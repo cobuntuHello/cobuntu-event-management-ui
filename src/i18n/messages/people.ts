@@ -604,6 +604,9 @@ export const PEOPLE_MESSAGES_EN = {
         refunded: "{actor} was refunded",
         // The attendees' own moves (T-416): a free place makes no sale, so these name them.
         registered: "{actor} registered",
+        registeredLuma: "{actor} signed up through Luma",
+        lumaTickets: "{count} tickets",
+        registrationCancelledLuma: "{actor} cancelled their Luma place",
         registrationRequested: "{actor} asked to join",
         registrationCancelled: "{actor} cancelled their place",
         eventUpdated: "{actor} updated the event",
