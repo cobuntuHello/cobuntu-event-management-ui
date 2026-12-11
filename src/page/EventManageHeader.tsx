@@ -133,12 +133,17 @@ const CalendarArt = () => (
   </svg>
 );
 
-/* One icon and one colour per state, so the state reads before its word. */
-const STATE_LOOK: Record<EventManageState, { color: string; icon: React.ReactNode }> = {
-  live: { color: "#16a34a", icon: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></> },
-  draft: { color: "#d97706", icon: <><path d="M12 20h9" /><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8.8-2.9a2 2 0 0 1 .5-.9z" /></> },
-  unpublished: { color: "#52525b", icon: <><path d="M10.7 5.1A10.7 10.7 0 0 1 21.9 11.7a1 1 0 0 1 0 .7 10.7 10.7 0 0 1-1.4 2.5" /><path d="M14.1 14.2a3 3 0 0 1-4.2-4.2" /><path d="M17.5 17.5A10.7 10.7 0 0 1 2.1 12.3a1 1 0 0 1 0-.7 10.7 10.7 0 0 1 4.4-5.1" /><path d="m2 2 20 20" /></> },
-  ended: { color: "#52525b", icon: <path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.3 2q2 0 3.1-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.5" /> },
+/*
+ * One colour per state, drawn as a dot before its word (Dec 2026). The state
+ * used to sit in a 44px tinted tile with an icon (a flag for Ended), which
+ * looked like a button beside the quick actions; it is a fact, so it reads as
+ * one. Ended also says the day it ended.
+ */
+const STATE_LOOK: Record<EventManageState, { color: string }> = {
+  live: { color: "#16a34a" },
+  draft: { color: "#d97706" },
+  unpublished: { color: "#a1a1aa" },
+  ended: { color: "#a1a1aa" },
 };
 const ExternalIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -173,9 +178,14 @@ const HEADER_CSS = `
 .emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
 .emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(21,21,21,.05);color:#27272a;display:flex;align-items:center;justify-content:center}
 .emui-hd-tile svg{width:20px;height:20px}
-/* The state's tile takes the state's colour (green Active, amber Draft, grey
-   Unpublished and Ended). */
-.emui-hd-statetile{background:color-mix(in srgb,var(--emui-state) 12%,transparent);color:var(--emui-state)}
+/* The state: a dot in the state's colour and its word, no tile (green Active,
+   amber Draft, grey Unpublished and Ended). From 768px a hairline sets it off
+   the owner. */
+.emui-hd-state{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;font-size:14.5px;font-weight:500;line-height:1.25;color:#3f3f46;white-space:nowrap}
+.emui-hd-dot{width:8px;height:8px;flex:none;border-radius:999px;background:var(--emui-state)}
+.emui-hd-state[data-state="live"] .emui-hd-dot{box-shadow:0 0 0 4px color-mix(in srgb,var(--emui-state) 18%,transparent)}
+.emui-hd-when{font-weight:400;color:rgba(21,21,21,.44)}
+@media (min-width:768px){.emui-hd-state{align-self:center;margin-left:-16px;padding-left:24px;border-left:1px solid rgba(21,21,21,.1);min-height:28px}}
 .emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .emui-hd-f2{font-size:13px;line-height:1.35;color:rgba(21,21,21,.44);margin-top:2px}
 `;
@@ -190,6 +200,7 @@ export function EventManageHeader({
   accessGrid,
   accessGridOnOverview,
   onOpenListings,
+  meta,
   state,
   onBack,
   backLabel,
@@ -266,18 +277,15 @@ export function EventManageHeader({
                   </div>
                 )}
                 {/*
-                  * The state, a fact at the size of the others (Dec 2026): it
-                  * used to be a small grey word over the title, and "Ended" was
-                  * missed. Its tile takes the state's colour and icon.
+                  * The state, a dot and a word (Dec 2026). It was a tile at the
+                  * owner's size, which read as one more button. An ended event
+                  * also says when it ended.
                   */}
                 {state && look && (
-                  <div className="emui-hd-fact" data-testid="header-state" data-state={state}>
-                    <span className="emui-hd-tile emui-hd-statetile" style={{ "--emui-state": look.color } as React.CSSProperties} aria-hidden>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{look.icon}</svg>
-                    </span>
-                    <div className="min-w-0">
-                      <div className="emui-hd-f1">{t("state", { state })}</div>
-                    </div>
+                  <div className="emui-hd-state" data-testid="header-state" data-state={state}>
+                    <span className="emui-hd-dot" style={{ "--emui-state": look.color } as React.CSSProperties} aria-hidden />
+                    <span>{t("state", { state })}</span>
+                    {state === "ended" && meta?.endedOn ? <span className="emui-hd-when" data-testid="header-state-when">{"· "}{meta.endedOn}</span> : null}
                   </div>
                 )}
               </div>

@@ -7,7 +7,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { EventManageHeader } from "../page/EventManageHeader";
-import { eventHeaderMeta, eventWhenParts, splitPlace } from "../page/headerMeta";
+import { eventHeaderMeta, eventWhenParts, formatEndedOn, splitPlace } from "../page/headerMeta";
 
 describe("when, in the date tile's pieces", () => {
   it("one day: the month and day on the tile, the long date, then the hours", () => {
@@ -74,5 +74,20 @@ describe("the facts under the title", () => {
     expect(container.textContent).not.toContain("November 29");
     expect(container.textContent).not.toContain("Online");
     expect(container.textContent).not.toMatch(/[·|]/);
+  });
+});
+
+describe("the day an event ended", () => {
+  const now = new Date("2026-12-11T10:00:00Z");
+  it("is the end's day, month and year once the end has passed", () => {
+    const d = formatEndedOn("2026-11-03T21:00:00Z", "Europe/Lisbon", now)!;
+    expect(d).toMatch(/3/);
+    expect(d).toMatch(/Nov/);
+    expect(d).toMatch(/2026/);
+    expect(eventHeaderMeta({ startDate: "2026-11-03T19:00:00Z", endDate: "2026-11-03T21:00:00Z", timezone: "Europe/Lisbon" }, now).endedOn).toBe(d);
+  });
+  it("is nothing while the event has not ended, or has no end", () => {
+    expect(formatEndedOn("2026-12-20T21:00:00Z", "UTC", now)).toBeNull();
+    expect(formatEndedOn(null, "UTC", now)).toBeNull();
   });
 });
