@@ -458,6 +458,7 @@ export function EventManagePage({
       canEdit={effectiveCanEdit}
       capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}
       endedOnly={canEdit && hasEnded && !staff}
+      serverCanDelete={typeof event?.viewerCanDelete === "boolean" ? event.viewerCanDelete : null}
     >
       <div>
         {/*
