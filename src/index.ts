@@ -267,6 +267,7 @@ export { CategoryPickerRow, type CategoryOption } from "./components/CategoryPic
  * in the first place.
  */
 export { EventManagePage, visibleViews, type EventManagePageProps, type ViewKey } from "./page/EventManagePage";
+export { type CommunitiesListHere, eventPricedTiers } from "./page/views/CommunitiesView";
 /*
  * The tab keys, exported so a host does not keep its OWN list.
  *
