@@ -54,16 +54,20 @@ const ManageAccessContext = createContext<{
   capabilities: ReadonlySet<string> | null;
   /** Read-only ONLY because the event has ended (see useCanDelete). */
   endedOnly: boolean;
+  /** The server's own answer to "may this viewer delete it?" (`event.viewerCanDelete`), or null when it did not say. */
+  serverCanDelete: boolean | null;
 }>({
   canEdit: true,
   capabilities: null,
   endedOnly: false,
+  serverCanDelete: null,
 });
 
 export function ManageAccessProvider({
   canEdit,
   capabilities,
   endedOnly = false,
+  serverCanDelete = null,
   children,
 }: {
   canEdit: boolean;
@@ -76,11 +80,17 @@ export function ManageAccessProvider({
    * consumer that does not pass it.
    */
   endedOnly?: boolean;
+  /**
+   * `event.viewerCanDelete`: the backend runs the same who-may-delete rule as
+   * the delete itself. Omit (or null) on an older API: the owner capability
+   * decides, as before.
+   */
+  serverCanDelete?: boolean | null;
   children: React.ReactNode;
 }) {
   const set = React.useMemo(() => (Array.isArray(capabilities) ? new Set(capabilities) : null), [capabilities]);
   return (
-    <ManageAccessContext.Provider value={{ canEdit, capabilities: set, endedOnly: !canEdit && endedOnly }}>{children}</ManageAccessContext.Provider>
+    <ManageAccessContext.Provider value={{ canEdit, capabilities: set, endedOnly: !canEdit && endedOnly, serverCanDelete: typeof serverCanDelete === "boolean" ? serverCanDelete : null }}>{children}</ManageAccessContext.Provider>
   );
 }
 
@@ -118,13 +128,21 @@ export function useCan(capability: EventCapability): boolean {
  * PAID ticket sales, whose records must be kept (409 EVENT_HAS_PAID_SALES; the
  * button also locks on `_count.sales`, see hasPaidSales).
  *
- * So: the owner capability, exactly as useCan("owner"), and additionally when
- * the page is read-only ONLY because the event ended. Any other read-only
- * reason - a community that merely carries the event - still blocks it.
+ * Who may: the server says (`serverCanDelete`, Dec 2026). Since 2026-12-10 a
+ * community's event managers can delete its events too, and they read as
+ * Co-hosts with no 'owner' capability, so a page deciding from the
+ * capabilities kept Delete off for exactly the people the server allowed.
+ * When the server did not say (an older API), the owner capability decides,
+ * as before.
+ *
+ * Either way, Delete is open on an editable page and when the page is
+ * read-only ONLY because the event ended. Any other read-only reason - a
+ * community that merely carries the event - still blocks it.
  */
 export function useCanDelete(): boolean {
-  const { canEdit, capabilities, endedOnly } = useContext(ManageAccessContext);
+  const { canEdit, capabilities, endedOnly, serverCanDelete } = useContext(ManageAccessContext);
   if (!canEdit && !endedOnly) return false;
+  if (serverCanDelete !== null) return serverCanDelete;
   return capabilities === null || capabilities.has("owner");
 }
 

@@ -24,9 +24,9 @@ import { renderWithConfig } from "./test-utils";
 function CanDelete() {
   return <span data-testid="can-delete">{String(useCanDelete())}</span>;
 }
-const canDeleteWith = (props: { canEdit: boolean; endedOnly?: boolean; capabilities?: string[] | null }) => {
+const canDeleteWith = (props: { canEdit: boolean; endedOnly?: boolean; capabilities?: string[] | null; serverCanDelete?: boolean | null }) => {
   const { getByTestId, unmount } = render(
-    <ManageAccessProvider canEdit={props.canEdit} endedOnly={props.endedOnly} capabilities={props.capabilities}>
+    <ManageAccessProvider canEdit={props.canEdit} endedOnly={props.endedOnly} capabilities={props.capabilities} serverCanDelete={props.serverCanDelete}>
       <CanDelete />
     </ManageAccessProvider>,
   );
@@ -62,6 +62,35 @@ describe("useCanDelete", () => {
   it("ignores endedOnly when the page is editable anyway", () => {
     // endedOnly only ever widens a read-only page; it never narrows an editable one.
     expect(canDeleteWith({ canEdit: true, endedOnly: true, capabilities: ["owner"] })).toBe("true");
+  });
+
+  /*
+   * The server's own answer (`viewerCanDelete`, Dec 2026). A community's event
+   * manager is a Co-host with no 'owner' capability, yet the server lets them
+   * delete the community's event, so its answer wins over the capabilities.
+   */
+  it("follows the server's answer when it gives one: a Co-host manager may delete", () => {
+    const coHost = ["details", "guests", "publish"];
+    expect(canDeleteWith({ canEdit: true, capabilities: coHost, serverCanDelete: true })).toBe("true");
+    expect(canDeleteWith({ canEdit: false, endedOnly: true, capabilities: coHost, serverCanDelete: true })).toBe("true");
+  });
+
+  it("and a server 'no' closes it even with the owner capability", () => {
+    expect(canDeleteWith({ canEdit: true, capabilities: ["owner"], serverCanDelete: false })).toBe("false");
+  });
+
+  it("a server 'yes' never opens a page read-only for another reason", () => {
+    expect(canDeleteWith({ canEdit: false, endedOnly: false, capabilities: ["owner"], serverCanDelete: true })).toBe("false");
+  });
+
+  it("without the server's answer, the owner capability decides as before", () => {
+    expect(canDeleteWith({ canEdit: true, capabilities: ["details"], serverCanDelete: null })).toBe("false");
+    expect(canDeleteWith({ canEdit: true, capabilities: ["owner"], serverCanDelete: null })).toBe("true");
+  });
+
+  it("the manage page passes event.viewerCanDelete through", () => {
+    const src = readFileSync(join(__dirname, "../page/EventManagePage.tsx"), "utf8");
+    expect(src).toMatch(/serverCanDelete=\{typeof event\?\.viewerCanDelete === "boolean" \? event\.viewerCanDelete : null\}/);
   });
 });
 
