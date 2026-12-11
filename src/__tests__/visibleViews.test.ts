@@ -132,8 +132,8 @@ describe("the tab order", () => {
          * "referrals"), what they said, what happens on the day, what it
          * made, and the log of it all.
          */
-        expect(SECTION_KEYS.slice(0, 11)).toEqual([
-            "overview", "communities", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "activity",
+        expect(SECTION_KEYS.slice(0, 12)).toEqual([
+            "overview", "communities", "details", "pricing", "hosts", "attendees", "referrals", "reviews", "agenda", "ledger", "integrations", "activity",
         ]);
     });
 
@@ -173,5 +173,16 @@ describe("the Reviews tab (event reviews)", () => {
     });
     it("is a host tab: a host and a moderator both get it", () => {
         expect(visibleViews({ event, viewerUserId: "someone-else", hasReviews: true })).toContain("reviews");
+    });
+});
+
+describe("the integrations tab", () => {
+    it("sits between the ledger and activity", () => {
+        const views = visibleViews({ event: host, viewerUserId: "u1", hasLedger: true, hasIntegrations: true });
+        expect(views.slice(-3)).toEqual(["ledger", "integrations", "activity"]);
+    });
+
+    it("is not offered to a viewer who does not work on the event", () => {
+        expect(visibleViews({ event: host, viewerUserId: "u1" })).not.toContain("integrations");
     });
 });

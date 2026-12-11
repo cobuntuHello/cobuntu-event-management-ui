@@ -426,6 +426,7 @@ export const OVERVIEW_MESSAGES_EN = {
         agenda: "Agenda",
         attendees: "Attendees",
         reviews: "Reviews",
+        integrations: "Integrations",
         activity: "Activity",
         updates: "WhatsApp Updates (Coming Soon)",
         comingSoon: "Coming soon",

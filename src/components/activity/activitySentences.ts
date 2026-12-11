@@ -325,12 +325,23 @@ export function renderActivitySentence(entry: ActivityEntryForRender): RenderedS
          * stays its purchase line above; the host's adds and removals stay
          * the host's lines.
          */
-        case 'REGISTERED':
+        case 'REGISTERED': {
+            // Signed up on Luma (the Integrations tab): say so, with what they
+            // paid there when the viewer is allowed to see it.
+            if (str(entry.payload, 'via') === 'luma') {
+                const count = num(entry.payload, 'ticketCount') ?? 1;
+                const money = amountLabel(entry.payload);
+                const parts = [t('registeredLuma', { actor })];
+                if (count > 1) parts.push(t('lumaTickets', { count }));
+                if (money) parts.push(money);
+                return { text: parts.join(' · ') };
+            }
             return { text: t('registered', { actor }) };
+        }
         case 'REGISTRATION_REQUESTED':
             return { text: t('registrationRequested', { actor }) };
         case 'REGISTRATION_CANCELLED':
-            return { text: t('registrationCancelled', { actor }) };
+            return { text: t(str(entry.payload, 'via') === 'luma' ? 'registrationCancelledLuma' : 'registrationCancelled', { actor }) };
 
         default:
             // Unknown action — render a non-misleading fallback so the

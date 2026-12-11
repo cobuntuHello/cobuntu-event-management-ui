@@ -13,7 +13,7 @@ import { useEventT, type NamespacedT } from "../../create-wizard/i18n";
 // keyboard-style event-update broadcasts have low pickup vs members
 // already in WhatsApp groups, so we're betting on integrating with
 // where the conversation already lives.
-export type ViewKey = "overview" | "communities" | "ledger" | "details" | "pricing" | "hosts" | "referrals" | "listings" | "agenda" | "attendees" | "reviews" | "activity" | "updates";
+export type ViewKey = "overview" | "communities" | "ledger" | "details" | "pricing" | "hosts" | "referrals" | "listings" | "agenda" | "attendees" | "reviews" | "integrations" | "activity" | "updates";
 
 interface Section {
   label: string;
@@ -127,6 +127,8 @@ const SECTIONS: Section[] = [
    */
   { label: "Agenda", key: "agenda" },
   { label: "Ledger", key: "ledger" },
+  // This event on Luma, Shotgun and Google Calendar (src/integrations).
+  { label: "Integrations", key: "integrations" },
   // Activity log — reverse-chrono feed of every host-visible action.
   // Lives near the end so the day-to-day tabs (Attendees/Hosts/etc.)
   // stay in the primary scan position. Plan doc:
@@ -292,6 +294,7 @@ function sectionLabel(t: NamespacedT, key: ViewKey): string {
     case "agenda": return t("agenda");
     case "attendees": return t("attendees");
     case "reviews": return t("reviews");
+    case "integrations": return t("integrations");
     case "activity": return t("activity");
     case "updates": return t("updates");
   }

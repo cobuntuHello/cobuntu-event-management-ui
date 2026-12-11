@@ -73,6 +73,8 @@ export const PEOPLE_MESSAGES_EN = {
         complimentary: "Complimentary",
         // A companion place: an extra ticket somebody bought for another person.
         boughtBy: "Bought by {buyer}",
+        boughtOnLuma: "Bought on Luma",
+        signedUpOnLuma: "Signed up on Luma",
         // When the person got their place (bought, added, gifted or signed up). Host view only.
         registeredOn: "Registered {date}",
         confirmed: "Confirmed",
@@ -609,6 +611,9 @@ export const PEOPLE_MESSAGES_EN = {
         refunded: "{actor} was refunded",
         // The attendees' own moves (T-416): a free place makes no sale, so these name them.
         registered: "{actor} registered",
+        registeredLuma: "{actor} signed up through Luma",
+        lumaTickets: "{count} tickets",
+        registrationCancelledLuma: "{actor} cancelled their Luma place",
         registrationRequested: "{actor} asked to join",
         registrationCancelled: "{actor} cancelled their place",
         eventUpdated: "{actor} updated the event",
