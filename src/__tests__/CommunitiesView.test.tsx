@@ -52,44 +52,42 @@ describe("their gross share", () => {
   });
 });
 
-describe("the table", () => {
-  it("reads the event's overview and shows each community's numbers", async () => {
+describe("the rows", () => {
+  it("reads the event's overview and shows each community's figures, conversion first", async () => {
     respond({ viewerRole: "community-leader", money: { currency: "EUR" }, listings: [sc, nh, ih, pending] });
     view();
-    const surf = (await screen.findByText("Surf Club Ericeira")).closest("[role=row]") as HTMLElement;
+    const surf = (await screen.findByText("Surf Club Ericeira")).closest("[role=listitem]") as HTMLElement;
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("/api/events/e1/overview"), expect.anything());
+    // 32 sign-ups of 318 views.
+    expect(within(surf).getByTestId("community-conversion")).toHaveTextContent("10.1%conversion");
     expect(within(surf).getByText("318")).toBeInTheDocument();
     expect(within(surf).getByText("32")).toBeInTheDocument();
-    expect(within(surf).getByText("30 sold")).toBeInTheDocument();
-    expect(within(surf).getByText("20%")).toBeInTheDocument();
-    expect(within(surf).getByText("€120")).toBeInTheDocument();
+    expect(within(surf).getByText("30")).toBeInTheDocument();
+    expect(within(surf).getByText("Sells it at 20% · €120 so far")).toBeInTheDocument();
     expect(screen.queryByText("Waiting Club")).toBeNull();
+    expect(screen.getByText("Where this event is sold.")).toBeInTheDocument();
   });
 
-  it("the owner's row has no commission and no share", async () => {
+  it("a dash for conversion when nobody viewed it from there", async () => {
+    respond({ listings: [{ ...ih, views: 0, signups: 0 }] });
+    view();
+    const owner = (await screen.findByText("Impact Hub Lisboa")).closest("[role=listitem]") as HTMLElement;
+    expect(within(owner).getByTestId("community-conversion")).toHaveTextContent("—conversion");
+  });
+
+  it("the owner's row says once that it pays no commission", async () => {
     respond({ listings: [ih, sc] });
     view();
-    const owner = (await screen.findByText("Impact Hub Lisboa")).closest("[role=row]") as HTMLElement;
-    expect(within(owner).getByText("Owner")).toBeInTheDocument();
-    expect(within(owner).getAllByText("None")).toHaveLength(2);
+    const owner = (await screen.findByText("Impact Hub Lisboa")).closest("[role=listitem]") as HTMLElement;
+    expect(within(owner).getByText("Owns it, no commission")).toBeInTheDocument();
+    expect(screen.queryByText("None")).toBeNull();
   });
 
-  it("adds up every community, the owner's share counting nothing", async () => {
-    respond({ listings: [ih, sc, nh] });
-    view();
-    const total = (await screen.findByText("All communities")).closest("[role=row]") as HTMLElement;
-    expect(within(total).getByText("1,284")).toBeInTheDocument();
-    expect(within(total).getByText("151")).toBeInTheDocument();
-    expect(within(total).getByText("142 sold")).toBeInTheDocument();
-    expect(within(total).getByText("€246")).toBeInTheDocument();
-  });
-
-  it("shows given tickets once the backend sends them", async () => {
+  it("puts given tickets beside sold once the backend sends them", async () => {
     respond({ listings: [{ ...ih, given: 7 }, { ...sc, given: 2 }] });
     view();
-    const surf = (await screen.findByText("Surf Club Ericeira")).closest("[role=row]") as HTMLElement;
-    expect(within(surf).getByText("2 given")).toBeInTheDocument();
-    expect(within(screen.getByText("All communities").closest("[role=row]") as HTMLElement).getByText("9 given")).toBeInTheDocument();
+    const surf = (await screen.findByText("Surf Club Ericeira")).closest("[role=listitem]") as HTMLElement;
+    expect(within(surf).getByText("· 2 given")).toBeInTheDocument();
   });
 
   it("does not invent given tickets an older backend did not send", async () => {
@@ -98,21 +96,36 @@ describe("the table", () => {
     await screen.findByText("Surf Club Ericeira");
     expect(screen.queryByText(/given/)).toBeNull();
   });
+
+  it("has no table header, no total and no Add a community button", async () => {
+    respond({ viewerRole: "owner", listings: [ih, sc] });
+    renderWithConfig(<CommunitiesView event={event} communityTag="ih" onUpdate={vi.fn()} showToast={vi.fn()} manageSlot={<p>App listing manager</p>} />);
+    await screen.findByText("Surf Club Ericeira");
+    expect(screen.queryByRole("columnheader")).toBeNull();
+    expect(screen.queryByText("All communities")).toBeNull();
+    expect(screen.queryByRole("button", { name: /add a community/i })).toBeNull();
+    expect(screen.queryByText("App listing manager")).toBeNull();
+  });
 });
 
 describe("who sees what", () => {
-  it("the owner side is told the terms are private to each community", async () => {
+  it("the owner side is told each community sees only its own row, once two sell it", async () => {
     respond({ viewerRole: "community-leader", listings: [ih, sc] });
     view();
-    expect(await screen.findByText(/Terms stay between Impact Hub Lisboa and each community/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add a community or review requests" })).toBeInTheDocument();
+    expect(await screen.findByText("Each community sees only its own row and terms.")).toBeInTheDocument();
   });
 
-  it("a carrying community's leader is told they see only theirs, and gets no listing manager", async () => {
+  it("no terms line with one community", async () => {
+    respond({ viewerRole: "community-leader", listings: [ih] });
+    view();
+    await screen.findByText("Impact Hub Lisboa");
+    expect(screen.queryByText("Each community sees only its own row and terms.")).toBeNull();
+  });
+
+  it("a carrying community's leader is told they see only theirs", async () => {
     respond({ viewerRole: "carrier", listings: [sc] });
     view();
     expect(await screen.findByText("You see only your community's numbers. Each community's terms are private.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /add a community/i })).toBeNull();
   });
 
   // T-506 fair trade: a carrier sees who else sells the event, name and icon
@@ -134,11 +147,11 @@ describe("who sees what", () => {
     expect(within(also).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Impact Hub Lisboa", "NHNomad House Porto"]);
     expect(within(also).queryByRole("link")).toBeNull();
     expect(within(also).queryByText(/%/)).toBeNull();
-    // Their numbers never appear: only the carrier's own row is in the table.
-    expect(screen.getAllByRole("row").filter((r) => r.classList.contains("emui-cm-card"))).toHaveLength(1);
+    // Their numbers never appear: only the carrier's own row is listed.
+    expect(screen.getAllByTestId("community-conversion")).toHaveLength(1);
   });
 
-  it("the owner side gets no name-only list (it has the full table)", async () => {
+  it("the owner side gets no name-only list (it has the full rows)", async () => {
     respond({ viewerRole: "community-leader", listings: [ih, sc] });
     renderWithConfig(<CommunitiesView event={{ ...event, communities: [{ status: "ACTIVE", communityId: "c-x", community: { name: "X" } }] }} communityTag="ih" onUpdate={vi.fn()} showToast={vi.fn()} />);
     await screen.findByText("Surf Club Ericeira");
@@ -147,13 +160,14 @@ describe("who sees what", () => {
 });
 
 describe("a row opens its listing", () => {
-  it("links to the page the app names, and navigates in the app", async () => {
+  it("links to the page the app names, says Manage listing, and navigates in the app", async () => {
     respond({ listings: [ih, sc] });
     const navigate = vi.fn();
     const listingManageUrl = vi.fn(({ eventSlug, listingId }) => `/events/${eventSlug}/manage/listing/${listingId}`);
     view({ navigate, listingManageUrl });
     const surf = (await screen.findByText("Surf Club Ericeira")).closest("a") as HTMLAnchorElement;
     expect(surf.getAttribute("href")).toBe("/events/founders-breakfast/manage/listing/l-sc");
+    expect(surf).toHaveTextContent("Manage listing");
     await userEvent.setup().click(surf);
     expect(navigate).toHaveBeenCalledWith("/events/founders-breakfast/manage/listing/l-sc");
   });
@@ -163,6 +177,7 @@ describe("a row opens its listing", () => {
     view();
     await screen.findByText("Surf Club Ericeira");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(screen.queryByText("Manage listing")).toBeNull();
   });
 });
 
@@ -179,14 +194,107 @@ describe("loading and failure", () => {
   });
 });
 
-describe("the listing manager under the table", () => {
-  it("is the host app's when it passes one", async () => {
-    respond({ viewerRole: "owner", listings: [ih, sc] });
-    renderWithConfig(
-      <CommunitiesView event={event} communityTag="ih" onUpdate={vi.fn()} showToast={vi.fn()} manageSlot={<p>App listing manager</p>} />,
-    );
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Add a community or review requests" }));
-    expect(screen.getByText("App listing manager")).toBeInTheDocument();
+/*
+ * List it here: the community whose app the host is on (the user, 11 Dec
+ * 2026). The card, or the row once asked, sits above the rows; the rows then
+ * go under "Also sold by".
+ */
+describe("list it here", () => {
+  const fsc = { tag: "fsc", name: "Finance Social Club", iconUrl: null };
+  const transport = () => ({
+    packages: vi.fn().mockResolvedValue([]),
+    categories: vi.fn().mockResolvedValue([]),
+    request: vi.fn().mockResolvedValue({ ok: true, listingId: "l-new" }),
+    selfList: vi.fn().mockResolvedValue({ ok: true, listingId: "l-new" }),
+  });
+  const future = { ...event, name: "Morning Markets Club", startDate: "2099-01-14T18:00:00Z", tiers: [] };
+  const listHere = (over: Record<string, unknown> = {}) => ({ community: fsc, canSelfList: false, transport: transport(), viewUrl: "https://app.test/events/mmc", ...over });
+  const fscPending = row({ listingId: "l-fsc", communityId: "c-fsc", communityName: "Finance Social Club", communityTag: "fsc", status: "PENDING", requestedAt: "2026-12-11T10:00:00Z", packageName: "Package B", commissionRate: 15 });
+
+  it("offers the card when the community you are on does not sell it, the others under Also sold by", async () => {
+    respond({ viewerRole: "owner", listings: [sc] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />);
+    expect(await screen.findByText("Not sold in Finance Social Club yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ask to list it here/ })).toBeInTheDocument();
+    expect(screen.getByText("Also sold by")).toBeInTheDocument();
+    expect(screen.getByText("Surf Club Ericeira")).toBeInTheDocument();
+  });
+
+  it("offers the card alone when nobody sells it yet", async () => {
+    respond({ viewerRole: "owner", listings: [] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />);
+    expect(await screen.findByText("Not sold in Finance Social Club yet")).toBeInTheDocument();
+    expect(screen.getByText("No community sells this event yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Also sold by")).toBeNull();
+  });
+
+  it("lists it now for someone who runs the community's listings", async () => {
+    respond({ viewerRole: "owner", listings: [] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere({ canSelfList: true })} />);
+    expect(await screen.findByText("List it in Finance Social Club")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: /List it here/ }));
+    expect(await screen.findByTestId("list-here-flow")).toBeInTheDocument();
+  });
+
+  it("opens the listing steps full screen and reloads the rows once asked", async () => {
+    respond({ viewerRole: "owner", listings: [] });
+    const tr = transport();
+    const onUpdate = vi.fn();
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={onUpdate} showToast={vi.fn()} listHere={listHere({ transport: tr })} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Ask to list it here/ }));
+    const ask = await screen.findByRole("button", { name: "Request listing" });
+    await waitFor(() => expect(ask).not.toBeDisabled());
+    await user.click(ask);
+    expect(tr.request).toHaveBeenCalledWith({ packageId: null, categoryId: null });
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect((global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("/overview")).length).toBeGreaterThan(1);
+  });
+
+  it("after asking, the whole row opens Manage listing", async () => {
+    respond({ viewerRole: "owner", listings: [fscPending, sc] });
+    const navigate = vi.fn();
+    const listingManageUrl = vi.fn(({ listingId }) => `/events/mmc/manage/listing/${listingId}`);
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />, { config: { navigate, listingManageUrl } });
+    const status = await screen.findByTestId("list-here-status");
+    expect(status).toHaveAttribute("data-state", "waiting");
+    expect(within(status).getByText("Waiting for Finance Social Club")).toBeInTheDocument();
+    const link = within(status).getByRole("link");
+    expect(link).toHaveAttribute("href", "/events/mmc/manage/listing/l-fsc");
+    expect(link).toHaveTextContent("Manage listing");
+    expect(screen.queryByRole("button", { name: /Ask to list it here/ })).toBeNull();
+    expect(screen.getByText("Also sold by")).toBeInTheDocument();
+  });
+
+  it("says they said no, and the row still opens the listing", async () => {
+    respond({ viewerRole: "owner", listings: [{ ...fscPending, status: "REVOKED" }] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />, { config: { listingManageUrl: () => "/l" } });
+    expect(await screen.findByText("Finance Social Club said no")).toBeInTheDocument();
+  });
+
+  it("shows nothing extra once it sells there: it is one of the rows", async () => {
+    respond({ viewerRole: "owner", listings: [{ ...fscPending, status: "ACTIVE", approvedAt: "2026-12-12T00:00:00Z" }] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />);
+    await screen.findByText("Finance Social Club");
+    expect(screen.queryByTestId("list-here-card")).toBeNull();
+    expect(screen.queryByTestId("list-here-status")).toBeNull();
+    expect(screen.queryByText("Also sold by")).toBeNull();
+  });
+
+  it("offers nothing on a past event, to a read-only viewer, or to a carrier", async () => {
+    respond({ viewerRole: "owner", listings: [] });
+    const { unmount } = renderWithConfig(<CommunitiesView event={{ ...future, startDate: "2020-01-01T10:00:00Z", endDate: "2020-01-01T12:00:00Z" }} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />);
+    await screen.findByText("No community sells this event yet.");
+    expect(screen.queryByTestId("list-here-card")).toBeNull();
+    unmount();
+    respond({ viewerRole: "owner", listings: [] });
+    const second = renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} canEdit={false} />);
+    await screen.findByText("No community sells this event yet.");
+    expect(screen.queryByTestId("list-here-card")).toBeNull();
+    second.unmount();
+    respond({ viewerRole: "carrier", listings: [sc] });
+    renderWithConfig(<CommunitiesView event={future} communityTag="fsc" onUpdate={vi.fn()} showToast={vi.fn()} listHere={listHere()} />);
+    await screen.findByText("Surf Club Ericeira");
+    expect(screen.queryByTestId("list-here-card")).toBeNull();
   });
 });
-

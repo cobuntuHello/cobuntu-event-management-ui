@@ -11,7 +11,7 @@ import { HostsView } from "./views/HostsView";
 import { AgendaView } from "./views/AgendaView";
 import { AttendeesView } from "./views/AttendeesView";
 import { ListingsView } from "./views/ListingsView";
-import { CommunitiesView } from "./views/CommunitiesView";
+import { CommunitiesView, type CommunitiesListHere } from "./views/CommunitiesView";
 import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { getEventManagementConfig } from "../config";
@@ -177,6 +177,12 @@ export interface EventManagePageProps {
    * Omitted, the package's ListingsView.
    */
   communitiesSlot?: React.ReactNode;
+  /**
+   * The Communities tab offers the community whose app this is: ask to list
+   * it there, or list it now for someone who runs its listings. Omitted (the
+   * admin), the tab only lists.
+   */
+  communitiesListHere?: CommunitiesListHere;
   headerProps?: EventManageHeaderProps;
 
   /** Escape hatch for a genuinely app-specific header. Wins over headerProps. */
@@ -239,6 +245,7 @@ export function EventManagePage({
   headerProps,
   header,
   communitiesSlot,
+  communitiesListHere,
   hubs,
   viewerUserId,
   forceModerator,
@@ -304,7 +311,7 @@ export function EventManagePage({
       break;
     // The old "listings" key arrives here as "communities" (see `wanted`).
     case "communities":
-      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} reviewerMode={reviewerMode} onReviewerBack={onReviewerBack} />;
+      content = <CommunitiesView event={event} communityTag={communityTag} onUpdate={onUpdate} showToast={showToast} hubs={hubs} manageSlot={communitiesSlot} listHere={communitiesListHere} canEdit={canEdit} reviewerMode={reviewerMode} onReviewerBack={onReviewerBack} />;
       break;
     case "activity":
       content = <EventActivityTab event={event} communityTag={communityTag} />;
