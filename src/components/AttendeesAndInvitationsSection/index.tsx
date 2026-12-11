@@ -192,7 +192,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const [refundSale, setRefundSale] = useState<SaleRow | null>(null);
   // Places that came from Luma (the Integrations tab), by attendance id. Their
   // money is on Luma: no Cobuntu sale, and nothing to refund here.
-  const [fromLuma, setFromLuma] = useState<Map<string, { amountMinor: number | null; currency: string | null }>>(new Map());
+  // listPriceMinor: Luma let them in at 0 on a ticket that costs this much
+  // here (backend lumaUnpaid.ts); managers only, null otherwise.
+  const [fromLuma, setFromLuma] = useState<Map<string, { amountMinor: number | null; currency: string | null; listPriceMinor?: number | null }>>(new Map());
   useEffect(() => {
     if (!event?.id || !communityTag) return;
     let gone = false;
@@ -1150,6 +1152,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     if (luma) sub.push(tx(isPaid ? "boughtOnLuma" : "signedUpOnLuma"));
     // The amount, nothing to press: Refund is in the drawer's Payment section.
     const paid = paidLabelFor(a, sale);
+    // Luma let them in at 0 on a priced ticket: say so on every viewport, so
+    // the host decides before the night whether it was a comp.
+    const unpaidOnLuma = luma?.listPriceMinor
+      ? tx("lumaUnpaid", { price: `${SYMBOLS[luma.currency ?? "EUR"] || luma.currency} ${(luma.listPriceMinor / 100).toFixed(2)}` })
+      : null;
 
     return (
       <ListRow
@@ -1157,6 +1164,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         name={a.name || a.user?.name || tx("unknown")}
         guestLabel={a.type === "guest" ? tx("guest") : undefined}
         sub={sub}
+        lines={unpaidOnLuma ? (
+          <p className="truncate text-[12px] mt-0.5 text-amber-700" data-testid="luma-unpaid">{unpaidOnLuma}</p>
+        ) : undefined}
         ticket={a.tier?.name}
         paid={paid}
         status={<StatusDot tone="green" label={tx("confirmed")} />}

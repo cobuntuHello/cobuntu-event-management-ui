@@ -38,4 +38,31 @@ describe("AttendeesAndInvitationsSection: bought on Luma", () => {
         await waitFor(() => expect(screen.getAllByText(/45\.00/).length).toBeGreaterThan(1));
         expect(screen.queryByRole("button", { name: /refund/i })).toBeNull();
     });
+
+    it("says when Luma let somebody in at 0 on a ticket that costs money here", async () => {
+        mockFetch([
+            { url: "/integrations/attendee-sources", body: { sources: [{ attendanceId: "att-luma", source: "luma", amountMinor: 0, currency: "EUR", listPriceMinor: 6500 }] } },
+            { url: "/invitations/stats", body: { totalInvited: 0, accepted: 0, pending: 0, expired: 0, cancelled: 0, byInviter: [] } },
+            { url: "/invitations", body: { invitations: [] } },
+            { url: /\/sales/, body: { sales: [] } },
+        ]);
+        renderWithConfig(
+            <AttendeesAndInvitationsSection event={event} communityTag="c" isPublished={true} isPast={false} />,
+        );
+        await waitFor(() => expect(screen.getByTestId("luma-unpaid")).toHaveTextContent("Paid nothing on Luma. The ticket is € 65.00 here."));
+    });
+
+    it("says nothing extra for a place paid on Luma", async () => {
+        mockFetch([
+            { url: "/integrations/attendee-sources", body: { sources: [{ attendanceId: "att-luma", source: "luma", amountMinor: 4500, currency: "EUR", listPriceMinor: null }] } },
+            { url: "/invitations/stats", body: { totalInvited: 0, accepted: 0, pending: 0, expired: 0, cancelled: 0, byInviter: [] } },
+            { url: "/invitations", body: { invitations: [] } },
+            { url: /\/sales/, body: { sales: [] } },
+        ]);
+        renderWithConfig(
+            <AttendeesAndInvitationsSection event={event} communityTag="c" isPublished={true} isPast={false} />,
+        );
+        await waitFor(() => expect(screen.getByText(/Bought on Luma/)).toBeInTheDocument());
+        expect(screen.queryByTestId("luma-unpaid")).toBeNull();
+    });
 });
