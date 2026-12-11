@@ -172,6 +172,15 @@ describe("a row opens its listing", () => {
     expect(navigate).toHaveBeenCalledWith("/events/founders-breakfast/manage/listing/l-sc");
   });
 
+  it("is announced as a link, inside its list item (not a list item instead of a link)", async () => {
+    respond({ listings: [ih, sc] });
+    const listingManageUrl = ({ eventSlug, listingId }: any) => `/events/${eventSlug}/manage/listing/${listingId}`;
+    view({ navigate: vi.fn(), listingManageUrl });
+    const link = await screen.findByRole("link", { name: /Surf Club Ericeira/ });
+    expect(link.closest("[role=listitem]")).not.toBeNull();
+    expect(link.getAttribute("role")).toBeNull();
+  });
+
   it("is not a link when the app names no page", async () => {
     respond({ listings: [ih, sc] });
     view();

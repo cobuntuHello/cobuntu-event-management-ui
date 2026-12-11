@@ -311,10 +311,13 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
                   <span className="emui-cm-end">{href ? <ManageListingCue /> : null}</span>
                 </>
               );
+              /*
+               * The list item WRAPS the link. role="listitem" on the <a> itself
+               * would replace its link role: screen readers stop saying "link".
+               */
               return href ? (
+                <div key={r.listingId} role="listitem" className="emui-cm-item">
                 <a
-                  key={r.listingId}
-                  role="listitem"
                   href={href}
                   className="emui-cm-row emui-cm-link"
                   onClick={(e) => {
@@ -325,8 +328,9 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
                 >
                   {body}
                 </a>
+                </div>
               ) : (
-                <div key={r.listingId} role="listitem" className="emui-cm-row">{body}</div>
+                <div key={r.listingId} role="listitem" className="emui-cm-item"><div className="emui-cm-row">{body}</div></div>
               );
             })}
           </div>
@@ -381,7 +385,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
 
 export const COMMUNITIES_CSS = `
 .emui-cm-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) 132px;align-items:center;gap:20px;padding:18px 20px;color:#18181b;text-decoration:none;box-sizing:border-box}
-.emui-cm-row+.emui-cm-row{border-top:1px solid rgba(21,21,21,.08)}
+.emui-cm-item+.emui-cm-item{border-top:1px solid rgba(21,21,21,.08)}
 .emui-cm-link{cursor:pointer;transition:background-color .15s ease}
 .emui-cm-link:hover{color:#18181b;background:rgba(21,21,21,.02)}
 .emui-cm-link:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:-2px}
