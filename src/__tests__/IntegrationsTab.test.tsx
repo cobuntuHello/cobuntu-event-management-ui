@@ -60,13 +60,30 @@ describe("the Integrations tab", () => {
     expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(4);
   });
 
-  it("shows a free event with no limit as one number, with no table repeating it", async () => {
+  it("shows a free event with no limit as one headline, with no table repeating it", async () => {
     show(tab({ capacity: { limit: null, limitFrom: null, taken: 66, left: null }, cobuntu: { sold: 66, salesMinor: 0 } }));
     expect(await screen.findByText("66")).toBeInTheDocument();
-    expect(screen.getByText("signed up, no limit")).toBeInTheDocument();
+    expect(screen.getByText("people signed up")).toBeInTheDocument();
+    expect(screen.getByText("All on Cobuntu. This event has no limit on places.")).toBeInTheDocument();
     // The seat ring is what the table's colours key to; without it neither is drawn.
     expect(screen.queryByText("Sold here")).not.toBeInTheDocument();
     expect(screen.queryByText(/paid out to/i)).not.toBeInTheDocument();
+  });
+
+  it("adds Luma to the headline and splits the number by where it came from", async () => {
+    show(tab({
+      capacity: { limit: null, limitFrom: null, taken: 88, left: null },
+      cobuntu: { sold: 66, salesMinor: 0 },
+      luma: { account, state: "linked", link, sales: { tickets: 22, refundedTickets: 0, salesMinor: 0, refundedMinor: 0, currency: "EUR", lines: [] } },
+    }));
+    expect(await screen.findByText("88")).toBeInTheDocument();
+    expect(screen.getByText("66 on Cobuntu, 22 on Luma. No limit on places.")).toBeInTheDocument();
+    expect(screen.getByText("Paid to House's Luma, before fees")).toBeInTheDocument();
+  });
+
+  it("calls paid tickets sold, not sign-ups, when there is no limit", async () => {
+    show(tab({ capacity: { limit: null, limitFrom: null, taken: 34, left: null }, cobuntu: { sold: 34, salesMinor: 102000 } }));
+    expect(await screen.findByText("tickets sold")).toBeInTheDocument();
   });
 
   it("lets a co-host connect only their own calendar, and shows them no money", async () => {
