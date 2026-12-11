@@ -73,6 +73,8 @@ export const PEOPLE_MESSAGES_EN = {
         complimentary: "Complimentary",
         // A companion place: an extra ticket somebody bought for another person.
         boughtBy: "Bought by {buyer}",
+        boughtOnLuma: "Bought on Luma",
+        signedUpOnLuma: "Signed up on Luma",
         // When the person got their place (bought, added, gifted or signed up). Host view only.
         registeredOn: "Registered {date}",
         confirmed: "Confirmed",

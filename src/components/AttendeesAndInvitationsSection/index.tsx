@@ -189,6 +189,24 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // don't double-count in revenue/fees KPIs).
   const [refundedSales, setRefundedSales] = useState<SaleRow[]>([]);
   const [refundSale, setRefundSale] = useState<SaleRow | null>(null);
+  // Places that came from Luma (the Integrations tab), by attendance id. Their
+  // money is on Luma: no Cobuntu sale, and nothing to refund here.
+  const [fromLuma, setFromLuma] = useState<Map<string, { amountMinor: number | null; currency: string | null }>>(new Map());
+  useEffect(() => {
+    if (!event?.id || !communityTag) return;
+    let gone = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/integrations/attendee-sources`, { headers: authHeaders() });
+        if (!res?.ok) return;
+        const data = await res.json();
+        if (!gone && Array.isArray(data?.sources)) setFromLuma(new Map(data.sources.map((x: any) => [x.attendanceId, x])));
+      } catch {
+        // The mark is extra: the list reads fine without it.
+      }
+    })();
+    return () => { gone = true; };
+  }, [event?.id, communityTag]);
   const [salesRefreshTick, setSalesRefreshTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
@@ -433,6 +451,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
    * Returns undefined for free / comp / invited attendees with no sale.
    */
   function findSaleForAttendee(a: any): SaleRow | undefined {
+    // A Luma place is paid on Luma, even by somebody who also bought here.
+    if (fromLuma.has(a.id)) return undefined;
     // Exact: the sale that paid for THIS place. The only way to match a
     // companion place (no account, no email) and the only unambiguous one for a
     // buyer who holds several places.
@@ -1121,7 +1141,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     // companion place is paid by whoever bought it, so lacking a match here is
     // not the same as being comped. Also needs the sales list to have loaded
     // (see salesLoaded).
-    const paid = sale
+    const luma = fromLuma.get(a.id);
+    if (luma) sub.push(tx(isPaid ? "boughtOnLuma" : "signedUpOnLuma"));
+    const paid = luma
+      ? (luma.amountMinor != null ? `${SYMBOLS[luma.currency ?? "EUR"] || luma.currency} ${(luma.amountMinor / 100).toFixed(2)}` : null)
+      : sale
       ? money(sale)
       : !isPaid
         ? tx("free")
