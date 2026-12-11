@@ -31,6 +31,11 @@ export interface HeaderMeta {
   /** The tile form. Absent (an app's own meta): the header draws `when` beside a clock. */
   date?: HeaderWhen | null;
   places: HeaderPlace[];
+  /**
+   * The day it ended, beside the header's "Ended" ("3 Nov 2026"), in the host's
+   * language and the event's own time zone. Null until the end has passed.
+   */
+  endedOn?: string | null;
 }
 
 function validDate(v: unknown): Date | null {
@@ -112,13 +117,25 @@ export function eventPlaces(event: any): HeaderPlace[] {
   return out;
 }
 
-export function eventHeaderMeta(event: any): HeaderMeta {
+export function eventHeaderMeta(event: any, now: Date = new Date()): HeaderMeta {
   const tz = event?.timezone ?? event?.timeZone ?? null;
   return {
     when: formatEventWhen(event?.startDate, event?.endDate, tz),
     date: eventWhenParts(event?.startDate, event?.endDate, tz),
     places: eventPlaces(event),
+    endedOn: formatEndedOn(event?.endDate, tz, now),
   };
+}
+
+/** "3 Nov 2026": the day an event ended, or null while it has not. */
+export function formatEndedOn(end: unknown, timeZone?: string | null, now: Date = new Date()): string | null {
+  const e = validDate(end);
+  if (!e || e >= now) return null;
+  try {
+    return new Intl.DateTimeFormat(eventDateLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: timeZone || undefined }).format(e);
+  } catch {
+    return new Intl.DateTimeFormat(eventDateLocale(), { day: "numeric", month: "short", year: "numeric" }).format(e);
+  }
 }
 
 /**

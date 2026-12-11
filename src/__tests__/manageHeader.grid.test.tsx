@@ -184,16 +184,29 @@ describe("EventManageHeader with the grid", () => {
     const cases: Array<["live" | "draft" | "unpublished" | "ended", string, string]> = [
       ["live", "Active", "#16a34a"],
       ["draft", "Draft", "#d97706"],
-      ["unpublished", "Unpublished", "#52525b"],
-      ["ended", "Ended", "#52525b"],
+      ["unpublished", "Unpublished", "#a1a1aa"],
+      ["ended", "Ended", "#a1a1aa"],
     ];
     for (const [state, word, color] of cases) {
       const { unmount } = render(<EventManageHeader {...props} state={state} />);
       const fact = screen.getByTestId("header-state");
       expect(fact.textContent).toBe(word);
-      expect((fact.querySelector(".emui-hd-statetile") as HTMLElement).style.getPropertyValue("--emui-state")).toBe(color);
+      // A dot in the state's colour, no tile and no icon: a fact, not a button.
+      expect((fact.querySelector(".emui-hd-dot") as HTMLElement).style.getPropertyValue("--emui-state")).toBe(color);
+      expect(fact.querySelector("svg")).toBeNull();
+      expect(fact.querySelector(".emui-hd-tile")).toBeNull();
       unmount();
     }
+  });
+
+  it("says the day an ended event ended, and nothing more for any other state", () => {
+    const meta = { when: null, places: [], endedOn: "3 Nov 2026" };
+    const { unmount } = render(<EventManageHeader {...props} state="ended" meta={meta} />);
+    expect(screen.getByTestId("header-state").textContent).toBe("Ended· 3 Nov 2026");
+    expect(screen.getByTestId("header-state-when").textContent).toBe("· 3 Nov 2026");
+    unmount();
+    render(<EventManageHeader {...props} state="live" meta={meta} />);
+    expect(screen.queryByTestId("header-state-when")).toBeNull();
   });
 });
 
