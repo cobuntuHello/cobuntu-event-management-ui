@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ExternalLink, Lock } from "lucide-react";
+import { ExternalLink, Lock, Ticket } from "lucide-react";
 import { formatRelativeTime } from "../components/activity/activitySentences";
 import type { CalendarView, TabPlatform, TabView } from "./api";
 import { COBUNTU_LOGO, GOOGLE_CALENDAR_LOGO, LUMA_LOGO, SHOTGUN_LOGO } from "./brand";
@@ -63,6 +63,7 @@ function Seats({ view }: { view: TabView }) {
       <SourceRow
         key="free"
         color={FREE}
+        icon={<Ticket />}
         name={t("stillFree")}
         hint={limitFrom === "platform" ? t("limitFromLuma") : lumaOn ? t("eitherSide") : manage ? t("sellBelow") : undefined}
         count={left ?? 0}
