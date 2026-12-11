@@ -60,8 +60,8 @@ const sales = [
     sale("s-m1", 6500, { id: marta.id, name: marta.name }, marta.email),
 ];
 
-function render(attendees: any[]) {
-    mockFetch([emptyStatsRoute, emptyInvitationsRoute, { url: /\/sales/, body: { sales } }]);
+function render(attendees: any[], salesList: any[] = sales) {
+    mockFetch([emptyStatsRoute, emptyInvitationsRoute, { url: /\/sales/, body: { sales: salesList } }]);
     renderWithConfig(
         <AttendeesAndInvitationsSection
             event={{ id: "evt-1", slug: "evt-1", requiresApproval: false, price: 5000, currency: "EUR", refundPolicy: null, tiers: [wine, noWine], attendees }}
@@ -124,6 +124,36 @@ describe("AttendeesAndInvitationsSection: by buyer", () => {
 
         await user.click(within(lines[1]!).getByRole("button", { name: /Refund .*50\.00/ }));
         expect(await screen.findByTestId("refund-modal-amount")).toHaveTextContent("50.00");
+    });
+
+    it("offers Refund both when the buyer's tickets are one order, and opens one window for both", async () => {
+        const user = userEvent.setup();
+        // Both of Tomás's tickets in one checkout.
+        const oneOrder = sales.map((s) => s.id.startsWith("s-t") ? { ...s, transaction: { ...s.transaction, id: "txn-tomas" } } : s);
+        render([tomasOwn, tomasGuest, martaOwn], oneOrder);
+        const head = within(await screen.findByTestId("buyer-group")).getAllByRole("button")[0]!;
+        await waitFor(() => expect(head).toHaveTextContent("115.00"));
+        await user.click(head);
+        await user.click(within(screen.getByTestId("buyer-tickets")).getByText("Rui"));
+
+        const row = within(await screen.findByTestId("order-refund"));
+        expect(row.getByText("Both tickets")).toBeInTheDocument();
+        await user.click(row.getByRole("button", { name: /Refund both .*115\.00/ }));
+        const modal = within(await screen.findByTestId("refund-order-modal"));
+        expect(modal.getByText("Refund both tickets?")).toBeInTheDocument();
+        expect(modal.getAllByTestId("refund-order-line")).toHaveLength(2);
+        expect(modal.getByTestId("refund-order-total")).toHaveTextContent("115.00");
+    });
+
+    it("no Refund both for tickets bought in two orders", async () => {
+        const user = userEvent.setup();
+        render([tomasOwn, tomasGuest, martaOwn]);
+        const head = within(await screen.findByTestId("buyer-group")).getAllByRole("button")[0]!;
+        await waitFor(() => expect(head).toHaveTextContent("115.00"));
+        await user.click(head);
+        await user.click(within(screen.getByTestId("buyer-tickets")).getByText("Rui"));
+        await screen.findByTestId("attendee-tickets");
+        expect(screen.queryByTestId("order-refund")).not.toBeInTheDocument();
     });
 
     it("does not group or count buyers when nobody holds more than one ticket", async () => {

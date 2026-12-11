@@ -18,8 +18,9 @@ import {
   TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
-import { AttendeeDetailDrawer, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
-import { refundStateOf } from "./refundState";
+import { AttendeeDetailDrawer, type AttendeeOrderRefund, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
+import { orderRefundOf, refundStateOf } from "./refundState";
+import { RefundOrderModal } from "./RefundOrderModal";
 import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
@@ -109,6 +110,7 @@ const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", BRL: 
 export function AttendeesAndInvitationsSection({ event, communityTag, isPublished, isPast, refreshKey = 0, onInviteClick, onAddClick, onGiftClick, eventIdOrSlug, belowRevenueSlot, canPromoteAttendeeToHost, onPromoteAttendeeFromDrawer }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeesSection");
+  const td = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
   /*
    * Item roles: everyone on the team reads this list; the people side (add,
    * invite, gift, approve, resend, rename, remove a place) is 'guests' (Owner,
@@ -237,6 +239,10 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // don't double-count in revenue/fees KPIs).
   const [refundedSales, setRefundedSales] = useState<SaleRow[]>([]);
   const [refundSale, setRefundSale] = useState<SaleRow | null>(null);
+  // Refund both (T-514): every ticket of one order in one window.
+  const [refundOrder, setRefundOrder] = useState<{
+    saleIds: string[]; lines: Array<{ label: string; amount: string }>; total: string; bypass: boolean; buyerName: string | null;
+  } | null>(null);
   // Places that came from Luma (the Integrations tab), by attendance id. Their
   // money is on Luma: no Cobuntu sale, and nothing to refund here.
   // listPriceMinor: Luma let them in at 0 on a ticket that costs this much
@@ -1072,6 +1078,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           && !findSaleForAttendee(drawerAttendee)}
         payment={drawerAttendee ? paymentFor(drawerAttendee) : undefined}
         orderTickets={drawerAttendee ? orderTicketsFor(drawerAttendee) : undefined}
+        orderRefund={drawerAttendee ? orderRefundFor(drawerAttendee) : undefined}
       />
 
       {/* Phase H of host-refunds-and-sales-visibility (2026-05-25):
@@ -1088,6 +1095,20 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           setSalesRefreshTick((t) => t + 1);
           showToast(tx("toastRefundIssued"));
         }}
+      />
+      <RefundOrderModal
+        open={refundOrder !== null}
+        onClose={() => setRefundOrder(null)}
+        onRefunded={(count) => {
+          setSalesRefreshTick((t) => t + 1);
+          showToast(tx("toastOrderRefunded", { count }));
+        }}
+        communityTag={communityTag}
+        buyerName={refundOrder?.buyerName ?? null}
+        lines={refundOrder?.lines ?? []}
+        total={refundOrder?.total ?? ""}
+        saleIds={refundOrder?.saleIds ?? []}
+        bypass={refundOrder?.bypass ?? false}
       />
 
     </div>
@@ -1208,6 +1229,41 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       current: p.id === a.id,
       payment: paymentFor(p),
     }));
+  }
+
+  /*
+   * Refund both under the drawer's Tickets (board 05 D/E): one refund for the
+   * whole order, one email to the buyer. Only for a role that refunds, and
+   * only when every ticket is one order's (orderRefundOf has the rules).
+   */
+  function orderRefundFor(a: any): AttendeeOrderRefund | undefined {
+    if (!canRefund) return undefined;
+    const list = placesByBuyer.get(buyerOfPlace(a).key);
+    if (!list || list.length < 2) return undefined;
+    const policy = event?.refundPolicy as { mode?: string } | null | undefined;
+    const tickets = list.map((p) => {
+      const sale = findSaleForAttendee(p);
+      return { place: p, sale, state: refundStateOf(sale, policy) };
+    });
+    const plan = orderRefundOf(tickets);
+    if (!plan) return undefined;
+    const n = list.length;
+    if (plan.kind === "blocked") {
+      return { title: "", action: "", note: n === 2 ? td("refundBothNone") : td("refundAllNone") };
+    }
+    const total = money(tickets[0].sale!, plan.totalCents);
+    return {
+      title: n === 2 ? td("refundBoth") : td("refundAll", { count: n }),
+      note: tickets.some((t) => t.state === "refund-extended") ? td("refundExtended") : td("refundInWindow"),
+      action: n === 2 ? td("refundBothAction", { amount: total }) : td("refundAllAction", { amount: total }),
+      onRefund: () => setRefundOrder({
+        saleIds: plan.saleIds,
+        bypass: plan.bypass,
+        total,
+        buyerName: buyerNameOf(a) || null,
+        lines: tickets.map((t) => ({ label: t.place.tier?.name || td("ticket"), amount: money(t.sale!) })),
+      }),
+    };
   }
 
   /** Who bought a companion place: their email, or the member they are in this list. */

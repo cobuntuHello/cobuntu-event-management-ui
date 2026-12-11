@@ -75,6 +75,22 @@ interface Props {
    * refund, since each ticket is its own sale.
    */
   orderTickets?: AttendeeOrderTicket[];
+  /**
+   * Refund both (T-514), under the Tickets: one refund for the whole order,
+   * one email to the buyer. Without `onRefund` it is only the reason there is
+   * none (one ticket was paid out), shown under the list.
+   */
+  orderRefund?: AttendeeOrderRefund;
+}
+
+export interface AttendeeOrderRefund {
+  /** "Both tickets", "All 3 tickets". */
+  title: string;
+  /** "Inside the refund window"; or, with no onRefund, why there is no Refund both. */
+  note: string;
+  /** "Refund both € 115.00". */
+  action: string;
+  onRefund?: () => void;
 }
 
 export interface AttendeeOrderTicket {
@@ -101,7 +117,7 @@ export interface AttendeePayment {
   onRefund?: () => void;
 }
 
-export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment, orderTickets }: Props) {
+export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment, orderTickets, orderRefund }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
   // Pkg-portable avatar rendering: consumer can inject its own via
@@ -308,7 +324,29 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
                       : <div className="pb-2" />}
                   </div>
                 ))}
+                {orderRefund?.onRefund && (
+                  <div className="flex items-center justify-between gap-4 px-4 py-3 bg-zinc-50" data-testid="order-refund">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-900">{orderRefund.title}</p>
+                      <p className="text-[12.5px] text-zinc-500 mt-0.5">{orderRefund.note}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { handleClose(); orderRefund.onRefund!(); }}
+                      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] px-4 text-[13.5px] font-semibold text-zinc-900 cursor-pointer whitespace-nowrap hover:brightness-95"
+                      style={{ background: "rgba(24,24,27,.07)" }}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                      </svg>
+                      {orderRefund.action}
+                    </button>
+                  </div>
+                )}
               </div>
+              {orderRefund && !orderRefund.onRefund && (
+                <p className="mt-3 text-[12.5px] text-zinc-500 leading-relaxed" data-testid="order-refund-none">{orderRefund.note}</p>
+              )}
             </div>
           ) : (attendee.tier?.name || payment?.paid) && (
             <div className="px-5 pt-6" data-testid="attendee-payment">
