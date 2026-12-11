@@ -3,7 +3,7 @@
  * that money, so it offers no refund and never calls the place Complimentary.
  */
 import { describe, it, expect } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { AttendeesAndInvitationsSection } from "../components/AttendeesAndInvitationsSection";
 import { renderWithConfig, mockFetch } from "./test-utils";
 
@@ -33,6 +33,9 @@ describe("AttendeesAndInvitationsSection: bought on Luma", () => {
         await waitFor(() => expect(screen.getByText(/Bought on Luma/)).toBeInTheDocument());
         expect(screen.getByText(/45\.00/)).toBeInTheDocument();
         expect(screen.queryByText(/Complimentary/)).toBeNull();
-        expect(screen.queryByRole("button", { name: /^Refund$/ })).toBeNull();
+        // Open the person: their Payment section says the amount and offers no refund.
+        fireEvent.click(screen.getByText("Rita"));
+        await waitFor(() => expect(screen.getAllByText(/45\.00/).length).toBeGreaterThan(1));
+        expect(screen.queryByRole("button", { name: /refund/i })).toBeNull();
     });
 });
