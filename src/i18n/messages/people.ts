@@ -74,6 +74,12 @@ export const PEOPLE_MESSAGES_EN = {
         // A companion place: an extra ticket somebody bought for another person.
         boughtBy: "Bought by {buyer}",
         boughtOnLuma: "Bought on Luma",
+        // Attendees by buyer (T-514): one row per buyer, their tickets under it.
+        buyerTickets: "{count, plural, one {# ticket} other {# tickets}}",
+        ticketsAndBuyers: "{tickets, plural, one {# ticket} other {# tickets}} · {buyers, plural, one {# buyer} other {# buyers}}",
+        paidOnLuma: "On Luma",
+        ticketFor: "For {name}",
+        guestOf: "Guest of {buyer}",
         signedUpOnLuma: "Signed up on Luma",
         // Luma let them in at 0 on a ticket that costs money here.
         lumaUnpaid: "Paid nothing on Luma. The ticket is {price} here.",
@@ -136,6 +142,8 @@ export const PEOPLE_MESSAGES_EN = {
         registered: "Registered",
         // The Payment section: the ticket, what they paid, and what the host can do about it.
         payment: "Payment",
+        // A buyer with several tickets: Payment becomes Tickets, one refund per ticket (T-514).
+        tickets: "Tickets",
         ticket: "Ticket",
         paid: "Paid",
         refundInWindow: "Inside the refund window",
@@ -739,6 +747,7 @@ export const PEOPLE_MESSAGES_EN = {
         sortName: "Name, A to Z",
         sortPaid: "Paid, highest first",
         groupNone: "None",
+        groupBuyer: "Buyer",
         chipValues: "{label}: {values}",
         chipNot: "{label}: not {values}",
         chipContains: "{label}: contains “{text}”",

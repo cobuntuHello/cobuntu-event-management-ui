@@ -175,3 +175,20 @@ describe("group", () => {
     expect(vip!.total).toBeNull();
   });
 });
+
+describe("group by buyer (T-514)", () => {
+  it("puts the places a buyer paid for with their own place, in list order, and totals what they paid", () => {
+    const own = person({ key: "t1", name: "Tomás", paid: { minor: 6500, currency: "EUR" } });
+    const guest = person({ key: "t2", name: "Rui", buyer: { key: "t1", name: "Tomás" }, paid: { minor: 5000, currency: "EUR" } });
+    const marta = person({ key: "m1", name: "Marta", paid: { minor: 6500, currency: "EUR" } });
+    const groups = groupPeople([own, marta, guest], "buyer");
+    expect(groups.map((g) => [g.key, g.people.map((p) => p.key)])).toEqual([["t1", ["t1", "t2"]], ["m1", ["m1"]]]);
+    expect(groups[0]!.total).toEqual({ minor: 11500, currency: "EUR" });
+  });
+
+  it("keeps tickets bought only for others together under the buyer's key", () => {
+    const a = person({ key: "c1", name: "Ana", buyer: { key: "e:joao@x.pt", name: "joao@x.pt" } });
+    const b = person({ key: "c2", name: "Bea", buyer: { key: "e:joao@x.pt", name: "joao@x.pt" } });
+    expect(groupPeople([a, b], "buyer").map((g) => g.people.length)).toEqual([2]);
+  });
+});

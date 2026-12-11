@@ -69,6 +69,23 @@ interface Props {
    * only draws it. Absent: no Payment line beyond the ticket.
    */
   payment?: AttendeePayment;
+  /**
+   * Every ticket this person's buyer holds, when there are two or more
+   * (T-514). Payment becomes Tickets: one line per ticket, each with its own
+   * refund, since each ticket is its own sale.
+   */
+  orderTickets?: AttendeeOrderTicket[];
+}
+
+export interface AttendeeOrderTicket {
+  id: string;
+  /** The ticket type ("Dinner, wine included"); null when the event has none. */
+  ticket: string | null;
+  /** "For Tomás", "Guest of Tomás". */
+  who: string;
+  /** The place this drawer is open on. */
+  current: boolean;
+  payment: AttendeePayment;
 }
 
 export interface AttendeePayment {
@@ -84,7 +101,7 @@ export interface AttendeePayment {
   onRefund?: () => void;
 }
 
-export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment }: Props) {
+export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment, orderTickets }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
   // Pkg-portable avatar rendering: consumer can inject its own via
@@ -272,7 +289,28 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
           {/* Payment: the ticket, what they paid, and the one thing the host
               can do about the money (or why not). Refund used to sit on the
               row; it lives here so the list stays a list. */}
-          {(attendee.tier?.name || payment?.paid) && (
+          {/* Tickets: a buyer with several, one line each, each refunded on
+              its own (only confirmed tickets are listed, so each may refund). */}
+          {orderTickets && orderTickets.length > 1 ? (
+            <div className="px-5 pt-6" data-testid="attendee-tickets">
+              <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("tickets")}</p>
+              <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">
+                {orderTickets.map((t) => (
+                  <div key={t.id} data-testid="order-ticket" data-current={t.current || undefined}>
+                    <div className="px-4 pt-3 pb-1">
+                      <p className="text-sm font-medium text-zinc-900">{t.ticket || tx("ticket")}</p>
+                      <p className="text-[13px] text-zinc-500 tabular-nums">
+                        {t.who}{t.payment.paid ? ` · ${t.payment.paid}` : ""}
+                      </p>
+                    </div>
+                    {t.payment.onRefund
+                      ? <RefundLine payment={t.payment} tx={tx} onRefund={() => { handleClose(); t.payment.onRefund!(); }} />
+                      : <div className="pb-2" />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (attendee.tier?.name || payment?.paid) && (
             <div className="px-5 pt-6" data-testid="attendee-payment">
               <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("payment")}</p>
               <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">

@@ -39,6 +39,12 @@ export interface Person<T = unknown> {
   /** When they registered or bought (ISO). */
   at: string | null;
   answers: FormAnswers | null;
+  /**
+   * Who paid for this place, when that is someone else (a ticket bought for
+   * them). Several places with the same buyer key group as one buyer (T-514).
+   * Absent = they paid for themselves: their own key is the buyer key.
+   */
+  buyer?: { key: string; name: string } | null;
   /** The tab's own row, handed back untouched. */
   item: T;
 }
@@ -70,7 +76,8 @@ export interface Filters {
 export const NO_FILTERS: Filters = { options: [], how: [], paid: "any", date: "any", answers: [] };
 
 export type SortKey = "newest" | "oldest" | "name" | "paid";
-export type GroupKey = "none" | "option" | "how";
+/** "buyer": one group per person who paid, their own place and the ones they bought for others (T-514). */
+export type GroupKey = "none" | "option" | "how" | "buyer";
 
 /** Words the engine needs for answers that are not text (a ticked box). */
 export interface EngineWords { yes: string; no: string }
@@ -227,10 +234,16 @@ export interface Group<T> {
   total: { minor: number; currency: string } | null;
 }
 
+/** The buyer a place belongs to: whoever paid for it, else the person themselves. */
+export function buyerKeyOf(p: Person): string {
+  return p.buyer?.key || p.key;
+}
+
 /** The key a person falls under; "" = none (no ticket, no known way in). */
 function groupKeyOf(p: Person, by: GroupKey): string {
   if (by === "option") return p.option?.id ?? "";
   if (by === "how") return p.how ?? "";
+  if (by === "buyer") return buyerKeyOf(p);
   return "all";
 }
 

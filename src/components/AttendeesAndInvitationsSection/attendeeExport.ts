@@ -46,6 +46,12 @@ export interface AttendeeExportInput {
     hostNameById: Map<string, string>;
     /** The older sales-feed match, used only when a place has no `paid`. */
     saleFor?: (attendee: any) => MatchedSale | undefined;
+    /**
+     * Who paid for each place and where it sits in their order (T-514): "Tomás
+     * Ribeiro", ticket 2 of 2. The two columns appear only when someone holds
+     * more than one ticket; one line per ticket stays, as seating needs.
+     */
+    buyerOf?: (attendee: any) => { name: string; index: number; count: number } | null;
     /** Translated words for the How column; English when omitted. */
     words?: Partial<AttendeeExportWords>;
 }
@@ -113,6 +119,8 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
     const hasSplit = input.attendees.some((a) => a.paid && "split" in a.paid);
     const hasDonation = input.attendees.some((a) => (a.paid?.split?.donation ?? 0) > 0);
 
+    const hasOrders = input.attendees.some((a) => (input.buyerOf?.(a)?.count ?? 1) > 1);
+
     const columns: ExportColumn[] = [
         { header: "Name" },
         { header: "Email" },
@@ -121,6 +129,7 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
         { header: "Tier" },
         { header: "Status" },
         { header: "How" },
+        ...(hasOrders ? [{ header: "Bought by" } as ExportColumn, { header: "Bought together" } as ExportColumn] : []),
         { header: "Ticket price", kind: "money" },
         { header: "Currency" },
         { header: "Got their place", kind: "date" },
@@ -189,6 +198,7 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
             a.tier?.name || "",
             statusOf(a),
             how,
+            ...(hasOrders ? buyerCells(input.buyerOf?.(a) ?? null) : []),
             price,
             paid?.currency || matched?.currency || input.eventCurrency,
             dateOf(a.registeredAt),
@@ -199,4 +209,10 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
     });
 
     return { sheetName: input.eventName || "Attendees", columns, rows };
+}
+
+/** "Bought by" and "Bought together" ("2 of 2"; blank for a single ticket). */
+function buyerCells(b: { name: string; index: number; count: number } | null): ExportCell[] {
+    if (!b) return ["", ""];
+    return [b.name, b.count > 1 ? `${b.index} of ${b.count}` : ""];
 }

@@ -18,7 +18,7 @@ import {
   TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
-import { AttendeeDetailDrawer, type AttendeePayment } from "./AttendeeDetailDrawer";
+import { AttendeeDetailDrawer, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
 import { refundStateOf } from "./refundState";
 import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
@@ -30,7 +30,7 @@ import {
 } from "../peopleFilters/PeopleFilters";
 import {
   activeCount, answerColumns, answerValues, applyFilters, groupPeople, NO_FILTERS, questionsOf, sortPeople,
-  type GroupKey, type Person, type SortKey,
+  type Group, type GroupKey, type Person, type SortKey,
 } from "../peopleFilters/engine";
 
 interface Props {
@@ -153,6 +153,53 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return null;
   };
   const approved = attendees.filter((a: any) => !a.status || a.status === "APPROVED");
+
+  /*
+   * WHO PAID FOR EACH PLACE (T-514). A companion place (an extra ticket bought
+   * for someone else) names its buyer by purchaserUserId / purchaserEmail; the
+   * buyer's own place is the one with that account or email. Every place of one
+   * buyer shares a key: the id of the buyer's own place when it is on the list,
+   * else the buyer's account or email, so tickets bought only for others still
+   * sit together. A confirmed own place wins over a cancelled one.
+   */
+  const placeRank = (a: any) => (!a.status || a.status === "APPROVED" ? 2 : a.status === "PENDING" ? 1 : 0);
+  const ownPlaceByBuyer = new Map<string, any>();
+  for (const a of attendees) {
+    if (a.companion) continue;
+    // A guest's user.id is a stand-in (the place's own id), never an account.
+    const ids = [
+      a.type !== "guest" && a.user?.id ? `u:${a.user.id}` : null,
+      (a.email || a.user?.email) ? `e:${String(a.email || a.user?.email).toLowerCase()}` : null,
+    ];
+    for (const id of ids) {
+      if (!id) continue;
+      const seen = ownPlaceByBuyer.get(id);
+      if (!seen || placeRank(a) > placeRank(seen)) ownPlaceByBuyer.set(id, a);
+    }
+  }
+  function buyerOfPlace(a: any): { key: string; own: any | null } {
+    if (!a.companion) return { key: String(a.id), own: a };
+    const ids = [
+      a.purchaserUserId ? `u:${a.purchaserUserId}` : null,
+      a.purchaserEmail ? `e:${String(a.purchaserEmail).toLowerCase()}` : null,
+    ].filter((x): x is string => !!x);
+    for (const id of ids) {
+      const own = ownPlaceByBuyer.get(id);
+      if (own) return { key: String(own.id), own };
+    }
+    return { key: ids[0] ?? String(a.id), own: null };
+  }
+  /** The confirmed places of each buyer, their own place first. */
+  const placesByBuyer = new Map<string, any[]>();
+  for (const a of approved) {
+    const k = buyerOfPlace(a).key;
+    const list = placesByBuyer.get(k);
+    if (list) list.push(a); else placesByBuyer.set(k, [a]);
+  }
+  for (const list of placesByBuyer.values()) list.sort((x, y) => Number(!!x.companion) - Number(!!y.companion));
+  const buyerCount = placesByBuyer.size;
+  const someoneHoldsSeveral = buyerCount < approved.length;
+
   const rejected = attendees.filter((a: any) => a.status === "REJECTED");
   // CANCELLED rows. Under the new Reserve-Before-Decide flow (2026-06-14)
   // the bucket covers buyer self-cancel from PENDING + admin removal +
@@ -223,7 +270,12 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // lists only (Registered, Pending, Rejected, Cancelled), client-side, since
   // the event read already carries every attendee with their form answers.
   const tf = useEventT("eventsUi.manageUi.peopleFilters");
-  const pf = usePeopleFilters();
+  // By buyer is the default (T-514): hosts run the door by who paid. The list
+  // falls back to no grouping when nobody holds more than one ticket.
+  const pf = usePeopleFilters({ group: "buyer" });
+  // The buyers whose tickets are shown under their row. Closed by default.
+  const [openBuyers, setOpenBuyers] = useState<Set<string>>(() => new Set());
+  const toggleBuyer = (k: string) => setOpenBuyers((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(""), 2500); }
 
@@ -488,6 +540,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       isPaid,
       hostNameById,
       saleFor: (a) => findSaleForAttendee(a),
+      buyerOf: (a) => {
+        const list = placesByBuyer.get(buyerOfPlace(a).key);
+        const i = list ? list.indexOf(a) : -1;
+        return list && i >= 0 ? { name: buyerNameOf(a), index: i + 1, count: list.length } : null;
+      },
     });
     downloadTable(table, format, `${event?.slug || event?.id}-attendees`);
   }
@@ -631,6 +688,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       paid: sale ? { minor: sale.grossAmount, currency: sale.currency } : null,
       at: a.registeredAt ?? a.createdAt ?? null,
       answers: a.formAnswers && Array.isArray(a.formAnswers.fields) ? a.formAnswers : null,
+      buyer: a.companion ? { key: buyerOfPlace(a).key, name: buyerNameOf(a) } : null,
       item: a,
     };
   };
@@ -657,6 +715,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     sorts: (["newest", "oldest", "name", ...(isPaid ? ["paid"] : [])] as SortKey[]),
     groups: ([
       "none",
+      // By buyer only where it changes something, and on the confirmed list,
+      // the one the door runs on.
+      ...(tab === "approved" && someoneHoldsSeveral ? ["buyer"] : []),
       ...(tierOrder.length > 1 ? ["option"] : []),
       ...(howKeys.length > 1 ? ["how"] : []),
     ] as GroupKey[]),
@@ -667,7 +728,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const filtersOn = filterable && activeCount(pf.filters) > 0;
   const filtered = filterable ? sortPeople(applyFilters(people, pf.filters, Date.now(), words), pf.sort) : [];
   const groups = filterable && groupBy !== "none"
-    ? groupPeople(filtered, groupBy, groupBy === "option" ? tierOrder.map((o) => o.id) : howKeys)
+    ? groupPeople(filtered, groupBy, groupBy === "option" ? tierOrder.map((o) => o.id) : groupBy === "how" ? howKeys : [])
     : null;
   // The answer column: the first question being filtered on (one column fits).
   const answerCol = filterable ? answerColumns(pf.filters)[0] ?? null : null;
@@ -788,6 +849,12 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         subtitle={
           <>
             {tx("subtitle")}
+            {/* "15 tickets · 12 buyers", when some buyer holds more than one. */}
+            {tab === "approved" && someoneHoldsSeveral && (
+              <span className="ml-2 tabular-nums" data-testid="tickets-buyers" style={{ color: tone(55) }}>
+                {tx("ticketsAndBuyers", { tickets: approved.length, buyers: buyerCount })}
+              </span>
+            )}
             {/* How many are waiting on the host: a dot and a word, not a pill. */}
             {requiresApproval && pendingAttendees.length > 0 && (
               <span className="ml-2 inline-flex align-middle">
@@ -954,7 +1021,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           )}
 
           {/* The attendance lists, filtered, sorted and (if asked) grouped. */}
-          {filterable && (groups
+          {filterable && (groups && groupBy === "buyer"
+            ? groups.map((g, gi) => renderBuyerGroup(g, gi > 0))
+            : groups
             ? groups.map((g, gi) => {
                 const name = g.key === ""
                   ? (groupBy === "option" ? tf("noTicket") : tf("howSelf"))
@@ -1002,6 +1071,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           && (drawerAttendee.status || "APPROVED") === "APPROVED"
           && !findSaleForAttendee(drawerAttendee)}
         payment={drawerAttendee ? paymentFor(drawerAttendee) : undefined}
+        orderTickets={drawerAttendee ? orderTicketsFor(drawerAttendee) : undefined}
       />
 
       {/* Phase H of host-refunds-and-sales-visibility (2026-05-25):
@@ -1052,6 +1122,86 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         isPaid={isPaid}
         onOpen={() => setDrawerAttendee(a)} />
     );
+  }
+
+  /** The name of whoever paid for this place: their own place's name, else how the companion names them. */
+  function buyerNameOf(a: any): string {
+    const { own } = buyerOfPlace(a);
+    return own ? String(own.name || own.user?.name || own.email || "") : (purchaserLabel(a) || "");
+  }
+
+  /*
+   * A buyer with several tickets (T-514): one row saying how many and which,
+   * with what they paid in all; it opens to each ticket's own row, and each of
+   * those opens the drawer. A buyer with one ticket is just that ticket's row.
+   */
+  function renderBuyerGroup(g: Group<any>, divided: boolean) {
+    const places = g.people.map((p) => p.item);
+    if (places.length === 1) return renderAttendeeRow(places[0], divided);
+    const own = places.find((a) => String(a.id) === g.key) ?? null;
+    const name = own ? (own.name || own.user?.name || tx("unknown")) : (g.people[0]!.buyer?.name || tx("unknown"));
+    const open = openBuyers.has(g.key);
+    const mix = tierMixOf(places);
+    const onLumaOnly = places.every((a) => fromLuma.has(a.id));
+    return (
+      <div key={`b-${g.key}`} data-testid="buyer-group">
+        <ListRow
+          avatar={avatarFor(own ?? { name })}
+          name={name}
+          guestLabel={own?.type === "guest" ? tx("guest") : undefined}
+          sub={own ? handleOf(own) : []}
+          ticket={
+            <>
+              {tx("buyerTickets", { count: places.length })}
+              {mix && <span className="hidden truncate text-[12px] md:block" style={{ color: tone(58) }}>{mix}</span>}
+            </>
+          }
+          paid={g.total ? fmtAmount(g.total.minor, g.total.currency) : onLumaOnly ? tx("paidOnLuma") : null}
+          status={<StatusDot tone="green" label={tx("confirmed")} />}
+          answer={answerCol ? answerFor(own ?? places[0]) : undefined}
+          onOpen={() => toggleBuyer(g.key)}
+          expanded={open}
+          divided={divided}
+        />
+        {open && (
+          // Indented under the buyer; the columns stay aligned because only
+          // the name column gives up the room.
+          <div data-testid="buyer-tickets" className="md:pl-12" style={{ background: tone(2.5) }}>
+            {places.map((a) => renderAttendeeRow(a, true))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /** "1 Wine included · 1 Without wine": how many of each ticket, in list order. */
+  function tierMixOf(places: any[]): string {
+    const counts = new Map<string, number>();
+    for (const a of places) {
+      const t = a.tier?.name;
+      if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    return Array.from(counts, ([t, n]) => `${n} ${t}`).join(" · ");
+  }
+
+  /*
+   * Every ticket this place's buyer holds, for the drawer's Tickets section:
+   * each with its own Refund, since each ticket is its own sale. Only when
+   * there are two or more; one ticket keeps the Payment section.
+   */
+  function orderTicketsFor(a: any): AttendeeOrderTicket[] | undefined {
+    const list = placesByBuyer.get(buyerOfPlace(a).key);
+    if (!list || list.length < 2) return undefined;
+    const buyer = buyerNameOf(a);
+    return list.map((p) => ({
+      id: String(p.id),
+      ticket: p.tier?.name || null,
+      who: p.companion
+        ? (p.name ? tx("ticketFor", { name: p.name }) : tx("guestOf", { buyer }))
+        : tx("ticketFor", { name: p.name || p.user?.name || buyer }),
+      current: p.id === a.id,
+      payment: paymentFor(p),
+    }));
   }
 
   /** Who bought a companion place: their email, or the member they are in this list. */
@@ -1454,7 +1604,7 @@ const ROW_GRID_ANSWER =
 const HEADER_GRID_ANSWER = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_minmax(20px,auto)] md:gap-x-4";
 
 function ListRow({
-  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided, answer,
+  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided, answer, expanded,
 }: {
   avatar: React.ReactNode;
   name: string;
@@ -1464,7 +1614,7 @@ function ListRow({
   sub?: string[];
   /** Extra lines under the name on every viewport (a refund's reason). */
   lines?: React.ReactNode;
-  ticket?: string | null;
+  ticket?: React.ReactNode;
   paid?: React.ReactNode;
   paidTitle?: string;
   status: React.ReactNode;
@@ -1476,6 +1626,8 @@ function ListRow({
   divided?: boolean;
   /** The answer being filtered on. undefined = no answer column; "" = they gave none. */
   answer?: string;
+  /** A row that opens rows under it (a buyer's tickets): whether they show. */
+  expanded?: boolean;
 }) {
   const clickable = !!onOpen;
   const withAnswer = answer !== undefined;
@@ -1483,6 +1635,7 @@ function ListRow({
     <div
       role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
+      aria-expanded={expanded}
       onClick={onOpen}
       onKeyDown={clickable ? (e) => {
         // Only the row's own key presses: Enter on its Refund button must not
@@ -1540,7 +1693,7 @@ function ListRow({
           {trailing}
         </div>
       ) : clickable ? (
-        <Chevron className={`hidden self-center md:block ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} />
+        <Chevron className={`hidden self-center md:block ${expanded ? "rotate-90" : ""} ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} />
       ) : null}
 
       {actions && (
