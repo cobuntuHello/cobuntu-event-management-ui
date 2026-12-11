@@ -4,6 +4,7 @@ import * as React from "react";
 import { useEventManagementConfig } from "../config";
 import { useIntegrationsApi, IntegrationsApiError, type TabPlatform, type TabView } from "./api";
 import { IntegrationsOverview } from "./IntegrationsOverview";
+import { Slide } from "./Slide";
 import { ConnectLumaWindow, CreateOnLumaWindow, HistoryWindow, LinkLumaWindow, StopDetailsWindow, UnlinkWindow } from "./lumaWindows";
 import { ConnectGoogleWindow, ConnectShotgunWindow, GoogleResultWindow, type GoogleWhich } from "./otherWindows";
 import { LumaPage, ShotgunPage } from "./PlatformPages";
@@ -151,8 +152,11 @@ export function IntegrationsTab({ event, communityTag, showToast, onOpenAttendee
     window.location.assign(authUrl);
   };
 
+  const shown = (page === "luma" && view.luma.link) || (page === "shotgun" && view.shotgun.link) ? page : null;
+
   return (
     <>
+      <Slide pageKey={shown ?? "overview"} from={shown ? "right" : "left"}>
       {page === "luma" && view.luma.link ? (
         <LumaPage view={view} actions={pageActions("luma")} />
       ) : page === "shotgun" && view.shotgun.link ? (
@@ -173,6 +177,7 @@ export function IntegrationsTab({ event, communityTag, showToast, onOpenAttendee
           }}
         />
       )}
+      </Slide>
 
       {open?.kind === "connectLuma" ? <ConnectLumaWindow {...shared} /> : null}
       {open?.kind === "replaceKey" ? <ConnectLumaWindow {...shared} replace /> : null}
