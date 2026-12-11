@@ -7,7 +7,7 @@
  * Payment line is one of:
  *
  *   refund / refund-extended → a "Refund € 25.00" button (opens RefundSaleModal)
- *   closed                   → "Refund window closed" and where to change it
+ *   closed                   → "Refund window closed", and why
  *   paid-out                 → "Paid out" and "Open Stripe" (new tab)
  *   none                     → nothing (free / comped / blocked)
  *
@@ -109,7 +109,7 @@ describe("AttendeesAndInvitationsSection — refund matrix, in the drawer", () =
     it("extended + ELIGIBLE → Refund button, saying it is past the standard window", async () => {
         const pay = await openDrawer("ELIGIBLE", baseEvent({ refundPolicy: { mode: "extended", updatedAt: "", updatedByUserId: null } }));
         expect(pay.getByRole("button", { name: /Refund .*25\.00/ })).toBeEnabled();
-        expect(pay.getByText(/Extended refunds is on/)).toBeInTheDocument();
+        expect(pay.getByText("Past the standard window, still refundable")).toBeInTheDocument();
         expect(pay.queryByText("Refund window closed")).not.toBeInTheDocument();
     });
 

@@ -10,7 +10,8 @@
  *                                     in Cobuntu's balance, cleanly refundable
  *   ELIGIBLE + extended → refund-extended  past the standard window, the host
  *                                     opted in (the modal shows its bypass banner)
- *   ELIGIBLE + default  → closed      the host can turn on Extended refunds
+ *   ELIGIBLE + default  → closed      past the standard window (Settings no
+ *                                     longer offers Extended refunds, T-234)
  *   PAID (any mode)     → paid-out    the money left Cobuntu: refund in Stripe
  *   no sale / anything else → none    nothing to refund (free, comped, blocked)
  *

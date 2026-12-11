@@ -66,10 +66,12 @@ describe("AttendeeDetailDrawer — Payment", () => {
         expect(section().queryByRole("button", { name: /Refund/ })).toBeNull();
     });
 
-    it("past the window: says so and where to change it, nothing to press", () => {
+    it("past the window: says so and why, nothing to press, no setting it cannot find", () => {
         draw(pay({ refund: "closed" }));
         expect(section().getByText("Refund window closed")).toBeInTheDocument();
-        expect(section().getByText(/Extended refunds/)).toBeInTheDocument();
+        expect(section().getByText(/past the standard refund window/)).toBeInTheDocument();
+        // Settings no longer offers Extended refunds (T-234): never send a host looking for it.
+        expect(section().queryByText(/Extended refunds/)).toBeNull();
         expect(section().queryByRole("button")).toBeNull();
     });
 
