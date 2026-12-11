@@ -75,6 +75,8 @@ export const PEOPLE_MESSAGES_EN = {
         boughtBy: "Bought by {buyer}",
         boughtOnLuma: "Bought on Luma",
         signedUpOnLuma: "Signed up on Luma",
+        // Luma let them in at 0 on a ticket that costs money here.
+        lumaUnpaid: "Paid nothing on Luma. The ticket is {price} here.",
         // When the person got their place (bought, added, gifted or signed up). Host view only.
         registeredOn: "Registered {date}",
         confirmed: "Confirmed",
