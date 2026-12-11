@@ -227,11 +227,13 @@ export function SeatRing({
 }
 
 export function SourceRow({
-  color, logo, name, hint, count, money, style,
+  color, logo, icon, name, hint, count, money, style,
 }: {
   /** The ring's colour for this source; absent when there is no ring to key to. */
   color?: string;
   logo?: string;
+  /** For a row that is not a platform: a plain icon in the logo's place. */
+  icon?: React.ReactNode;
   name: string;
   hint?: string;
   count: React.ReactNode;
@@ -244,7 +246,9 @@ export function SourceRow({
       style={{ color: INK, ...style }}
     >
       {color ? <i aria-hidden className="block h-2.5 w-2.5 rounded-[3px]" style={{ background: color }} /> : null}
-      {logo ? <Logo src={logo} name="" size={28} /> : <span />}
+      {logo ? <Logo src={logo} name="" size={28} /> : icon ? (
+        <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-[7px] [&_svg]:h-4 [&_svg]:w-4" style={{ background: FILL, color: MUTED }}>{icon}</span>
+      ) : <span />}
       <div className="min-w-0">
         <p className="text-[15px] font-semibold">{name}</p>
         {hint ? <p className="mt-0.5 text-[12.5px]" style={{ color: SOFT }}>{hint}</p> : null}
