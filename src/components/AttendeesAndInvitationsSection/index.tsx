@@ -1136,7 +1136,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
    * those opens the drawer. A buyer with one ticket is just that ticket's row.
    */
   function renderBuyerGroup(g: Group<any>, divided: boolean) {
-    const places = g.people.map((p) => p.item);
+    // The buyer's own ticket first, then the ones they bought for others.
+    const places = g.people.map((p) => p.item).sort((x, y) => Number(!!x.companion) - Number(!!y.companion));
     if (places.length === 1) return renderAttendeeRow(places[0], divided);
     const own = places.find((a) => String(a.id) === g.key) ?? null;
     const name = own ? (own.name || own.user?.name || tx("unknown")) : (g.people[0]!.buyer?.name || tx("unknown"));
@@ -1174,14 +1175,19 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     );
   }
 
-  /** "1 Wine included · 1 Without wine": how many of each ticket, in list order. */
+  /** "1 Wine included · 1 Without wine": how many of each ticket. */
   function tierMixOf(places: any[]): string {
     const counts = new Map<string, number>();
     for (const a of places) {
       const t = a.tier?.name;
       if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
     }
-    return Array.from(counts, ([t, n]) => `${n} ${t}`).join(" · ");
+    // In the event's own ticket order, so every buyer's mix reads the same way.
+    const rank = (name: string) => {
+      const i = tierOrder.findIndex((o) => o.name === name);
+      return i < 0 ? tierOrder.length : i;
+    };
+    return Array.from(counts).sort(([a], [b]) => rank(a) - rank(b)).map(([t, n]) => `${n} ${t}`).join(" · ");
   }
 
   /*
