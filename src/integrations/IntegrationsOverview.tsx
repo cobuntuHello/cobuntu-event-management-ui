@@ -6,7 +6,7 @@ import { COBUNTU_LOGO, GOOGLE_CALENDAR_LOGO, LUMA_LOGO, SHOTGUN_LOGO } from "./b
 import { money } from "./format";
 import { LowerQuantity, ShotgunFigures } from "./PlatformPages";
 import {
-  AMBER, Btn, COBUNTU_SEATS, FREE, GREEN, GREY, INK, LINE, ListBox, MUTED, PlatformRow, RED, SOFT, SeatRing, SectionTitle, SourceRow, Status,
+  AMBER, Btn, COBUNTU_SEATS, FREE, GREEN, GREY, INK, LINE, ListBox, Logo, MUTED, PlatformRow, RED, SOFT, SeatRing, SectionTitle, SourceRow, Status,
 } from "./ui";
 import { useT } from "./windowBits";
 
@@ -70,14 +70,19 @@ function Seats({ view }: { view: TabView }) {
     );
   }
 
-  // No limit and one source: the number says it all, a table of one row only repeats it.
-  const alone = limit == null && !lumaOn;
   // Nobody paid anything: people signed up, tickets were not sold.
   const free = manage && (view.cobuntu.salesMinor ?? 0) === 0 && (view.luma.sales?.salesMinor ?? 0) === 0;
 
-  return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-14">
-      {limit != null ? (
+  const table = (
+    <div className="w-full min-w-0 [&>*+*]:border-t">
+      {rows.map((r) => React.cloneElement(r as React.ReactElement<{ style?: React.CSSProperties }>, { style: { borderColor: LINE } }))}
+    </div>
+  );
+
+  // A limit gives the ring something to draw; the table's swatches are its key.
+  if (limit != null) {
+    return (
+      <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-14">
         <SeatRing
           parts={[{ n: view.cobuntu.sold, color: COBUNTU_SEATS }, { n: lumaSold, color: INK }, { n: left ?? 0, color: FREE }]}
           total={Math.max(limit, view.cobuntu.sold + lumaSold)}
@@ -85,17 +90,33 @@ function Seats({ view }: { view: TabView }) {
           small={t("leftOf", { limit })}
           label={t("ringLabel", { cobuntu: view.cobuntu.sold, luma: lumaSold, left: left ?? 0, limit })}
         />
-      ) : (
-        <div className="shrink-0 text-center sm:w-[200px]" style={{ color: INK }}>
-          <p className="text-[48px] font-semibold leading-none tracking-tight tabular-nums">{view.cobuntu.sold + lumaSold}</p>
-          <p className="mt-1.5 text-[13px]" style={{ color: SOFT }}>{t(free ? "signedUpShort" : "soldShort")}, {t("noLimit")}</p>
+        {table}
+      </div>
+    );
+  }
+
+  // No limit: one headline says what the number is and where it came from.
+  // Each source that sold something shows its logo, so the number is never alone.
+  const total = view.cobuntu.sold + lumaSold;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-[18px]">
+        <div className="flex shrink-0 items-center" aria-hidden>
+          <span className="rounded-[16px] bg-white" style={{ border: "3px solid #fff" }}><Logo src={COBUNTU_LOGO} name="" size={58} /></span>
+          {lumaOn ? (
+            <span className="-ml-8 rounded-[16px] bg-white" style={{ border: "3px solid #fff" }}><Logo src={LUMA_LOGO} name="" size={58} /></span>
+          ) : null}
         </div>
-      )}
-      {alone ? null : (
-        <div className="w-full min-w-0 flex-1 [&>*+*]:border-t">
-          {rows.map((r) => React.cloneElement(r as React.ReactElement<{ style?: React.CSSProperties }>, { style: { borderColor: LINE } }))}
+        <div className="min-w-0" style={{ color: INK }}>
+          <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
+            {total} <span className="text-[18px] font-medium tracking-normal">{t(free ? "peopleSignedUp" : "ticketsSold")}</span>
+          </p>
+          <p className="mt-1.5 text-[14px]" style={{ color: SOFT }}>
+            {lumaOn ? t("splitNoLimit", { cobuntu: view.cobuntu.sold, luma: lumaSold }) : t("allOnCobuntuNoLimit")}
+          </p>
         </div>
-      )}
+      </div>
+      {lumaOn ? table : null}
     </div>
   );
 }
