@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AttendeesAndInvitationsSection } from "../components/AttendeesAndInvitationsSection";
 import { renderWithConfig, mockFetch } from "./test-utils";
 
@@ -77,6 +77,9 @@ describe("AttendeesAndInvitationsSection: companion place", () => {
         renderWithConfig(
             <AttendeesAndInvitationsSection event={event} communityTag="c" isPublished={true} isPast={false} />,
         );
+        // Magda bought both places, so they sit under her buyer row (T-514): open it.
+        const group = await screen.findByTestId("buyer-group");
+        fireEvent.click(within(group).getAllByRole("button")[0]!);
         await waitFor(() => expect(screen.getByText("Eyal")).toBeInTheDocument());
         expect(screen.getByText(/Bought by magda@example\.com/)).toBeInTheDocument();
         await waitFor(() => expect(screen.queryAllByText(/Complimentary/)).toHaveLength(0));

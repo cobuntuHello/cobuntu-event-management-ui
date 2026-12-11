@@ -444,7 +444,7 @@ export function PeopleFilterToolbar<T>({ cfg, people, questions, filters, onFilt
   const [open, setOpen] = React.useState(false);
   const n = activeCount(filters);
   const sortLabel: Record<SortKey, string> = { newest: t("sortNewest"), oldest: t("sortOldest"), name: t("sortName"), paid: t("sortPaid") };
-  const groupLabel: Record<GroupKey, string> = { none: t("groupNone"), option: t(cfg.optionWord), how: t("how") };
+  const groupLabel: Record<GroupKey, string> = { none: t("groupNone"), option: t(cfg.optionWord), how: t("how"), buyer: t("groupBuyer") };
   return (
     <div className="relative flex w-full gap-2 sm:w-auto" data-testid="people-filter-toolbar">
       <div className="flex-1 sm:flex-none">

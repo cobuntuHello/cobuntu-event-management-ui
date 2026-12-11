@@ -116,3 +116,23 @@ describe("attendee export", () => {
         });
     });
 });
+
+describe("attendee export: who bought each ticket (T-514)", () => {
+    const own = { ...bought, id: "t1", name: "Tomás Ribeiro" };
+    const guest = { ...bought, id: "t2", name: "Rui", email: null, companion: true };
+    const buyerOf = (a: any) => (a.id === "t1" ? { name: "Tomás Ribeiro", index: 1, count: 2 }
+        : a.id === "t2" ? { name: "Tomás Ribeiro", index: 2, count: 2 } : { name: a.name, index: 1, count: 1 });
+
+    it("adds Bought by and Bought together when someone holds several tickets, one line per ticket", () => {
+        const t = table([own, guest, gifted], { buyerOf });
+        expect(t.rows).toHaveLength(3);
+        expect(t.rows.map((r) => r[col(t, "Bought by")])).toEqual(["Tomás Ribeiro", "Tomás Ribeiro", "André Barros"]);
+        expect(t.rows.map((r) => r[col(t, "Bought together")])).toEqual(["1 of 2", "2 of 2", ""]);
+    });
+
+    it("leaves both columns out when every buyer holds one ticket", () => {
+        const t = table([bought, gifted], { buyerOf: (a: any) => ({ name: a.name, index: 1, count: 1 }) });
+        expect(col(t, "Bought by")).toBe(-1);
+        expect(col(t, "Bought together")).toBe(-1);
+    });
+});
