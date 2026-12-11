@@ -37,7 +37,7 @@ function Seats({ view }: { view: TabView }) {
   const rows: React.ReactElement[] = [
     <SourceRow
       key="cobuntu"
-      color={COBUNTU_SEATS}
+      color={limit != null ? COBUNTU_SEATS : undefined}
       logo={COBUNTU_LOGO}
       name={t("cobuntu")}
       hint={!manage ? t("soldHere") : community ? t("paidOutTo", { owner: view.owner.name }) : t("paidOutToYou")}
@@ -49,7 +49,7 @@ function Seats({ view }: { view: TabView }) {
     rows.push(
       <SourceRow
         key="luma"
-        color={INK}
+        color={limit != null ? INK : undefined}
         logo={LUMA_LOGO}
         name="Luma"
         hint={!manage ? t("soldThere") : community ? t("paidToLuma", { owner: view.owner.name }) : t("paidToYourLuma")}
@@ -70,6 +70,11 @@ function Seats({ view }: { view: TabView }) {
     );
   }
 
+  // No limit and one source: the number says it all, a table of one row only repeats it.
+  const alone = limit == null && !lumaOn;
+  // Nobody paid anything: people signed up, tickets were not sold.
+  const free = manage && (view.cobuntu.salesMinor ?? 0) === 0 && (view.luma.sales?.salesMinor ?? 0) === 0;
+
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-14">
       {limit != null ? (
@@ -83,12 +88,14 @@ function Seats({ view }: { view: TabView }) {
       ) : (
         <div className="shrink-0 text-center sm:w-[200px]" style={{ color: INK }}>
           <p className="text-[48px] font-semibold leading-none tracking-tight tabular-nums">{view.cobuntu.sold + lumaSold}</p>
-          <p className="mt-1.5 text-[13px]" style={{ color: SOFT }}>{t("soldShort")}, {t("noLimit")}</p>
+          <p className="mt-1.5 text-[13px]" style={{ color: SOFT }}>{t(free ? "signedUpShort" : "soldShort")}, {t("noLimit")}</p>
         </div>
       )}
-      <div className="w-full min-w-0 flex-1 [&>*+*]:border-t">
-        {rows.map((r) => React.cloneElement(r as React.ReactElement<{ style?: React.CSSProperties }>, { style: { borderColor: LINE } }))}
-      </div>
+      {alone ? null : (
+        <div className="w-full min-w-0 flex-1 [&>*+*]:border-t">
+          {rows.map((r) => React.cloneElement(r as React.ReactElement<{ style?: React.CSSProperties }>, { style: { borderColor: LINE } }))}
+        </div>
+      )}
     </div>
   );
 }

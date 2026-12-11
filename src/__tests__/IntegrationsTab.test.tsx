@@ -60,6 +60,15 @@ describe("the Integrations tab", () => {
     expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(4);
   });
 
+  it("shows a free event with no limit as one number, with no table repeating it", async () => {
+    show(tab({ capacity: { limit: null, limitFrom: null, taken: 66, left: null }, cobuntu: { sold: 66, salesMinor: 0 } }));
+    expect(await screen.findByText("66")).toBeInTheDocument();
+    expect(screen.getByText("signed up, no limit")).toBeInTheDocument();
+    // The seat ring is what the table's colours key to; without it neither is drawn.
+    expect(screen.queryByText("Sold here")).not.toBeInTheDocument();
+    expect(screen.queryByText(/paid out to/i)).not.toBeInTheDocument();
+  });
+
   it("lets a co-host connect only their own calendar, and shows them no money", async () => {
     show(tab({ viewer: { canManage: false }, cobuntu: { sold: 8, salesMinor: null } }));
     expect(await screen.findByText("Not connected for this event.")).toBeInTheDocument();
