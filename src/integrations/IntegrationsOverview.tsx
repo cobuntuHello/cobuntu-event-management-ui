@@ -109,7 +109,7 @@ function Seats({ view }: { view: TabView }) {
         </div>
         <div className="min-w-0" style={{ color: INK }}>
           <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-            {total} <span className="text-[18px] font-medium tracking-normal">{t(free ? "peopleSignedUp" : "ticketsSold")}</span>
+            {total} <span className="text-[18px] font-medium tracking-normal">{t(free ? "peopleSignedUp" : "headlineSold")}</span>
           </p>
           <p className="mt-1.5 text-[14px]" style={{ color: SOFT }}>
             {lumaOn ? t("splitNoLimit", { cobuntu: view.cobuntu.sold, luma: lumaSold }) : t("allOnCobuntuNoLimit")}

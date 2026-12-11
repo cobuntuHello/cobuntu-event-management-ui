@@ -20,7 +20,7 @@ export const INTEGRATIONS_MESSAGES_EN = {
         stillFree: "Still free",
         leftOf: "left of {limit}",
         peopleSignedUp: "people signed up",
-        ticketsSold: "tickets sold",
+        headlineSold: "tickets sold",
         splitNoLimit: "{cobuntu} on Cobuntu, {luma} on Luma. No limit on places.",
         allOnCobuntuNoLimit: "All on Cobuntu. This event has no limit on places.",
         paidOutTo: "Paid out to {owner}",
