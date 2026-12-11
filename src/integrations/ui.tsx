@@ -229,7 +229,8 @@ export function SeatRing({
 export function SourceRow({
   color, logo, name, hint, count, money, style,
 }: {
-  color: string;
+  /** The ring's colour for this source; absent when there is no ring to key to. */
+  color?: string;
   logo?: string;
   name: string;
   hint?: string;
@@ -238,8 +239,11 @@ export function SourceRow({
   style?: React.CSSProperties;
 }) {
   return (
-    <div className="grid grid-cols-[10px_28px_minmax(0,1fr)_auto_auto] items-center gap-3 py-3.5 sm:gap-3.5" style={{ color: INK, ...style }}>
-      <i aria-hidden className="block h-2.5 w-2.5 rounded-[3px]" style={{ background: color }} />
+    <div
+      className={`grid ${color ? "grid-cols-[10px_28px_minmax(0,1fr)_auto_auto]" : "grid-cols-[28px_minmax(0,1fr)_auto_auto]"} items-center gap-3 py-3.5 sm:gap-3.5`}
+      style={{ color: INK, ...style }}
+    >
+      {color ? <i aria-hidden className="block h-2.5 w-2.5 rounded-[3px]" style={{ background: color }} /> : null}
       {logo ? <Logo src={logo} name="" size={28} /> : <span />}
       <div className="min-w-0">
         <p className="text-[15px] font-semibold">{name}</p>

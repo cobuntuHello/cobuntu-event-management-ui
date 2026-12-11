@@ -21,6 +21,7 @@ export const INTEGRATIONS_MESSAGES_EN = {
         leftOf: "left of {limit}",
         noLimit: "no limit",
         soldShort: "sold",
+        signedUpShort: "signed up",
         paidOutTo: "Paid out to {owner}",
         paidOutToYou: "Paid out to you",
         soldHere: "Sold here",
