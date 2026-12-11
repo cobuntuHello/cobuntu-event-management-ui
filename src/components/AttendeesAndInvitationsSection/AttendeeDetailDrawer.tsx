@@ -7,6 +7,7 @@ import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { formatShortDate } from "../../page/helpers";
+import { STRIPE_PAYMENTS_URL, type RefundState } from "./refundState";
 
 type FormField = {
   id: string;
@@ -62,9 +63,28 @@ interface Props {
   onRename?: (attendee: Attendee, name: string) => Promise<boolean>;
   onRemove?: (attendee: Attendee) => Promise<boolean>;
   canRemove?: boolean;
+  /**
+   * The Payment section: what they paid and what the host can do about it.
+   * The consumer works it out from the sale (see refundStateOf); the drawer
+   * only draws it. Absent: no Payment line beyond the ticket.
+   */
+  payment?: AttendeePayment;
 }
 
-export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove }: Props) {
+export interface AttendeePayment {
+  /** "€ 25.00", "Free", "Complimentary"; null while the sales are still loading. */
+  paid: string | null;
+  /** When they paid (the sale's date), if there is a sale. */
+  paidOn?: string | null;
+  /** The money line's state; only an APPROVED place shows it. */
+  refund: RefundState;
+  /** The amount Refund gives back, for the button's label. */
+  refundAmount?: string;
+  /** Opens the refund window. Absent: this viewer's role does not refund. */
+  onRefund?: () => void;
+}
+
+export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
   // Pkg-portable avatar rendering: consumer can inject its own via
@@ -237,11 +257,6 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
                   </a>
                 </InfoRow>
               )}
-              {attendee.tier?.name && (
-                <InfoRow label={tx("tier")}>
-                  <span className="text-sm font-medium text-zinc-900">{attendee.tier.name}</span>
-                </InfoRow>
-              )}
               {/* registeredAt is the host-view date (bought, added, gifted or
                   signed up); createdAt keeps the line for an older payload. */}
               {(attendee.registeredAt || attendee.createdAt) && (
@@ -253,6 +268,31 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
               )}
             </div>
           </div>
+
+          {/* Payment: the ticket, what they paid, and the one thing the host
+              can do about the money (or why not). Refund used to sit on the
+              row; it lives here so the list stays a list. */}
+          {(attendee.tier?.name || payment?.paid) && (
+            <div className="px-5 pt-6" data-testid="attendee-payment">
+              <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{tx("payment")}</p>
+              <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">
+                {attendee.tier?.name && (
+                  <InfoRow label={tx("ticket")}>
+                    <span className="text-sm font-medium text-zinc-900">{attendee.tier.name}</span>
+                  </InfoRow>
+                )}
+                {payment?.paid && (
+                  <InfoRow label={tx("paid")}>
+                    <span className="text-sm font-medium text-zinc-900 tabular-nums">{payment.paid}</span>
+                    {payment.paidOn && <span className="text-[13px] text-zinc-400"> · {formatShortDate(payment.paidOn)}</span>}
+                  </InfoRow>
+                )}
+                {payment && status === "APPROVED" && payment.onRefund && (
+                  <RefundLine payment={payment} tx={tx} onRefund={() => { handleClose(); payment.onRefund!(); }} />
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Internal note — host-only, captured when a host manually added
               this attendee. Only reaches the drawer for host viewers (gated
@@ -357,6 +397,69 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
     </>,
     document.body,
   );
+}
+
+/**
+ * The last line of Payment. Refund closes the drawer and opens the refund
+ * window the consumer owns, the same hand-off as Promote to host, so the window
+ * opens exactly as it always has.
+ */
+function RefundLine({ payment, tx, onRefund }: { payment: AttendeePayment; tx: ReturnType<typeof useEventT>; onRefund: () => void }) {
+  const muted = { background: "rgba(24,24,27,.07)" };
+  if (payment.refund === "refund" || payment.refund === "refund-extended") {
+    return (
+      <div className="flex items-center justify-between gap-4 px-4 py-3" data-refund={payment.refund}>
+        <span className="text-[13px] text-zinc-500 leading-snug">
+          {payment.refund === "refund" ? tx("refundInWindow") : tx("refundExtended")}
+        </span>
+        <button
+          type="button"
+          onClick={onRefund}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] px-4 text-[13.5px] font-semibold text-zinc-900 cursor-pointer whitespace-nowrap hover:brightness-95"
+          style={muted}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+          </svg>
+          {payment.refundAmount ? tx("refundAmount", { amount: payment.refundAmount }) : tx("refund")}
+        </button>
+      </div>
+    );
+  }
+  if (payment.refund === "closed") {
+    return (
+      <div className="flex items-start gap-2.5 px-4 py-3.5" data-refund="closed">
+        <svg className="mt-px shrink-0 text-zinc-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
+        </svg>
+        <div>
+          <p className="text-[13.5px] font-medium text-zinc-900">{tx("refundClosed")}</p>
+          <p className="text-[12.5px] text-zinc-500 mt-0.5 leading-relaxed">{tx("refundClosedBody")}</p>
+        </div>
+      </div>
+    );
+  }
+  if (payment.refund === "paid-out") {
+    return (
+      <div className="flex items-start justify-between gap-3 px-4 py-3.5" data-refund="paid-out">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-medium text-zinc-900">{tx("paidOut")}</p>
+          <p className="text-[12.5px] text-zinc-500 mt-0.5 leading-relaxed">{tx("paidOutBody")}</p>
+        </div>
+        <a
+          href={STRIPE_PAYMENTS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-[13.5px] font-semibold text-zinc-900 whitespace-nowrap hover:brightness-95"
+          style={muted}
+        >
+          {tx("openStripe")}
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
+        </a>
+      </div>
+    );
+  }
+  return null;
 }
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {

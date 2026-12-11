@@ -1,23 +1,23 @@
 /**
- * Refund-button matrix tests for AttendeesAndInvitationsSection.
+ * Refund matrix for AttendeesAndInvitationsSection, now in the attendee's
+ * drawer.
  *
- * Verifies the (event.refundPolicy.mode × sale.payoutStatus) decision
- * shipped 2026-06-18 with feat/configurable-event-refund-policy. The
- * row in the Registered tab decides between four affordances:
+ * Refund moved off the row into the drawer's Payment section: the row keeps the
+ * amount and nothing to press; clicking the person opens the drawer, whose last
+ * Payment line is one of:
  *
- *   enabled            → opens RefundSaleModal
- *   disabled-policy    → "Refund window closed" pill (cursor-help)
- *   disabled-paid-out  → "Paid out · Refund from Stripe" link (opens
- *                         the host's Stripe dashboard in a new tab)
- *   hidden             → no button rendered (free / comped attendees,
- *                         BLOCKED sales)
+ *   refund / refund-extended → a "Refund € 25.00" button (opens RefundSaleModal)
+ *   closed                   → "Refund window closed" and where to change it
+ *   paid-out                 → "Paid out" and "Open Stripe" (new tab)
+ *   none                     → nothing (free / comped / blocked)
  *
- * NULL refundPolicy is treated as 'default' so events that haven't
- * opted in keep today's behaviour.
+ * NULL refundPolicy is treated as 'default' so events that haven't opted in
+ * keep the standard window.
  */
 
 import { describe, it, expect } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AttendeesAndInvitationsSection } from "../components/AttendeesAndInvitationsSection";
 import { renderWithConfig, mockFetch } from "./test-utils";
 
@@ -69,112 +69,66 @@ function saleFor(payoutStatus: "ESCROW" | "ELIGIBLE" | "PAID" | "HOLD") {
     };
 }
 
-describe("AttendeesAndInvitationsSection — refund-button matrix", () => {
-    it("ESCROW (any mode) → Refund button enabled", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("ESCROW")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent()}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        await waitFor(() => expect(screen.getByRole("button", { name: /^Refund$/ })).toBeEnabled());
+/** Renders the section with one sale, waits for its amount, and opens Ana's drawer. */
+async function openDrawer(payoutStatus: "ESCROW" | "ELIGIBLE" | "PAID" | "HOLD", event = baseEvent()) {
+    mockFetch([
+        emptyStatsRoute,
+        emptyInvitationsRoute,
+        { url: /\/sales/, body: { sales: [saleFor(payoutStatus)] } },
+    ]);
+    renderWithConfig(
+        <AttendeesAndInvitationsSection event={event} communityTag="c" isPublished={true} isPast={false} />,
+    );
+    await screen.findByText(/25\.00/);
+    // The row has no Refund, whatever the sale's state.
+    expect(screen.queryByRole("button", { name: /refund/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Refund window closed/)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByText("Ana Buyer"));
+    return within(await screen.findByTestId("attendee-payment"));
+}
+
+describe("AttendeesAndInvitationsSection — refund matrix, in the drawer", () => {
+    it("ESCROW (any mode) → Refund button, with the amount", async () => {
+        const pay = await openDrawer("ESCROW");
+        expect(pay.getByRole("button", { name: /Refund .*25\.00/ })).toBeEnabled();
+        expect(pay.getByText("Inside the refund window")).toBeInTheDocument();
     });
 
-    it("HOLD (any mode) → Refund button enabled (parked below threshold, still refundable)", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("HOLD")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent()}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        await waitFor(() => expect(screen.getByRole("button", { name: /^Refund$/ })).toBeEnabled());
+    it("HOLD (any mode) → Refund button (parked below threshold, still refundable)", async () => {
+        const pay = await openDrawer("HOLD");
+        expect(pay.getByRole("button", { name: /Refund .*25\.00/ })).toBeEnabled();
     });
 
-    it("default + ELIGIBLE → disabled 'Refund window closed' pill (no Refund button)", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("ELIGIBLE")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent()}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        await waitFor(() => expect(screen.getByText(/Refund window closed/)).toBeInTheDocument());
-        expect(screen.queryByRole("button", { name: /^Refund$/ })).not.toBeInTheDocument();
-        expect(screen.queryByText(/Paid out/)).not.toBeInTheDocument();
+    it("default + ELIGIBLE → Refund window closed, no button", async () => {
+        const pay = await openDrawer("ELIGIBLE");
+        expect(pay.getByText("Refund window closed")).toBeInTheDocument();
+        expect(pay.queryByRole("button", { name: /refund/i })).not.toBeInTheDocument();
+        expect(pay.queryByText("Paid out")).not.toBeInTheDocument();
     });
 
-    it("extended + ELIGIBLE → Refund button ENABLED (the new capability)", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("ELIGIBLE")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent({ refundPolicy: { mode: "extended", updatedAt: "", updatedByUserId: null } })}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        await waitFor(() => expect(screen.getByRole("button", { name: /^Refund$/ })).toBeEnabled());
-        expect(screen.queryByText(/Refund window closed/)).not.toBeInTheDocument();
+    it("extended + ELIGIBLE → Refund button, saying it is past the standard window", async () => {
+        const pay = await openDrawer("ELIGIBLE", baseEvent({ refundPolicy: { mode: "extended", updatedAt: "", updatedByUserId: null } }));
+        expect(pay.getByRole("button", { name: /Refund .*25\.00/ })).toBeEnabled();
+        expect(pay.getByText(/Extended refunds is on/)).toBeInTheDocument();
+        expect(pay.queryByText("Refund window closed")).not.toBeInTheDocument();
     });
 
-    it("PAID (any mode) → Stripe-dashboard handoff link (new tab)", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("PAID")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent({ refundPolicy: { mode: "extended", updatedAt: "", updatedByUserId: null } })}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        const link = await screen.findByRole("link", { name: /Paid out · Refund from Stripe/ });
+    it("PAID (any mode) → Paid out, Open Stripe in a new tab", async () => {
+        const pay = await openDrawer("PAID", baseEvent({ refundPolicy: { mode: "extended", updatedAt: "", updatedByUserId: null } }));
+        const link = pay.getByRole("link", { name: /Open Stripe/ });
         expect(link).toHaveAttribute("href", "https://dashboard.stripe.com/payments");
         expect(link).toHaveAttribute("target", "_blank");
-        expect(screen.queryByRole("button", { name: /^Refund$/ })).not.toBeInTheDocument();
+        expect(pay.queryByRole("button", { name: /refund/i })).not.toBeInTheDocument();
     });
 
     it("NULL refundPolicy is treated as 'default' (ELIGIBLE blocked)", async () => {
-        mockFetch([
-            emptyStatsRoute,
-            emptyInvitationsRoute,
-            { url: /\/sales/, body: { sales: [saleFor("ELIGIBLE")] } },
-        ]);
-        renderWithConfig(
-            <AttendeesAndInvitationsSection
-                event={baseEvent({ refundPolicy: null })}
-                communityTag="c"
-                isPublished={true}
-                isPast={false}
-            />,
-        );
-        await waitFor(() => expect(screen.getByText(/Refund window closed/)).toBeInTheDocument());
+        const pay = await openDrawer("ELIGIBLE", baseEvent({ refundPolicy: null }));
+        expect(pay.getByText("Refund window closed")).toBeInTheDocument();
+    });
+
+    it("Refund closes the drawer and opens the refund window", async () => {
+        const pay = await openDrawer("ESCROW");
+        await userEvent.setup().click(pay.getByRole("button", { name: /Refund .*25\.00/ }));
+        await waitFor(() => expect(screen.getByTestId("refund-modal-content")).toBeInTheDocument());
     });
 });

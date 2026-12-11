@@ -18,7 +18,8 @@ import {
   TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
-import { AttendeeDetailDrawer } from "./AttendeeDetailDrawer";
+import { AttendeeDetailDrawer, type AttendeePayment } from "./AttendeeDetailDrawer";
+import { refundStateOf } from "./refundState";
 import { useCan } from "../../lib/manageAccess";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
@@ -978,6 +979,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           && !!(drawerAttendee.addedBy || drawerAttendee.giftedBy)
           && (drawerAttendee.status || "APPROVED") === "APPROVED"
           && !findSaleForAttendee(drawerAttendee)}
+        payment={drawerAttendee ? paymentFor(drawerAttendee) : undefined}
       />
 
       {/* Phase H of host-refunds-and-sales-visibility (2026-05-25):
@@ -1026,8 +1028,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return (
       <ApprovedRow key={a.id} a={a} divided={divided} sale={sale} answer={answer}
         isPaid={isPaid}
-        onOpen={() => setDrawerAttendee(a)}
-        onRefund={canRefund ? (s) => setRefundSale(s) : undefined} />
+        onOpen={() => setDrawerAttendee(a)} />
     );
   }
 
@@ -1057,6 +1058,36 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return date ? [tx("registeredOn", { date })] : [];
   }
 
+  /*
+   * What a place cost, as the row and the drawer both say it. "Complimentary"
+   * means a paid event with NO payment behind this place; a companion place is
+   * paid by whoever bought it, so lacking a match is not the same as being
+   * comped. It also needs the sales list loaded (see salesLoaded).
+   */
+  function paidLabelFor(a: any, sale: SaleRow | undefined): string | null {
+    return sale
+      ? money(sale)
+      : !isPaid
+        ? tx("free")
+        : !a.companion && salesLoaded ? tx("complimentary") : null;
+  }
+
+  /*
+   * The drawer's Payment section. Refund lives there, not on the row: the row
+   * keeps the amount, the drawer says what can be done about it (see
+   * refundStateOf for the matrix). onRefund only for a role that refunds.
+   */
+  function paymentFor(a: any): AttendeePayment {
+    const sale = findSaleForAttendee(a);
+    return {
+      paid: paidLabelFor(a, sale),
+      paidOn: sale?.createdAt ?? null,
+      refund: refundStateOf(sale, event?.refundPolicy as { mode?: string } | null | undefined),
+      refundAmount: sale ? money(sale) : undefined,
+      onRefund: canRefund && sale ? () => setRefundSale(sale) : undefined,
+    };
+  }
+
   function money(sale: SaleRow, cents: number = sale.grossAmount): string {
     return `${SYMBOLS[sale.currency] || sale.currency} ${(cents / 100).toFixed(2)}`;
   }
@@ -1065,15 +1096,13 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return <UserAvatar user={a.user || { name: a.name }} className="w-9 h-9" />;
   }
 
-  function ApprovedRow({ a, sale, isPaid, onOpen, onRefund, divided, answer }: {
+  function ApprovedRow({ a, sale, onOpen, divided, answer }: {
     a: any;
     sale?: SaleRow;
     /** The answer to the question being filtered on; undefined = no answer column. */
     answer?: string;
     isPaid: boolean;
     onOpen: () => void;
-    /** Absent: the viewer's role does not refund (item roles: the Owner's alone). */
-    onRefund?: (sale: SaleRow) => void;
     divided: boolean;
   }) {
     // Second line: the handle, plus what tells this place apart when there is
@@ -1091,82 +1120,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     const howArrived = arrivalLabel(a);
     if (howArrived) sub.push(howArrived);
     sub.push(...registeredOf(a));
-    // Refund button matrix (post feat/configurable-event-refund-policy):
-    //
-    //   mode='default'  + ESCROW   → enabled (today's behaviour)
-    //   mode='default'  + ELIGIBLE → "Refund window closed" note
-    //                                 (host can enable Extended in Settings)
-    //   mode='extended' + ESCROW   → enabled
-    //   mode='extended' + ELIGIBLE → enabled (the new capability —
-    //                                 modal shows the yellow bypass banner)
-    //   HOLD (both modes)          → enabled (parked below the payout
-    //                                 threshold, still in Cobuntu's balance,
-    //                                 so cleanly refundable like ESCROW)
-    //   PAID (both modes)          → "Paid out — refund from Stripe" link
-    //
-    // The mode comes off event.refundPolicy.mode; NULL = 'default'
-    // (preserves today's behaviour for every event that hasn't opted in).
-    const refundPolicyMode: "default" | "extended" =
-      (event?.refundPolicy && (event.refundPolicy as any).mode === "extended") ? "extended" : "default";
-    const refundButtonState: "enabled" | "disabled-policy" | "disabled-paid-out" | "hidden" = (() => {
-      if (!sale) return "hidden";
-      if (sale.payoutStatus === "ESCROW") return "enabled";
-      if (sale.payoutStatus === "HOLD") return "enabled";
-      if (sale.payoutStatus === "ELIGIBLE") return refundPolicyMode === "extended" ? "enabled" : "disabled-policy";
-      if (sale.payoutStatus === "PAID") return "disabled-paid-out";
-      return "hidden";
-    })();
-
-    // "Complimentary" means a paid event with NO payment behind this place. A
-    // companion place is paid by whoever bought it, so lacking a match here is
-    // not the same as being comped. Also needs the sales list to have loaded
-    // (see salesLoaded).
-    const paid = sale
-      ? money(sale)
-      : !isPaid
-        ? tx("free")
-        : !a.companion && salesLoaded ? tx("complimentary") : null;
-
-    const actions = !onRefund ? null : refundButtonState === "enabled" && sale ? (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onRefund(sale); }}
-        title={sale.payoutStatus === "ESCROW" ? tx("refundTitle") : tx("refundTitlePastWindow")}
-        className="inline-flex h-11 items-center border px-3.5 text-[12.5px] font-medium cursor-pointer hover:bg-[rgba(128,128,128,0.06)] md:h-8"
-        style={{ background: PAGE_BG, color: TEXT, borderColor: tone(14), borderRadius: PILL_RADIUS }}
-      >
-        {tx("refund")}
-      </button>
-    ) : refundButtonState === "disabled-policy" ? (
-      <span
-        title={tx("refundWindowClosedTitle")}
-        className="inline-flex items-center gap-1.5 text-[12px] cursor-help"
-        style={{ color: tone(58) }}
-      >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
-        {tx("refundWindowClosed")}
-      </span>
-    ) : refundButtonState === "disabled-paid-out" ? (
-      <a
-        href="https://dashboard.stripe.com/payments"
-        target="_blank"
-        rel="noopener noreferrer"
-        title={tx("paidOutTitle")}
-        onClick={(e) => e.stopPropagation()}
-        className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium underline-offset-2 hover:underline cursor-pointer md:min-h-0"
-        style={{ color: tone(62) }}
-      >
-        {tx("paidOut")}
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-          <path d="M7 17 17 7" />
-          <path d="M7 7h10v10" />
-        </svg>
-      </a>
-    ) : null;
+    // The amount, nothing to press: Refund is in the drawer's Payment section.
+    const paid = paidLabelFor(a, sale);
 
     return (
       <ListRow
@@ -1178,7 +1133,6 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         paid={paid}
         status={<StatusDot tone="green" label={tx("confirmed")} />}
         answer={answer}
-        actions={actions}
         onOpen={onOpen}
         divided={divided}
       />
