@@ -36,6 +36,8 @@ interface Props {
     isPast?: boolean;
     onUpdate: () => void;
     showToast: (msg: string) => void;
+    /** Opens door mode (T-516); the page owns it so Overview and this tab share one. */
+    onOpenDoor?: () => void;
 }
 
 export function AttendeesView({
@@ -46,6 +48,7 @@ export function AttendeesView({
     isPast,
     onUpdate,
     showToast,
+    onOpenDoor,
 }: Props) {
     const [modal, setModalState] = useState<"add" | "gift" | "invite" | null>(null);
     // Same reasoning as OverviewView: gate the opener, not each button.
@@ -99,6 +102,8 @@ export function AttendeesView({
                 onAddClick={() => setModal("add")}
                 onGiftClick={() => setModal("gift")}
                 onInviteClick={() => setModal("invite")}
+                onCheckInClick={onOpenDoor}
+                onCheckInChanged={onUpdate}
                 canPromoteAttendeeToHost={canPromote}
                 onPromoteAttendeeFromDrawer={(a) => setPromotePreselected(a)}
             />

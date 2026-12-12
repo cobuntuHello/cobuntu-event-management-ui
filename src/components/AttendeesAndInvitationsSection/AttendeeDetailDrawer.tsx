@@ -81,6 +81,29 @@ interface Props {
    * none (one ticket was paid out), shown under the list.
    */
   orderRefund?: AttendeeOrderRefund;
+  /**
+   * Check-in (T-516, board 10): one line per ticket the buyer holds, from the
+   * event day on. The consumer words each line; the drawer only draws it.
+   */
+  checkIn?: AttendeeCheckIn;
+}
+
+export interface AttendeeCheckIn {
+  title: string;
+  rows: AttendeeCheckInRow[];
+}
+
+export interface AttendeeCheckInRow {
+  id: string;
+  /** "For Tomás"; null when there is one ticket. */
+  who: string | null;
+  /** "Came", "Missed", "Not yet". */
+  state: string;
+  in: boolean;
+  /** "21:06 · by Ana", "Scanned on Luma", "Late, added by Ana". */
+  detail?: string | null;
+  /** Undo, Mark came or Check in; absent for a role that does not check in. */
+  action?: { label: string; onClick: () => void; busy?: boolean };
 }
 
 export interface AttendeeOrderRefund {
@@ -117,7 +140,7 @@ export interface AttendeePayment {
   onRefund?: () => void;
 }
 
-export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment, orderTickets, orderRefund }: Props) {
+export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPromoteToHost, onRename, onRemove, canRemove, payment, orderTickets, orderRefund, checkIn }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
   // Pkg-portable avatar rendering: consumer can inject its own via
@@ -301,6 +324,45 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
               )}
             </div>
           </div>
+
+          {/* Check-in (T-516): came or missed per ticket, with who and when,
+              and Undo / Mark came, so a late tick the next morning is one tap. */}
+          {checkIn && checkIn.rows.length > 0 && (
+            <div className="px-5 pt-6" data-testid="attendee-check-in">
+              <p className="text-[12.5px] font-medium text-zinc-400 mb-3">{checkIn.title}</p>
+              <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100">
+                {checkIn.rows.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-2" data-testid="check-in-row" data-in={r.in || undefined}>
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      <span
+                        className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full ${r.in ? "bg-zinc-900 text-white" : "border-[1.5px] border-zinc-300"}`}
+                        aria-hidden="true"
+                      >
+                        {r.in && (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-zinc-900 truncate">{r.who ? `${r.state} · ${r.who}` : r.state}</p>
+                        {r.detail && <p className="text-[12.5px] text-zinc-500 truncate">{r.detail}</p>}
+                      </div>
+                    </div>
+                    {r.action && (
+                      <button
+                        type="button"
+                        onClick={r.action.onClick}
+                        disabled={r.action.busy}
+                        className="inline-flex h-11 shrink-0 items-center rounded-[10px] px-3.5 text-[13.5px] font-semibold text-zinc-900 cursor-pointer whitespace-nowrap hover:brightness-95 disabled:opacity-50"
+                        style={{ background: "rgba(24,24,27,.07)" }}
+                      >
+                        {r.action.label}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Payment: the ticket, what they paid, and the one thing the host
               can do about the money (or why not). Refund used to sit on the

@@ -119,6 +119,20 @@ export function useCan(capability: EventCapability): boolean {
 }
 
 /**
+ * May the viewer check people in at the door (T-516)?
+ *
+ * Like Delete, the one kind of write an ENDED event still takes: the paper
+ * list gets typed in the morning after, so check-in never closes. Everything
+ * else on an ended event stays frozen. A carrying community's leader (read-only
+ * for another reason) still may not.
+ */
+export function useCanCheckIn(): boolean {
+  const { canEdit, capabilities, endedOnly } = useContext(ManageAccessContext);
+  if (!canEdit && !endedOnly) return false;
+  return capabilities === null || capabilities.has("checkin");
+}
+
+/**
  * May the viewer DELETE this event?
  *
  * The one write an ended event still allows. Read-only on an ended event is
