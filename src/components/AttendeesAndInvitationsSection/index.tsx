@@ -924,8 +924,15 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
 
       {/* Sub-lists + search. The segmented control scrolls sideways on a
           phone when it has more pills than fit (sideways only: the page stays
-          the one vertical scroller). */}
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          the one vertical scroller).
+
+          The row WRAPS: lg is the screen's width, not this column's. Beside
+          the app's sidebar, in Portuguese, the search, Filtrar and "Ordenar:
+          Mais recentes primeiro" did not fit next to the lists, nothing could
+          give, and the whole tab grew wider than the page (header buttons and
+          table cut off on the right). Now the search and buttons drop to the
+          next line instead. */}
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <div className="-mx-1 min-w-0 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             role="group"
@@ -956,7 +963,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+        <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
         {(current.total > 0 || q) && (
           <label
             className={`flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 ${filterable ? "sm:w-[240px]" : "sm:w-[280px]"}`}
