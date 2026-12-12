@@ -24,6 +24,13 @@ import { timeOf } from "./checkInRules";
 
 type Camera = "starting" | "on" | "blocked" | "none";
 
+/**
+ * What the sheet shows: the server's answer, or FAILED when the request never
+ * got one (no signal at the door). FAILED must not read as "Not a Cobuntu
+ * ticket": that would turn away someone holding a good ticket.
+ */
+type Shown = ScanResult | { result: "FAILED" };
+
 const SAME_CODE_MS = 4000;
 const NEXT_AFTER_MS = 2000;
 
@@ -42,7 +49,7 @@ export function Scanner({
   const t = useEventT("eventsUi.manageUi.door");
   const video = useRef<HTMLVideoElement>(null);
   const [camera, setCamera] = useState<Camera>("starting");
-  const [result, setResult] = useState<ScanResult | null>(null);
+  const [result, setResult] = useState<Shown | null>(null);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState("");
   const paused = useRef(false);
@@ -62,7 +69,9 @@ export function Scanner({
         setTimeout(() => { setResult((cur) => (cur === r ? null : cur)); paused.current = false; }, NEXT_AFTER_MS);
       }
     } catch {
-      setResult({ result: "NOT_FOUND" } as ScanResult);
+      // The same code may be tried again straight away.
+      last.current = null;
+      setResult({ result: "FAILED" });
     } finally {
       setBusy(false);
     }
@@ -199,7 +208,7 @@ function ResultSheet({
   onNext,
   onTickMore,
 }: {
-  result: ScanResult;
+  result: Shown;
   onNext: () => void;
   onTickMore: (ids: string[], label: string) => Promise<void>;
 }) {
@@ -246,6 +255,10 @@ function ResultSheet({
       body = t("scanOtherEventBody", { title: r.event.title, date });
       break;
     }
+    case "FAILED":
+      title = t("scanFailed");
+      body = t("failed");
+      break;
     default:
       title = t("scanNotFound");
       body = t("scanNotFoundBody");

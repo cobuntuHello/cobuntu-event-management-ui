@@ -79,6 +79,7 @@ export const DOOR_MESSAGES_EN = {
         scanOtherEventBody: "This ticket is for {title}, {date}.",
         scanNotFound: "Not a Cobuntu ticket",
         scanNotFoundBody: "This code does not match any ticket.",
+        scanFailed: "Not checked",
         scanNext: "Scan next",
         cameraBlocked: "The camera is blocked",
         cameraBlockedBody: "Allow the camera for this site in your browser settings, or check people in by name.",

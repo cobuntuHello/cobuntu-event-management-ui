@@ -136,3 +136,29 @@ describe("attendee export: who bought each ticket (T-514)", () => {
         expect(col(t, "Bought together")).toBe(-1);
     });
 });
+
+describe("attendeeExportTable: door check-in (T-516)", () => {
+    const base = { eventName: "Jam", eventCurrency: "EUR", isPaid: false, hostNameById: new Map([["u-ana", "Ana"]]) };
+    it("adds Came / Checked in at / Checked in by, naming Luma for its scans and leaving cancelled places blank", () => {
+        const t = attendeeExportTable({
+            ...base,
+            withCheckIn: true,
+            attendees: [
+                { id: "a", name: "Tomás", status: "APPROVED", checkIn: { at: "2026-12-22T21:06:00.000Z", by: "u-ana", source: "LIST", late: false } },
+                { id: "b", name: "Rui", status: "APPROVED", checkIn: { at: "2026-12-22T21:10:00.000Z", by: null, source: "LUMA", late: false } },
+                { id: "c", name: "Marta", status: "APPROVED", checkIn: null },
+                { id: "d", name: "Hugo", status: "CANCELLED", checkIn: null },
+            ],
+        });
+        const h = t.columns.map((c) => c.header);
+        const at = h.indexOf("Came");
+        expect(h.slice(at, at + 3)).toEqual(["Came", "Checked in at", "Checked in by"]);
+        const cells = t.rows.map((r) => [r[at], r[at + 2]]);
+        expect(cells).toEqual([["Yes", "Ana"], ["Yes", "Luma"], ["No", ""], ["", ""]]);
+        expect(t.rows[0]![at + 1]).toBeInstanceOf(Date);
+    });
+    it("leaves the columns out before the event day", () => {
+        const t = attendeeExportTable({ ...base, attendees: [{ id: "a", name: "Tomás", status: "APPROVED" }] });
+        expect(t.columns.map((c) => c.header)).not.toContain("Came");
+    });
+});
