@@ -20,7 +20,9 @@ import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHea
 import { ManageAccessGrid } from "@cobuntu/management-ui-shared";
 import { eventManageAccess, eventManageState } from "./manageAccess";
 import { eventHeaderMeta } from "./headerMeta";
-import { ManageAccessProvider } from "../lib/manageAccess";
+import { ManageAccessProvider, useCanCheckIn } from "../lib/manageAccess";
+import { CheckInCard } from "../checkIn/CheckInCard";
+import { DoorMode } from "../checkIn/DoorMode";
 import { getEventT } from "../create-wizard/i18n";
 import type { RenderShareQr } from "../components/ShareModal";
 
@@ -293,6 +295,10 @@ export function EventManagePage({
 
   const lockedViews = reviewerMode ? REVIEWER_LOCKED_VIEWS : undefined;
 
+  // Door check-in (T-516): door mode over the page, opened from the Overview
+  // card or the Attendees tab; "scan" opens the camera straight away.
+  const [door, setDoor] = React.useState<null | "list" | "scan">(null);
+
   let content: React.ReactNode;
   switch (reviewerMode && REVIEWER_LOCKED_VIEWS.includes(active) ? "__locked" : active) {
     case "__locked":
@@ -315,6 +321,7 @@ export function EventManagePage({
           isPast={event?.endDate ? new Date(event.endDate) < new Date() : false}
           onUpdate={onUpdate}
           showToast={showToast}
+          onOpenDoor={reviewerMode ? undefined : () => setDoor("list")}
         />
       );
       break;
@@ -527,13 +534,30 @@ export function EventManagePage({
         />
         <SectionsNav communityTag={communityTag} activeView={active} onViewChange={onViewChange} visibleViews={allowed} lockedViews={lockedViews} />
         <ViewTransition viewKey={active}>
-          {active === "overview" && accessGrid ? (
+          {active === "overview" && (accessGrid || !reviewerMode) ? (
             <div className="flex flex-col gap-5">
-              <ManageAccessGrid {...accessGrid} onOpenListings={openListings} />
+              {accessGrid && <ManageAccessGrid {...accessGrid} onOpenListings={openListings} />}
+              {/* T-516: between "You / You can / Listed on" and the numbers. */}
+              {!reviewerMode && (
+                <OverviewCheckIn
+                  event={event}
+                  onStart={() => setDoor("list")}
+                  onScan={() => setDoor("scan")}
+                  onSeeWhoCame={() => onViewChange("attendees")}
+                />
+              )}
               {content}
             </div>
           ) : content}
         </ViewTransition>
+        {door && (
+          <DoorMode
+            event={event}
+            communityTag={communityTag}
+            startWith={door}
+            onClose={(changed) => { setDoor(null); if (changed) void onUpdate(); }}
+          />
+        )}
       </div>
     </ManageAccessProvider>
   );
@@ -751,4 +775,11 @@ export function ReviewerLockedCard({ view, onBack }: { view: ViewKey; onBack?: (
       )}
     </div>
   );
+}
+
+/** The Overview's Check-in card, for whoever may check people in (inside the access provider). */
+function OverviewCheckIn(props: { event: any; onStart: () => void; onScan: () => void; onSeeWhoCame: () => void }) {
+  const can = useCanCheckIn();
+  if (!can) return null;
+  return <CheckInCard {...props} />;
 }

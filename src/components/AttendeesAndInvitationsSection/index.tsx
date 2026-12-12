@@ -18,10 +18,13 @@ import {
   TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
-import { AttendeeDetailDrawer, type AttendeeOrderRefund, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
+import { AttendeeDetailDrawer, type AttendeeCheckIn, type AttendeeOrderRefund, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
 import { orderRefundOf, refundStateOf } from "./refundState";
 import { RefundOrderModal } from "./RefundOrderModal";
-import { useCan } from "../../lib/manageAccess";
+import { useCan, useCanCheckIn } from "../../lib/manageAccess";
+import { Check, UserCheck } from "lucide-react";
+import { checkInApi } from "../../checkIn/api";
+import { doorPhase, timeOf, type CheckIn } from "../../checkIn/checkInRules";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
 import { formatShortDate } from "../../page/helpers";
@@ -82,6 +85,10 @@ interface Props {
    * preselected to the given attendee.
    */
   onPromoteAttendeeFromDrawer?: (attendee: any) => void;
+  /** Opens door mode (T-516). Omitted = no Check in button. */
+  onCheckInClick?: () => void;
+  /** After a tick or undo from the table or drawer, so the page refreshes its counts. */
+  onCheckInChanged?: () => void;
 }
 
 interface Invitation {
@@ -107,7 +114,7 @@ type Tab = "approved" | "pending" | "rejected" | "cancelled" | "refunded" | "inv
 
 const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", BRL: "R$" };
 
-export function AttendeesAndInvitationsSection({ event, communityTag, isPublished, isPast, refreshKey = 0, onInviteClick, onAddClick, onGiftClick, eventIdOrSlug, belowRevenueSlot, canPromoteAttendeeToHost, onPromoteAttendeeFromDrawer }: Props) {
+export function AttendeesAndInvitationsSection({ event, communityTag, isPublished, isPast, refreshKey = 0, onInviteClick, onAddClick, onGiftClick, eventIdOrSlug, belowRevenueSlot, canPromoteAttendeeToHost, onPromoteAttendeeFromDrawer, onCheckInClick, onCheckInChanged }: Props) {
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeesSection");
   const td = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
@@ -281,6 +288,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const pf = usePeopleFilters({ group: "buyer" });
   // The buyers whose tickets are shown under their row. Closed by default.
   const [openBuyers, setOpenBuyers] = useState<Set<string>>(() => new Set());
+  // Door check-in (T-516): ticks made here show at once, before the event refetch.
+  const [doorOverrides, setDoorOverrides] = useState<Map<string, CheckIn | null>>(() => new Map());
+  const [doorBusy, setDoorBusy] = useState<Set<string>>(() => new Set());
+  const tdoor = useEventT("eventsUi.manageUi.door");
+  const canCheckIn = useCanCheckIn();
   const toggleBuyer = (k: string) => setOpenBuyers((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(""), 2500); }
@@ -546,6 +558,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       isPaid,
       hostNameById,
       saleFor: (a) => findSaleForAttendee(a),
+      withCheckIn: doorPhase(event) !== "before",
       buyerOf: (a) => {
         const list = placesByBuyer.get(buyerOfPlace(a).key);
         const i = list ? list.indexOf(a) : -1;
@@ -766,6 +779,86 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   // The four lists that are attendances share columns, so they share a header.
   const hasColumns = tab === "approved" || tab === "pending" || tab === "rejected" || tab === "cancelled";
 
+  /*
+   * Door check-in (T-516, board 13). The Check-in column and "N checked in"
+   * appear from the event day on; before that the tab is exactly as it was.
+   * On the day, Check in is the first button and takes the brand colour, and
+   * Invite steps back to a plain button.
+   */
+  const phase = doorPhase(event);
+  const doorOn = tab === "approved" && phase !== "before";
+  const checkInOf = (a: any): CheckIn | null => (doorOverrides.has(a.id) ? doorOverrides.get(a.id)! : (a.checkIn ?? null));
+  const checkedInCount = approved.filter((a: any) => checkInOf(a)).length;
+  async function doorSet(ids: string[], into: boolean) {
+    if (!canCheckIn || ids.length === 0) return;
+    const before = new Map(ids.map((id) => [id, checkInOf({ id, checkIn: approved.find((x: any) => x.id === id)?.checkIn })]));
+    setDoorOverrides((prev) => {
+      const next = new Map(prev);
+      for (const id of ids) next.set(id, into ? { at: new Date().toISOString(), by: null, source: "LIST", late: phase === "after" } : null);
+      return next;
+    });
+    setDoorBusy((prev) => new Set([...prev, ...ids]));
+    try {
+      const api = checkInApi({ apiBaseUrl: API, authHeaders, communityTag, eventId: event.id });
+      if (into) await api.checkIn(ids); else await api.undo(ids);
+      onCheckInChanged?.();
+    } catch {
+      setDoorOverrides((prev) => {
+        const next = new Map(prev);
+        for (const [id, v] of before) next.set(id, v);
+        return next;
+      });
+      showToast(tdoor("failed"));
+    } finally {
+      setDoorBusy((prev) => { const next = new Set(prev); for (const id of ids) next.delete(id); return next; });
+    }
+  }
+  /** The table's Check-in cell for one ticket or a buyer's tickets. */
+  function doorCell(places: any[]): React.ReactNode {
+    const ins = places.filter((a) => checkInOf(a));
+    const left = places.filter((a) => !checkInOf(a)).map((a) => String(a.id));
+    const busy = places.some((a) => doorBusy.has(String(a.id)));
+    if (left.length === 0) {
+      const ci = checkInOf(places[0])!;
+      const when = places.length === 1 ? timeOf(ci.at, event?.timezone) : null;
+      return (
+        <span className="inline-flex items-center gap-2 text-[13.5px]" style={{ color: TEXT }} data-testid="door-cell" data-state="in">
+          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full" style={{ background: TEXT, color: PAGE_BG }}><Check size={13} strokeWidth={3} aria-hidden="true" /></span>
+          <span className="leading-tight">
+            {places.length > 1 ? tdoor("allIn", { total: places.length }) : tdoor("inLabel")}
+            {when && <span className="block text-[12.5px]" style={{ color: tone(58) }}>{when}{ci.late ? ` · ${tdoor("lateTickNoName")}` : ""}</span>}
+          </span>
+        </span>
+      );
+    }
+    if (ins.length > 0) {
+      return (
+        <span className="inline-flex items-center gap-2 text-[13.5px]" style={{ color: TEXT }} data-testid="door-cell" data-state="part">
+          <span className="h-[22px] w-[22px] shrink-0 rounded-full" style={{ border: `1.5px solid ${TEXT}`, background: `linear-gradient(90deg, ${TEXT} 50%, transparent 50%)` }} aria-hidden="true" />
+          <span className="leading-tight">
+            {tdoor("partIn", { in: ins.length, total: places.length })}
+            <span className="block text-[12.5px]" style={{ color: tone(58) }}>{tdoor("partToCome", { count: left.length })}</span>
+          </span>
+        </span>
+      );
+    }
+    if (!canCheckIn) return <span className="text-[13px]" style={{ color: tone(50) }} data-testid="door-cell" data-state="none">{phase === "after" ? tdoor("missed") : ""}</span>;
+    const p = pill("outline");
+    return (
+      <button
+        type="button"
+        data-testid="door-cell"
+        data-state="none"
+        disabled={busy}
+        onClick={(e) => { e.stopPropagation(); void doorSet(left, true); }}
+        className={`${p.className} h-11 px-3.5 font-semibold`}
+        style={p.style}
+      >
+        <Check size={15} strokeWidth={2.4} aria-hidden="true" />{phase === "after" ? tdoor("markCame") : tdoor("checkIn")}
+      </button>
+    );
+  }
+
   const outline = pill("outline");
   const outlineSmUp = pill("outline", { phone: false });
   const primary = pill("primary");
@@ -782,8 +875,22 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
    * people follows, and Export / Send a gift move into a "more" menu. One set
    * of buttons, shown or hidden by breakpoint, never two copies.
    */
+  const doorDay = phase === "day";
+  const showDoorButton = !!onCheckInClick && canCheckIn;
+  const doorButton = showDoorButton ? (
+    <button
+      type="button"
+      onClick={onCheckInClick}
+      data-testid="attendees-check-in"
+      className={`${(doorDay ? primary : outline).className} ${doorDay ? "order-first" : ""}`}
+      style={(doorDay ? primary : outline).style}
+    >
+      <UserCheck size={16} strokeWidth={1.9} aria-hidden="true" />{tdoor("checkIn")}
+    </button>
+  ) : null;
   const headerActions = (
     <>
+      {doorDay && doorButton}
       {canExport && (
         // ExportMenu takes classes but no style, so this span wears the
         // outline pill (border, page colour, radius) around its trigger.
@@ -806,17 +913,26 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           {tx("add")}
         </button>
       )}
+      {!doorDay && doorButton}
       {showGift && (
         <button type="button" onClick={onGiftClick} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style}>
           {tx("gift")}
         </button>
       )}
       {showAddInvite && (
-        <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style}>
-          {tx("invite")}
-        </button>
+        // On the event day Check in is the main action; Invite steps back
+        // (and, on a phone, into the more menu).
+        doorDay && showDoorButton ? (
+          <button type="button" onClick={openInvite} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style}>
+            {tx("invite")}
+          </button>
+        ) : (
+          <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style}>
+            {tx("invite")}
+          </button>
+        )
       )}
-      {(canExport || showGift) && (
+      {(canExport || showGift || (doorDay && showDoorButton && showAddInvite)) && (
         <MoreMenu
           label={tx("moreActions")}
           items={[
@@ -825,6 +941,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
               { key: "csv", label: tx("exportCsv"), onSelect: () => exportAttendees("csv") },
             ] : []),
             ...(showGift ? [{ key: "gift", label: tx("gift"), onSelect: () => onGiftClick!(), disabled: !isPublished }] : []),
+            ...(doorDay && showDoorButton && showAddInvite ? [{ key: "invite", label: tx("invite"), onSelect: () => openInvite(), disabled: !isPublished }] : []),
           ]}
         />
       )}
@@ -859,6 +976,12 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
             {tab === "approved" && someoneHoldsSeveral && (
               <span className="ml-2 tabular-nums" data-testid="tickets-buyers" style={{ color: tone(55) }}>
                 {tx("ticketsAndBuyers", { tickets: approved.length, buyers: buyerCount })}
+              </span>
+            )}
+            {/* "4 checked in", from the event day on (T-516). */}
+            {tab === "approved" && phase !== "before" && approved.length > 0 && (
+              <span className="ml-2 font-semibold tabular-nums" data-testid="checked-in-count" style={{ color: TEXT }}>
+                {"· "}{tdoor("checkedInCount", { count: checkedInCount })}
               </span>
             )}
             {/* How many are waiting on the host: a dot and a word, not a pill. */}
@@ -1023,12 +1146,13 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       ) : (
         <ManageCard data-testid="attendee-list">
           {hasColumns && (
-            <ColumnHeader className={answerCol ? HEADER_GRID_ANSWER : HEADER_GRID}>
+            <ColumnHeader className={doorOn ? (answerCol ? HEADER_GRID_ANSWER_DOOR : HEADER_GRID_DOOR) : (answerCol ? HEADER_GRID_ANSWER : HEADER_GRID)}>
               <span className="col-span-2">{tx("colAttendee")}</span>
               <span>{tx("colTicket")}</span>
               <span>{tx("colPaid")}</span>
               {answerCol && <span className="truncate">{answerCol.label}</span>}
               <span>{tx("colStatus")}</span>
+              {doorOn && <span>{tdoor("columnHeader")}</span>}
               <span />
             </ColumnHeader>
           )}
@@ -1086,6 +1210,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         payment={drawerAttendee ? paymentFor(drawerAttendee) : undefined}
         orderTickets={drawerAttendee ? orderTicketsFor(drawerAttendee) : undefined}
         orderRefund={drawerAttendee ? orderRefundFor(drawerAttendee) : undefined}
+        checkIn={drawerAttendee ? checkInFor(drawerAttendee) : undefined}
       />
 
       {/* Phase H of host-refunds-and-sales-visibility (2026-05-25):
@@ -1187,6 +1312,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           }
           paid={g.total ? fmtAmount(g.total.minor, g.total.currency) : onLumaOnly ? tx("paidOnLuma") : null}
           status={<StatusDot tone="green" label={tx("confirmed")} />}
+          door={doorOn ? doorCell(places) : undefined}
           answer={answerCol ? answerFor(own ?? places[0]) : undefined}
           onOpen={() => toggleBuyer(g.key)}
           expanded={open}
@@ -1223,6 +1349,48 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
    * each with its own Refund, since each ticket is its own sale. Only when
    * there are two or more; one ticket keeps the Payment section.
    */
+  /*
+   * The drawer's Check-in (T-516, board 10): every ticket the buyer holds,
+   * Came (when, by whom) or Missed / Not yet, with Undo or Mark came.
+   */
+  function checkInFor(a: any): AttendeeCheckIn | undefined {
+    if (phase === "before" || (a.status && a.status !== "APPROVED")) return undefined;
+    const list = placesByBuyer.get(buyerOfPlace(a).key);
+    const places = list && list.length > 1 ? list : [a];
+    const buyer = buyerNameOf(a);
+    return {
+      title: tdoor("columnHeader"),
+      rows: places.map((p) => {
+        const ci = checkInOf(p);
+        const id = String(p.id);
+        const who = places.length > 1
+          ? (p.companion && !p.name ? tx("guestOf", { buyer }) : tx("ticketFor", { name: p.name || p.user?.name || buyer }))
+          : null;
+        let detail: string | null = null;
+        if (ci) {
+          const by = ci.by ? hostNameById.get(ci.by) : undefined;
+          if (ci.source === "LUMA") detail = tdoor("viaLuma");
+          else if (ci.late) detail = by ? tdoor("lateTick", { name: by }) : tdoor("lateTickNoName");
+          else detail = tdoor("inAt", { time: timeOf(ci.at, event?.timezone) }) + (by ? ` · ${by}` : "");
+        }
+        return {
+          id,
+          who,
+          in: !!ci,
+          state: ci ? tdoor("came") : phase === "after" ? tdoor("missed") : tdoor("notYet"),
+          detail,
+          action: canCheckIn
+            ? {
+                label: ci ? tdoor("undo") : phase === "after" ? tdoor("markCame") : tdoor("checkIn"),
+                onClick: () => { void doorSet([id], !ci); },
+                busy: doorBusy.has(id),
+              }
+            : undefined,
+        };
+      }),
+    };
+  }
+
   function orderTicketsFor(a: any): AttendeeOrderTicket[] | undefined {
     const list = placesByBuyer.get(buyerOfPlace(a).key);
     if (!list || list.length < 2) return undefined;
@@ -1389,6 +1557,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         ticket={a.tier?.name}
         paid={paid}
         status={<StatusDot tone="green" label={tx("confirmed")} />}
+        door={doorOn ? doorCell([a]) : undefined}
         answer={answer}
         onOpen={onOpen}
         divided={divided}
@@ -1671,9 +1840,19 @@ const HEADER_GRID = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_minmax(2
 const ROW_GRID_ANSWER =
   "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_minmax(20px,auto)] md:gap-x-4";
 const HEADER_GRID_ANSWER = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_minmax(20px,auto)] md:gap-x-4";
+/*
+ * With the Check-in column (T-516, from the event day on): one more 170px
+ * column after Status. Literal classes, as above.
+ */
+const ROW_GRID_DOOR =
+  "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_170px_minmax(20px,auto)] md:gap-x-4";
+const HEADER_GRID_DOOR = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_130px_170px_minmax(20px,auto)] md:gap-x-4";
+const ROW_GRID_ANSWER_DOOR =
+  "grid grid-cols-[48px_minmax(0,auto)_minmax(0,1fr)_auto_auto] md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_170px_minmax(20px,auto)] md:gap-x-4";
+const HEADER_GRID_ANSWER_DOOR = "md:grid-cols-[36px_minmax(0,1fr)_140px_110px_170px_130px_170px_minmax(20px,auto)] md:gap-x-4";
 
 function ListRow({
-  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, actions, trailing, onOpen, divided, answer, expanded,
+  avatar, name, guestLabel, sub, lines, ticket, paid, paidTitle, status, door, actions, trailing, onOpen, divided, answer, expanded,
 }: {
   avatar: React.ReactNode;
   name: string;
@@ -1687,6 +1866,12 @@ function ListRow({
   paid?: React.ReactNode;
   paidTitle?: string;
   status: React.ReactNode;
+  /**
+   * The Check-in cell (T-516). undefined = no Check-in column. On a phone it
+   * takes Status's place (the day is about who is in); on a desktop it is its
+   * own column after Status.
+   */
+  door?: React.ReactNode;
   actions?: React.ReactNode;
   /** Replaces the chevron (an invitation's Resend). */
   trailing?: React.ReactNode;
@@ -1700,6 +1885,12 @@ function ListRow({
 }) {
   const clickable = !!onOpen;
   const withAnswer = answer !== undefined;
+  const withDoor = door !== undefined;
+  const grid = withDoor ? (withAnswer ? ROW_GRID_ANSWER_DOOR : ROW_GRID_DOOR) : (withAnswer ? ROW_GRID_ANSWER : ROW_GRID);
+  // Where the last cell (chevron or trailing) sits on a desktop.
+  const lastArea = withDoor
+    ? (withAnswer ? "md:[grid-area:1/8/2/9]" : "md:[grid-area:1/7/2/8]")
+    : (withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]");
   return (
     <div
       role={clickable ? "button" : undefined}
@@ -1712,7 +1903,7 @@ function ListRow({
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen!(); }
       } : undefined}
-      className={`group ${withAnswer ? ROW_GRID_ANSWER : ROW_GRID} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
+      className={`group ${grid} min-h-[60px] items-center px-4 py-2.5 outline-none transition-colors md:px-5 md:py-3 ${clickable ? `cursor-pointer ${ROW_HOVER}` : ""}`}
       style={divided ? { borderTop: `1px solid ${HAIRLINE_SOFT}` } : undefined}
     >
       <div className="self-center [grid-area:1/1/3/2] md:[grid-area:1/1/2/2]">{avatar}</div>
@@ -1753,16 +1944,22 @@ function ListRow({
         </div>
       )}
 
-      <div className={`self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:justify-self-start md:pl-0 ${withAnswer ? "md:[grid-area:1/6/2/7]" : "md:[grid-area:1/5/2/6]"}`}>
+      <div className={`self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:justify-self-start md:pl-0 ${withDoor ? "hidden md:block" : ""} ${withAnswer ? "md:[grid-area:1/6/2/7]" : "md:[grid-area:1/5/2/6]"}`}>
         {status}
       </div>
 
+      {withDoor && (
+        <div className={`self-center justify-self-end pl-3 [grid-area:1/4/3/5] md:justify-self-start md:pl-0 ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} onClick={(e) => e.stopPropagation()}>
+          {door}
+        </div>
+      )}
+
       {trailing ? (
-        <div className={`self-center pl-1 [grid-area:1/5/3/6] md:pl-0 ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} onClick={(e) => e.stopPropagation()}>
+        <div className={`self-center pl-1 [grid-area:1/5/3/6] md:pl-0 ${lastArea}`} onClick={(e) => e.stopPropagation()}>
           {trailing}
         </div>
       ) : clickable ? (
-        <Chevron className={`hidden self-center md:block ${expanded ? "rotate-90" : ""} ${withAnswer ? "md:[grid-area:1/7/2/8]" : "md:[grid-area:1/6/2/7]"}`} />
+        <Chevron className={`hidden self-center md:block ${expanded ? "rotate-90" : ""} ${lastArea}`} />
       ) : null}
 
       {actions && (

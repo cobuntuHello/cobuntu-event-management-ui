@@ -220,7 +220,8 @@ describe("the page wiring", () => {
   });
   it("draws the grid at the top of the Overview tab, not in the header", () => {
     expect(page).toContain("accessGridOnOverview\n");
-    expect(page).toMatch(/active === "overview" && accessGrid \? \([\s\S]*?<ManageAccessGrid \{\.\.\.accessGrid\} onOpenListings=\{openListings\} \/>\s*\{content\}/);
+    // The grid first, then the door's Check-in card (T-516), then the Overview's own content.
+    expect(page).toMatch(/active === "overview" && \(accessGrid \|\| !reviewerMode\) \? \([\s\S]*?<ManageAccessGrid \{\.\.\.accessGrid\} onOpenListings=\{openListings\} \/>[\s\S]*?<OverviewCheckIn[\s\S]*?\{content\}/);
   });
   it("fills the chip over the title from the event", () => {
     expect(page).toContain("state={headerProps.state ?? eventManageState(event)}");

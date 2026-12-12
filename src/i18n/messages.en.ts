@@ -4,6 +4,7 @@ import { OVERVIEW_MESSAGES_EN } from "./messages/overview";
 import { PEOPLE_MESSAGES_EN } from "./messages/people";
 import { CORE_MESSAGES_EN } from "./messages/core";
 import { INTEGRATIONS_MESSAGES_EN } from "./messages/integrations";
+import { DOOR_MESSAGES_EN } from "./messages/door";
 
 /**
  * English copy for everything the package renders OUTSIDE the create wizard:
@@ -40,6 +41,7 @@ export const EVENT_MANAGEMENT_MESSAGES_EN = merge(
   OVERVIEW_MESSAGES_EN,
   PEOPLE_MESSAGES_EN,
   INTEGRATIONS_MESSAGES_EN,
+  DOOR_MESSAGES_EN,
   CORE_MESSAGES_EN,
 ) as {
   eventsUi: { manageUi: Record<string, Record<string, string>> };

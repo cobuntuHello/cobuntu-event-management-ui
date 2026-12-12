@@ -54,6 +54,12 @@ export interface AttendeeExportInput {
     buyerOf?: (attendee: any) => { name: string; index: number; count: number } | null;
     /** Translated words for the How column; English when omitted. */
     words?: Partial<AttendeeExportWords>;
+    /**
+     * Door check-in (T-516): add Came / Checked in at / Checked in by. Set from
+     * the event day on; before it nobody can have come, so the columns would
+     * only say No.
+     */
+    withCheckIn?: boolean;
 }
 
 export interface AttendeeExportWords {
@@ -64,6 +70,9 @@ export interface AttendeeExportWords {
     boughtBy: (who: string) => string;
     aHost: string;
     someoneElse: string;
+    yes: string;
+    no: string;
+    luma: string;
 }
 
 const ENGLISH: AttendeeExportWords = {
@@ -74,6 +83,9 @@ const ENGLISH: AttendeeExportWords = {
     boughtBy: (who) => `Ticket bought by ${who}`,
     aHost: "a host",
     someoneElse: "another attendee",
+    yes: "Yes",
+    no: "No",
+    luma: "Luma",
 };
 
 const STATUS: Record<string, string> = {
@@ -145,6 +157,11 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
             { header: "Seller net (excl. VAT)", kind: "money" },
         ] as ExportColumn[] : []),
         // "Form:" keeps a question called "Name" or "Email" apart from the columns above.
+        ...(input.withCheckIn ? [
+            { header: "Came" },
+            { header: "Checked in at", kind: "date" },
+            { header: "Checked in by" },
+        ] as ExportColumn[] : []),
         ...fieldOrder.map((id) => ({ header: `Form: ${fieldDefs.get(id)?.label || id}` })),
     ];
 
@@ -204,6 +221,7 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
             dateOf(a.registeredAt),
             dateOf(paid?.at ?? matched?.createdAt),
             ...splitCells,
+            ...(input.withCheckIn ? checkInCells(a, w, hostName) : []),
             ...fieldOrder.map((id) => answerText(fieldDefs.get(id), answers[id])),
         ];
     });
@@ -215,4 +233,16 @@ export function attendeeExportTable(input: AttendeeExportInput): ExportTable {
 function buyerCells(b: { name: string; index: number; count: number } | null): ExportCell[] {
     if (!b) return ["", ""];
     return [b.name, b.count > 1 ? `${b.index} of ${b.count}` : ""];
+}
+
+/**
+ * Came / Checked in at / Checked in by. Only a confirmed place can have come;
+ * the rest stay blank rather than "No". A Luma door scan names Luma.
+ */
+function checkInCells(a: any, w: AttendeeExportWords, hostName: (id: string) => string): ExportCell[] {
+    const live = (!a.status || a.status === "APPROVED") && !a.paid?.refunded;
+    const ci = a.checkIn as { at: string; by: string | null; source: string } | null | undefined;
+    if (!ci) return [live ? w.no : "", null, ""];
+    const by = ci.source === "LUMA" ? w.luma : ci.by ? hostName(ci.by) : "";
+    return [w.yes, dateOf(ci.at), by];
 }
