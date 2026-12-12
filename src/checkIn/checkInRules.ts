@@ -52,27 +52,46 @@ export function isIn(a: { checkIn?: CheckIn | null }): boolean {
   return !!a.checkIn;
 }
 
-/**
- * The buyer a ticket belongs to: its holder for an own place, the purchaser
- * for a companion (the same key Attendees' By buyer grouping uses).
- */
-export function buyerKeyOf(a: {
+type BuyerRow = {
   id: string;
   type?: string;
-  user?: { id?: string | null } | null;
+  user?: { id?: string | null; email?: string | null } | null;
   email?: string | null;
   companion?: boolean;
   purchaserUserId?: string | null;
   purchaserEmail?: string | null;
-}): string {
-  if (a.companion) {
-    if (a.purchaserUserId) return `u:${a.purchaserUserId}`;
-    if (a.purchaserEmail) return `e:${a.purchaserEmail.toLowerCase()}`;
-    return `a:${a.id}`;
+};
+
+/**
+ * The buyer each ticket belongs to, the same way the Attendees tab groups by
+ * buyer: an own place is its own key, and a companion joins the own place of
+ * whoever bought it (by account first, then by email). A companion whose buyer
+ * holds no place here is keyed by the buyer instead, so two of them still sit
+ * together. Build it once per list: it needs every row to find the own places.
+ */
+export function buyerKeyOfRows<T extends BuyerRow>(rows: T[]): (a: T) => string {
+  const ownByBuyer = new Map<string, T>();
+  for (const a of rows) {
+    if (a.companion) continue;
+    // A guest's user.id is a stand-in (the place's own id), never an account.
+    const accountId = a.type !== "guest" ? a.user?.id ?? null : null;
+    const email = a.email || a.user?.email || null;
+    for (const k of [accountId ? `u:${accountId}` : null, email ? `e:${email.toLowerCase()}` : null]) {
+      if (k && !ownByBuyer.has(k)) ownByBuyer.set(k, a);
+    }
   }
-  if (a.type === "user" && a.user?.id) return `u:${a.user.id}`;
-  if (a.email) return `e:${a.email.toLowerCase()}`;
-  return `a:${a.id}`;
+  return (a) => {
+    if (!a.companion) return String(a.id);
+    const keys = [
+      a.purchaserUserId ? `u:${a.purchaserUserId}` : null,
+      a.purchaserEmail ? `e:${a.purchaserEmail.toLowerCase()}` : null,
+    ].filter((k): k is string => !!k);
+    for (const k of keys) {
+      const own = ownByBuyer.get(k);
+      if (own) return String(own.id);
+    }
+    return keys[0] ?? String(a.id);
+  };
 }
 
 export interface DoorGroup<T> {

@@ -14,10 +14,10 @@ const summary = { tickets: 3, checkedIn: 0, toCome: 3, startDate: null, endDate:
 const event = {
     id: "evt-1", name: "unrehearsed | Jam night", timezone: "Europe/Lisbon",
     attendees: [
-        { id: "t1", status: "APPROVED", name: "Tomás Ribeiro", userId: "u-t", checkIn: null },
+        { id: "t1", status: "APPROVED", name: "Tomás Ribeiro", type: "user", user: { id: "u-t" }, checkIn: null },
         { id: "t2", status: "APPROVED", name: "Rui", companion: true, purchaserUserId: "u-t", purchaserEmail: "tomas@ribeiro.pt", checkIn: null },
-        { id: "m1", status: "APPROVED", name: "Marta Lopes", userId: "u-m", checkIn: null },
-        { id: "x1", status: "CANCELLED", name: "Hugo Sousa", userId: "u-h", checkIn: null },
+        { id: "m1", status: "APPROVED", name: "Marta Lopes", type: "user", user: { id: "u-m" }, checkIn: null },
+        { id: "x1", status: "CANCELLED", name: "Hugo Sousa", type: "user", user: { id: "u-h" }, checkIn: null },
     ],
 };
 

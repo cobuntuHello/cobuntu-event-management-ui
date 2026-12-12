@@ -9,7 +9,7 @@ import { BRAND, PAGE_BG, TEXT, tone } from "../components/manageTable";
 import { theme } from "../shared/theme";
 import { checkInApi, CheckInApiError, type CheckInApi } from "./api";
 import {
-  buyerKeyOf, groupByBuyer, isIn, liveTickets, matchesSearch, type CheckIn, type DoorGroup,
+  buyerKeyOfRows, groupByBuyer, isIn, liveTickets, matchesSearch, type CheckIn, type DoorGroup,
 } from "./checkInRules";
 import { Scanner } from "./Scanner";
 
@@ -80,7 +80,7 @@ export function DoorMode({
   }, [event?.attendees, overrides]);
 
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-  const groups = useMemo(() => groupByBuyer(rows, buyerKeyOf), [rows]);
+  const groups = useMemo(() => groupByBuyer(rows, buyerKeyOfRows(rows)), [rows]);
   const leadName = (g: DoorGroup<Row>) => g.lead.name;
   const total = rows.length;
   const inCount = rows.filter(isIn).length;

@@ -3,7 +3,7 @@
  * buyer, and how the name search matches.
  */
 import { describe, it, expect } from "vitest";
-import { doorPhase, groupByBuyer, buyerKeyOf, matchesSearch, liveTickets, timeOf } from "../checkIn/checkInRules";
+import { doorPhase, groupByBuyer, buyerKeyOfRows, matchesSearch, liveTickets, timeOf } from "../checkIn/checkInRules";
 
 const jam = { startDate: "2026-12-22T21:00:00.000Z", endDate: "2026-12-23T01:00:00.000Z", timezone: "Europe/Lisbon" };
 
@@ -32,15 +32,26 @@ describe("doorPhase", () => {
 describe("groupByBuyer", () => {
     it("puts a companion ticket with its buyer and counts who is in", () => {
         const rows = [
-            { id: "t1", name: "Tomás Ribeiro", userId: "u-t", checkIn: { at: "2026-12-22T21:06:00Z", by: "h", source: "LIST" as const, late: false } },
+            { id: "t1", name: "Tomás Ribeiro", type: "user", user: { id: "u-t" }, email: "tomas@ribeiro.pt", checkIn: { at: "2026-12-22T21:06:00Z", by: "h", source: "LIST" as const, late: false } },
             { id: "t2", name: "Rui", companion: true, purchaserUserId: "u-t", checkIn: null },
-            { id: "m1", name: "Marta Lopes", userId: "u-m", checkIn: null },
+            { id: "m1", name: "Marta Lopes", type: "user", user: { id: "u-m" }, checkIn: null },
         ];
-        const groups = groupByBuyer(rows, buyerKeyOf);
+        const groups = groupByBuyer(rows, buyerKeyOfRows(rows));
         expect(groups).toHaveLength(2);
         const tomas = groups.find((g) => g.tickets.length === 2)!;
         expect(tomas.lead.id).toBe("t1");
         expect(tomas.inCount).toBe(1);
+    });
+
+    it("finds the buyer by email when the companion carries only that, and never through a guest's stand-in id", () => {
+        const rows = [
+            { id: "g1", name: "Ana", type: "guest", user: { id: "g1" }, email: "ana@teja.pt", checkIn: null },
+            { id: "g2", name: "Guest of Ana", companion: true, purchaserEmail: "ANA@teja.pt", checkIn: null },
+            { id: "x1", name: "Someone", companion: true, purchaserUserId: "g1", checkIn: null },
+        ];
+        const groups = groupByBuyer(rows, buyerKeyOfRows(rows));
+        expect(groups.find((g) => g.lead.id === "g1")!.tickets.map((t) => t.id)).toEqual(["g1", "g2"]);
+        expect(groups).toHaveLength(2);
     });
 });
 
