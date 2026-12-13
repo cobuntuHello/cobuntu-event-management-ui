@@ -61,6 +61,26 @@ describe("CancelEventModal", () => {
   it("tells the host to cancel on Luma too when the event came from Luma", () => {
     renderWithConfig(<CancelEventModal {...baseProps({ event: { id: "evt-1", originPlatform: "LUMA" } })} />);
     expect(screen.getByText("Cancel it on Luma too")).toBeInTheDocument();
+    expect(screen.getByText(/People who signed up on Luma keep their place/)).toBeInTheDocument();
+  });
+
+  it("says a Luma copy of a Cobuntu event is cancelled too, and Reopen will not bring it back there", () => {
+    renderWithConfig(<CancelEventModal {...baseProps({ event: { id: "evt-1", lumaCopy: true } })} />);
+    expect(screen.getByText("Cancelled on Luma too")).toBeInTheDocument();
+    expect(screen.getByText(/back here only, not on Luma/)).toBeInTheDocument();
+    expect(screen.queryByText("Cancel it on Luma too")).toBeNull();
+  });
+
+  it("counts only the places booked on Cobuntu: Luma's guests are left to Luma", () => {
+    const attendees = [
+      { status: "APPROVED", importedFrom: null, saleId: "s-1" },
+      { status: "APPROVED", importedFrom: null, saleId: null },
+      { status: "APPROVED", importedFrom: "LUMA", saleId: null },
+      { status: "APPROVED", importedFrom: "LUMA", saleId: "s-2" },
+      { status: "CANCELLED", importedFrom: null, saleId: null },
+    ];
+    renderWithConfig(<CancelEventModal {...baseProps({ event: { id: "evt-1", originPlatform: "LUMA", attendees }, attendeeCount: 4 })} />);
+    expect(screen.getByText("3 people lose their place")).toBeInTheDocument();
   });
 
   it("shows the backend's reason when it refuses", async () => {

@@ -88,6 +88,9 @@ export function CancelEventModal({ event, communityTag, isCancelled, isPaid, att
 
   const listings = activeListings(event);
   const fromLuma = event?.originPlatform === "LUMA";
+  // Born here and copied to Luma: Cancel cancels that copy too.
+  const lumaCopy = event?.lumaCopy === true;
+  const ownCount = cobuntuPlaces(event, attendeeCount);
 
   return (
     <ActionDialog
@@ -114,8 +117,8 @@ export function CancelEventModal({ event, communityTag, isCancelled, isPaid, att
         </DialogSection>
       ) : null}
       <div className={listings.length > 0 ? "mt-4" : undefined}>
-        {attendeeCount > 0 ? (
-          <DialogNote tone="red" icon={PEOPLE} title={t("peopleRemoved", { count: attendeeCount })}>
+        {ownCount > 0 ? (
+          <DialogNote tone="red" icon={PEOPLE} title={t("peopleRemoved", { count: ownCount })}>
             {t("peopleRemovedBody")}
           </DialogNote>
         ) : null}
@@ -128,11 +131,26 @@ export function CancelEventModal({ event, communityTag, isCancelled, isPaid, att
           <DialogNote tone="amber" icon={LINK} title={t("lumaTitle")}>
             {t("lumaBody")}
           </DialogNote>
+        ) : lumaCopy ? (
+          <DialogNote tone="amber" icon={LINK} title={t("lumaCopyTitle")}>
+            {t("lumaCopyBody")}
+          </DialogNote>
         ) : null}
         <DialogNote tone="neutral" icon={UNDO} title={t("reopenLater")} />
       </div>
     </ActionDialog>
   );
+}
+
+/**
+ * The places Cancel removes: those booked on Cobuntu. A place Luma's guest
+ * list made (importedFrom, no Cobuntu sale) is left to Luma, which tells its
+ * own guests. Counted like the header (APPROVED only); without the list, the
+ * caller's count.
+ */
+export function cobuntuPlaces(event: any, fallback: number): number {
+  if (!Array.isArray(event?.attendees)) return fallback;
+  return event.attendees.filter((a: any) => a?.status === "APPROVED" && !(a?.importedFrom && !a?.saleId)).length;
 }
 
 const svg = (children: React.ReactNode) => (
