@@ -40,7 +40,7 @@ describe("the actions sit above the tabs", () => {
 describe("the cards are two groups, every action visible", () => {
   const props = {
     isPublished: true, isEventPast: false, isEventLive: false, hasPaidAttendees: false, groupChatExists: false,
-    onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
+    onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onCancel: vi.fn(), onReopen: vi.fn(),
     onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
   };
   it("puts the everyday actions first and the two that take it down after", () => {
@@ -48,7 +48,7 @@ describe("the cards are two groups, every action visible", () => {
     const [everyday, takeDown] = screen.getAllByRole("group");
     expect(everyday).toHaveAccessibleName("Everyday");
     expect(takeDown).toHaveAccessibleName("Take it down");
-    expect(takeDown.textContent).toBe("UnpublishDelete");
+    expect(takeDown.textContent).toBe("Cancel eventDelete");
     // Share, Settings, Group chat, Duplicate (Private hire and Add-ons hidden, T-503).
     expect(everyday.querySelectorAll("button")).toHaveLength(4);
   });

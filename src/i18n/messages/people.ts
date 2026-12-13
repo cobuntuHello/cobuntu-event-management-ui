@@ -579,8 +579,11 @@ export const PEOPLE_MESSAGES_EN = {
         eventUpdatedFields: "{actor} updated the event{fields}",
         eventPublishedIn: "{actor} published the event in {count, plural, one {# community} other {# communities}}",
         eventPublished: "{actor} published the event",
-        eventUnpublishedRemoved: "{actor} unpublished the event ({count, plural, one {# attendee} other {# attendees}} removed)",
-        eventUnpublished: "{actor} unpublished the event",
+        // EVENT_UNPUBLISHED rows: before T-517 Unpublish already cancelled the
+        // event (refunds, everyone removed), so older rows read the same.
+        eventCancelledRemoved: "{actor} cancelled the event ({count, plural, one {# attendee} other {# attendees}} removed)",
+        eventCancelled: "{actor} cancelled the event",
+        eventReopened: "{actor} reopened the event",
         eventDeleted: "{actor} deleted the event",
         eventDuplicatedAs: "{actor} duplicated the event as \"{target}\"",
         eventDuplicated: "{actor} duplicated the event",

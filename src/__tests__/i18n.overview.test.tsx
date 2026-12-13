@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithConfig } from "./test-utils";
 import { DeleteModal } from "../components/DeleteModal";
-import { PublishModal } from "../components/PublishModal";
+import { CancelEventModal } from "../components/CancelEventModal";
 import { OverviewActionCards } from "../page/sections/OverviewActionCards";
 import { SectionsNav } from "../page/sections/SectionsNav";
 import { OVERVIEW_MESSAGES_EN } from "../i18n/messages/overview";
@@ -30,8 +30,8 @@ const cardProps = {
   onShare: vi.fn(),
   onEdit: vi.fn(),
   onDuplicate: vi.fn(),
-  onPublish: vi.fn(),
-  onUnpublish: vi.fn(),
+  onCancel: vi.fn(),
+  onReopen: vi.fn(),
   onDelete: vi.fn(),
   groupChatExists: false,
   onGroupChat: vi.fn(),
@@ -64,26 +64,21 @@ describe("with a host translator", () => {
     expect(screen.queryByText("Share")).not.toBeInTheDocument();
   });
 
-  it("PublishModal translates the publish requirements it lists", () => {
+  it("CancelEventModal reads its copy from the host", () => {
     renderWithConfig(
-      <PublishModal
+      <CancelEventModal
         event={event}
         communityTag="x"
-        isPublished={false}
+        isCancelled={false}
         isPaid={false}
         attendeeCount={0}
-        missingRequirements={["add a title"]}
         onClose={vi.fn()}
         onDone={vi.fn()}
         showToast={vi.fn()}
       />,
-      { config: { t: (k: string, v?: Record<string, unknown>) => (v?.requirements ? `PT:${k}[${v.requirements}]` : `PT:${k}`) } },
+      { config: { t: (k: string) => `PT:${k}` } },
     );
-    expect(
-      screen.getByText(
-        "PT:eventsUi.manageUi.publishModal.mustBefore[PT:eventsUi.manageUi.publishRequirements.addTitle]",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("PT:eventsUi.manageUi.cancelEventModal.cancelSubtitle")).toBeInTheDocument();
   });
 });
 

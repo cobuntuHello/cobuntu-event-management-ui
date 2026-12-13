@@ -36,9 +36,9 @@ function renderBar(canEdit: boolean) {
 }
 
 describe("the action bar as a reviewer (cannot edit)", () => {
-  it("cannot change settings, create a chat, publish, duplicate or delete", () => {
+  it("cannot change settings, create a chat, cancel, duplicate or delete", () => {
     renderBar(false);
-    for (const key of ["settings", "chat", "publish", "duplicate", "delete"]) {
+    for (const key of ["settings", "chat", "cancel", "duplicate", "delete"]) {
       expect(tile(key), key).toBeTruthy();
       expect(tile(key).disabled, `${key} must be disabled`).toBe(true);
     }
@@ -47,16 +47,16 @@ describe("the action bar as a reviewer (cannot edit)", () => {
   it("clicking a disabled action opens nothing", () => {
     renderBar(false);
     tile("settings").click();
-    tile("publish").click();
+    tile("cancel").click();
     tile("delete").click();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
 describe("the control: someone who can edit", () => {
-  it("has settings, duplicate and publish enabled", () => {
+  it("has settings, duplicate and cancel enabled", () => {
     renderBar(true);
-    for (const key of ["settings", "duplicate", "publish"]) {
+    for (const key of ["settings", "duplicate", "cancel"]) {
       expect(tile(key).disabled, `${key} must be enabled`).toBe(false);
     }
   });

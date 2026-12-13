@@ -20,6 +20,8 @@ import { useEventT } from "../../create-wizard/i18n";
 import { eventDateLocale, getEventStatus } from "../helpers";
 import { tierPrice } from "../tierFacts";
 import { ListingsView } from "./ListingsView";
+import { PauseListingsModal } from "../../components/PauseListingsModal";
+import { useCan } from "../../lib/manageAccess";
 
 /**
  * The Communities tab (feat/manage-page-redesign): every community that sells
@@ -178,8 +180,11 @@ interface Props {
   onReviewerBack?: () => void;
 }
 
-export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEdit = true, reviewerMode, onReviewerBack }: Props) {
+export function CommunitiesView({ event, communityTag, onUpdate, showToast, listHere, canEdit = true, reviewerMode, onReviewerBack }: Props) {
   const t = useEventT("eventsUi.manageUi.communitiesView");
+  const tp = useEventT("eventsUi.manageUi.pauseListings");
+  const canListings = useCan("listings");
+  const [pausing, setPausing] = React.useState(false);
   const { apiBaseUrl, authHeaders, navigate, listingManageUrl } = useEventManagementConfig();
   const [data, setData] = React.useState<OverviewRead | null>(null);
   const [state, setState] = React.useState<"loading" | "ready" | "failed">("loading");
@@ -244,10 +249,33 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
 
   const tiers = eventPricedTiers(event);
 
+  /*
+   * Pause listings (T-517): every listing on sale, paused at once. Offered to
+   * whoever runs this event's listings (not a carrying community, which sees
+   * its own row only), and only usable while something is on sale. There is
+   * no "Resume all": each listing resumes from its own page.
+   */
+  const onSale = rows.filter((r) => r.status === "ACTIVE");
+  const offerPause = state === "ready" && rows.length > 0 && !isCarrier && canEdit && canListings;
+
   return (
     <div className="emui-cm">
       <style>{COMMUNITIES_CSS + LIST_HERE_CSS}</style>
-      <h2 className="m-0 text-[20px] font-semibold text-zinc-900">{t("heading")}</h2>
+      <div className="emui-cm-head">
+        <h2 className="m-0 text-[20px] font-semibold text-zinc-900">{t("heading")}</h2>
+        {offerPause ? (
+          <button
+            type="button"
+            className="emui-cm-pause"
+            data-testid="pause-listings"
+            disabled={onSale.length === 0}
+            title={onSale.length === 0 ? tp("noneActive") : undefined}
+            onClick={() => setPausing(true)}
+          >
+            {tp("button")}
+          </button>
+        ) : null}
+      </div>
       <p className="mt-1.5 text-[14.5px] text-zinc-600">
         {state === "ready" && rows.length > 0 ? t("subtitleListed") : t("empty")}
       </p>
@@ -361,6 +389,16 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
         </div>
       )}
 
+      {pausing && (
+        <PauseListingsModal
+          eventId={event.id}
+          listings={onSale.map((r) => ({ id: r.listingId, name: r.communityName, isOwner: r.communityId === ownerCommunityId }))}
+          onClose={() => setPausing(false)}
+          showToast={showToast}
+          onDone={() => { setPausing(false); setReload((n) => n + 1); void onUpdate(); }}
+        />
+      )}
+
       {listing && listHere && here && (
         <ListHereFlow
           kind="event"
@@ -384,6 +422,11 @@ export function CommunitiesView({ event, communityTag, onUpdate, listHere, canEd
 }
 
 export const COMMUNITIES_CSS = `
+.emui-cm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.emui-cm-pause{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(21,21,21,.16);background:#fff;color:#18181b;font-size:14px;font-weight:500;cursor:pointer}
+.emui-cm-pause:hover:not(:disabled){background:rgba(21,21,21,.03)}
+.emui-cm-pause:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:2px}
+.emui-cm-pause:disabled{cursor:not-allowed;color:rgba(21,21,21,.4);border-color:rgba(21,21,21,.08)}
 .emui-cm-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) 132px;align-items:center;gap:20px;padding:18px 20px;color:#18181b;text-decoration:none;box-sizing:border-box}
 .emui-cm-item+.emui-cm-item{border-top:1px solid rgba(21,21,21,.08)}
 .emui-cm-link{cursor:pointer;transition:background-color .15s ease}

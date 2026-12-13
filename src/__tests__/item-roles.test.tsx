@@ -49,18 +49,18 @@ describe("what the viewer may change follows their role", () => {
         expect(screen.getByText("yes")).toBeInTheDocument();
     });
 
-    it("Delete is the Owner's alone; Publish is not the Editor's", () => {
+    it("Delete is the Owner's alone; Cancel event is not the Editor's", () => {
         const noop = () => {};
         render(
             <OverviewActionCards
                 isPublished={false} isEventPast={false} isEventLive={false} hasPaidAttendees={false}
                 roleCan={{ publish: false, delete: false }}
-                onShare={noop} onEdit={noop} onDuplicate={noop} onPublish={noop} onUnpublish={noop} onDelete={noop}
+                onShare={noop} onEdit={noop} onDuplicate={noop} onCancel={noop} onReopen={noop} onDelete={noop}
                 groupChatExists={false} onGroupChat={noop} onPrivateHire={noop} onEventAddons={noop}
             />,
         );
         expect(screen.getByRole("button", { name: /delete/i })).toBeDisabled();
-        expect(screen.getByRole("button", { name: /^publish/i })).toBeDisabled();
+        expect(screen.getByRole("button", { name: /^cancel event/i })).toBeDisabled();
     });
 });
 

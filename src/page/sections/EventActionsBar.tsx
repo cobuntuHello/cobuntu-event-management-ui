@@ -2,7 +2,7 @@
 
 /**
  * The event's quick actions: share, settings, duplicate, group chat, private
- * hire, add-ons, publish, delete. They sit ABOVE the tabs so they are one tap
+ * hire, add-ons, cancel (or reopen), delete. They sit ABOVE the tabs so they are one tap
  * away on every tab, not only Details.
  *
  * This owns everything those actions open (their modals and the settings
@@ -17,7 +17,7 @@ import {
   ShareModal,
   PrivateHireModal,
   EventAddonsModal,
-  PublishModal,
+  CancelEventModal,
   DeleteModal,
   DuplicateModal,
   SettingsDrawer,
@@ -33,7 +33,7 @@ import type { RenderShareQr } from "../../components/ShareModal";
 /** The window event a host's Overview dispatches to ask this bar to do something. */
 export const MANAGE_ACTION_EVENT = "cobuntu:manage-action";
 
-type ActionModal = "share" | "publish" | "unpublish" | "delete" | "duplicate" | "groupChat" | "privateHire" | "eventAddons" | null;
+type ActionModal = "share" | "cancel" | "reopen" | "delete" | "duplicate" | "groupChat" | "privateHire" | "eventAddons" | null;
 
 interface GroupChatState {
   conversationId: string | null;
@@ -75,7 +75,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   /*
    * Item roles: each action answers to its own capability (the backend's
    * gates): Settings and Duplicate 'details', a new group chat 'guests',
-   * publishing, private hire and add-ons 'publish', Delete 'owner'. Share
+   * cancelling and reopening, private hire and add-ons 'publish', Delete 'owner'. Share
    * changes nothing and is always open.
    */
   const canDetails = useCan("details");
@@ -94,8 +94,8 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
       case "duplicate": return canDetails;
       case "groupChat": return canGuests;
       case "delete": return canDelete;
-      case "publish":
-      case "unpublish":
+      case "cancel":
+      case "reopen":
       case "privateHire":
       case "eventAddons": return canPublish;
       default: return canEdit;
@@ -125,25 +125,24 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   const paidSales = hasPaidSales(event, status);
   const salesCount: number | undefined = typeof event?._count?.sales === "number" ? event._count.sales : undefined;
 
+  const isCancelled = !!event?.cancelledAt;
+
   /*
-   * The Overview tab can ask for Publish (its next-step card, for an event that
-   * was never published) and for Share (the sales chart before the first sale). It is rendered by the HOST app through a slot, so it
-   * cannot reach this bar's state; a window event is the seam. There is still
-   * one dialog and one place that owns it, and a request while the event is
-   * already on a shelf is ignored rather than opening an Unpublish by accident.
+   * The Overview tab can ask for Share (the sales chart before the first sale).
+   * It is rendered by the HOST app through a slot, so it cannot reach this
+   * bar's state; a window event is the seam. It used to ask for Publish too;
+   * that action is gone (T-517: listings are paused or resumed one by one).
    */
   useEffect(() => {
     const onAsk = (e: Event) => {
       const action = (e as CustomEvent).detail?.action;
-      if (action === "publish" && !isPublished) setModal("publish");
-      // The sales chart's empty state: "Share the event" opens the same Share dialog.
       if (action === "share") setModal("share");
     };
     window.addEventListener(MANAGE_ACTION_EVENT, onAsk);
     return () => window.removeEventListener(MANAGE_ACTION_EVENT, onAsk);
     // setModal closes over canEdit; re-subscribe when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPublished, canEdit]);
+  }, [canEdit]);
 
   // The chat lives in the community app, at /conversations/<id>.
   const { communityAppUrl } = useEventManagementConfig();
@@ -168,6 +167,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         roleCan={{ settings: canDetails, duplicate: canDetails, createChat: canGuests, publish: canPublish, delete: canDelete }}
         deleteWhileReadOnly={canDelete}
         isPublished={isPublished}
+        isCancelled={isCancelled}
         isEventPast={!!status.isPast}
         isEventLive={!!status.isLive}
         hasPaidAttendees={paidSales}
@@ -175,8 +175,8 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         onShare={() => setModal("share")}
         onEdit={() => setDrawerOpen(true)}
         onDuplicate={() => setModal("duplicate")}
-        onPublish={() => setModal("publish")}
-        onUnpublish={() => setModal("unpublish")}
+        onCancel={() => setModal("cancel")}
+        onReopen={() => setModal("reopen")}
         onDelete={() => setModal("delete")}
         groupChatExists={!!groupChat?.conversationId}
         onGroupChat={() => (groupChat?.conversationId ? openGroupChat() : setModal("groupChat"))}
@@ -206,9 +206,9 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
           onCreated={() => { close(); loadGroupChat(); }}
         />
       )}
-      {(modal === "publish" || modal === "unpublish") && (
-        <PublishModal event={event} communityTag={communityTag} isPublished={isPublished}
-          isPaid={status.isPaid} attendeeCount={status.attendeeCount} missingRequirements={status.missingRequirements}
+      {(modal === "cancel" || modal === "reopen") && (
+        <CancelEventModal event={event} communityTag={communityTag} isCancelled={modal === "reopen"}
+          isPaid={status.isPaid} attendeeCount={status.attendeeCount}
           onClose={close} onDone={saved} showToast={showToast} />
       )}
       {modal === "delete" && (
@@ -219,9 +219,9 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
           isPast={!!status.isPast}
           hasPaidSales={paidSales}
           salesCount={salesCount}
-          // Offered only where Unpublish is: the event is on a shelf and this
-          // viewer may publish. An ended event cannot be unpublished.
-          onUnpublishInstead={isPublished && canPublish && !status.isPast ? () => setModal("unpublish") : undefined}
+          // Offered only where Cancel event is: this viewer may cancel, the
+          // event is not cancelled already and has not started.
+          onCancelInstead={canPublish && !isCancelled && !status.isPast && !status.isLive ? () => setModal("cancel") : undefined}
           onClose={close}
           onConfirm={() => { close(); onDelete(); }}
         />

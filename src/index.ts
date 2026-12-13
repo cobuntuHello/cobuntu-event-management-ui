@@ -86,7 +86,7 @@ export { AfterCheckoutEditModal, type AfterCheckoutEditModalProps } from "./comp
 export { ShareModal, type ShareQrSlotArgs, type RenderShareQr } from "./components/ShareModal";
 export { PrivateHireModal } from "./components/PrivateHireModal";
 export { EventAddonsModal } from "./components/EventAddonsModal";
-export { PublishModal } from "./components/PublishModal";
+export { CancelEventModal } from "./components/CancelEventModal";
 export { DeleteModal } from "./components/DeleteModal";
 
 // (MembershipFunnelSection + MembershipFunnelEditModal removed alongside the

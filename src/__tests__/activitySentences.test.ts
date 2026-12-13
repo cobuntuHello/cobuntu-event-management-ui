@@ -48,7 +48,12 @@ describe("renderActivitySentence — event lifecycle", () => {
             renderActivitySentence(
                 eventAuditEntry("EVENT_UNPUBLISHED", { eventName: "W35", removedAttendeeCount: 12 }),
             ).text,
-        ).toBe("Bea Host unpublished the event (12 attendees removed)");
+        ).toBe("Bea Host cancelled the event (12 attendees removed)");
+    });
+    it("EVENT_REOPENED", () => {
+        expect(
+            renderActivitySentence(eventAuditEntry("EVENT_REOPENED", { eventName: "W35" })).text,
+        ).toBe("Bea Host reopened the event");
     });
     it("EVENT_DUPLICATED includes target event name", () => {
         expect(

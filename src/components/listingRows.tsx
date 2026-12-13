@@ -10,7 +10,7 @@ export interface ListingRow {
 
 /**
  * The communities that carry the event right now (an ACTIVE listing), the
- * owning community first. Unpublish and Delete both act on every one of them,
+ * owning community first. Cancel event, Pause listings and Delete act on every one of them,
  * so their dialogs list them by name rather than saying "all listings".
  */
 export function activeListings(event: any): ListingRow[] {

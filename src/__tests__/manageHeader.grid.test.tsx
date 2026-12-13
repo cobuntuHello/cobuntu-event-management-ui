@@ -125,10 +125,16 @@ describe("eventManageState", () => {
 
   it("tells an unfinished draft from a finished event nobody lists, by itemStatus", () => {
     expect(eventManageState({ itemStatus: "DRAFT", communities: [] })).toBe("draft");
-    expect(eventManageState({ itemStatus: "CREATED", communities: [] })).toBe("unpublished");
-    expect(eventManageState({ itemStatus: "CREATED", communities: [row(FSC, "PAUSED")] })).toBe("unpublished");
+    expect(eventManageState({ itemStatus: "CREATED", communities: [] })).toBe("paused");
+    expect(eventManageState({ itemStatus: "CREATED", communities: [row(FSC, "PAUSED")] })).toBe("paused");
     expect(eventManageState({ itemStatus: "CREATED", communities: [row(FSC)] })).toBe("live");
     expect(eventManageState({ itemStatus: "CREATED", endDate: "2020-01-01T00:00:00Z", communities: [] })).toBe("ended");
+  });
+
+  it("says Cancelled for a cancelled event until it ends (T-517)", () => {
+    const cancelledAt = "2026-12-01T10:00:00Z";
+    expect(eventManageState({ itemStatus: "CREATED", cancelledAt, endDate: "2999-01-01T00:00:00Z", communities: [row(FSC, "PAUSED")] })).toBe("cancelled");
+    expect(eventManageState({ itemStatus: "CREATED", cancelledAt, endDate: "2020-01-01T00:00:00Z", communities: [] })).toBe("ended");
   });
 });
 
@@ -180,11 +186,12 @@ describe("EventManageHeader with the grid", () => {
     expect(src).toMatch(/@media \(min-width:768px\)\{\.emui-hd-badge\{width:120px;height:120px/);
   });
 
-  it("words and colours every state: Active green, Draft amber, Unpublished and Ended grey", () => {
-    const cases: Array<["live" | "draft" | "unpublished" | "ended", string, string]> = [
+  it("words and colours every state: Active green, Draft amber, Cancelled red, Paused and Ended grey", () => {
+    const cases: Array<["live" | "draft" | "cancelled" | "paused" | "ended", string, string]> = [
       ["live", "Active", "#16a34a"],
       ["draft", "Draft", "#d97706"],
-      ["unpublished", "Unpublished", "#a1a1aa"],
+      ["cancelled", "Cancelled", "#b42318"],
+      ["paused", "Paused", "#a1a1aa"],
       ["ended", "Ended", "#a1a1aa"],
     ];
     for (const [state, word, color] of cases) {
