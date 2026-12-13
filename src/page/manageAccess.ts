@@ -91,7 +91,6 @@ export function eventManageAccess(event: any, opts: EventManageAccessOptions): M
   };
 }
 
-/** The word on the chip above the title: Ended, Live or Draft. */
 /**
  * The header's state. `itemStatus` is the event's own (DRAFT while unfinished,
  * CREATED once finished); `status` on the payload is derived from the listings
@@ -99,11 +98,15 @@ export function eventManageAccess(event: any, opts: EventManageAccessOptions): M
  * An older backend sends no itemStatus: then a never-listed event stays
  * "draft", as before.
  */
-export function eventManageState(event: any): "ended" | "live" | "draft" | "unpublished" {
+export function eventManageState(event: any): "ended" | "live" | "draft" | "cancelled" | "paused" {
   if (event?.itemStatus === "DRAFT") return "draft";
   const end = event?.endDate ? new Date(event.endDate) : null;
   if (end && end < new Date()) return "ended";
+  // T-517: a cancelled event says so until it ends or is reopened.
+  if (event?.cancelledAt) return "cancelled";
   const live = (event?.communities ?? []).some((c: any) => c?.status === "ACTIVE" && !c?.isHidden);
   if (live) return "live";
-  return event?.itemStatus ? "unpublished" : "draft";
+  // Finished, but no listing is on sale: its listings are paused (Pause
+  // listings, or each one by hand). It was "Unpublished" before T-517.
+  return event?.itemStatus ? "paused" : "draft";
 }

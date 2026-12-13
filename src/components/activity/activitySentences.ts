@@ -175,8 +175,10 @@ export function renderActivitySentence(entry: ActivityEntryForRender): RenderedS
         }
         case 'EVENT_UNPUBLISHED': {
             const removed = num(entry.payload, 'removedAttendeeCount');
-            return { text: removed != null && removed > 0 ? t('eventUnpublishedRemoved', { actor, count: removed }) : t('eventUnpublished', { actor }) };
+            return { text: removed != null && removed > 0 ? t('eventCancelledRemoved', { actor, count: removed }) : t('eventCancelled', { actor }) };
         }
+        case 'EVENT_REOPENED':
+            return { text: t('eventReopened', { actor }) };
         case 'EVENT_DELETED':
             return { text: t('eventDeleted', { actor }) };
         case 'EVENT_DUPLICATED': {

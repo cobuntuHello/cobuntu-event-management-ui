@@ -12,7 +12,7 @@ import { EventCard } from "../page/sections/EventCard";
  */
 
 const actions = {
-  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
+  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onCancel: vi.fn(), onReopen: vi.fn(),
   onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
 };
 const cardsBase = { isPublished: true, isEventPast: true, isEventLive: false, hasPaidAttendees: false, groupChatExists: false, ...actions };
@@ -24,7 +24,7 @@ const button = (name: RegExp) => screen.getByRole("button", { name }) as HTMLBut
 describe("OverviewActionCards read-only", () => {
   it("disables everything that writes, and keeps Share and Duplicate", () => {
     renderWithConfig(<OverviewActionCards {...cardsBase} readOnly />);
-    for (const name of [/settings/i, /group chat/i, /unpublish/i, /delete/i]) {
+    for (const name of [/settings/i, /group chat/i, /cancel event/i, /delete/i]) {
       expect(button(name).disabled).toBe(true);
     }
     expect(button(/share/i).disabled).toBe(false);
@@ -42,7 +42,7 @@ describe("OverviewActionCards read-only", () => {
   it("changes nothing when not read-only", () => {
     renderWithConfig(<OverviewActionCards {...cardsBase} isEventPast={false} />);
     expect(button(/settings/i).disabled).toBe(false);
-    expect(button(/unpublish/i).disabled).toBe(false);
+    expect(button(/cancel event/i).disabled).toBe(false);
   });
 });
 

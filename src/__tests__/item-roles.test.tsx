@@ -55,7 +55,7 @@ describe("what the viewer may change follows their role", () => {
             <OverviewActionCards
                 isPublished={false} isEventPast={false} isEventLive={false} hasPaidAttendees={false}
                 roleCan={{ publish: false, delete: false }}
-                onShare={noop} onEdit={noop} onDuplicate={noop} onPublish={noop} onUnpublish={noop} onDelete={noop}
+                onShare={noop} onEdit={noop} onDuplicate={noop} onCancel={noop} onReopen={noop} onDelete={noop}
                 groupChatExists={false} onGroupChat={noop} onPrivateHire={noop} onEventAddons={noop}
             />,
         );

@@ -62,12 +62,12 @@ describe("DeleteModal, no paid sales: it deletes", () => {
     expect(screen.getByText("They're told the event is cancelled.")).toBeInTheDocument();
   });
 
-  it("offers Unpublish instead when the host can take it down", async () => {
+  it("offers cancelling the event instead when the host may cancel it", async () => {
     const user = userEvent.setup();
-    const onUnpublishInstead = vi.fn();
-    renderWithConfig(<DeleteModal {...baseProps({ onUnpublishInstead })} />);
-    await user.click(screen.getByRole("button", { name: "Unpublish instead" }));
-    expect(onUnpublishInstead).toHaveBeenCalled();
+    const onCancelInstead = vi.fn();
+    renderWithConfig(<DeleteModal {...baseProps({ onCancelInstead })} />);
+    await user.click(screen.getByRole("button", { name: "Cancel the event instead" }));
+    expect(onCancelInstead).toHaveBeenCalled();
   });
 });
 
@@ -79,18 +79,18 @@ describe("DeleteModal, paid sales: it explains instead", () => {
     expect(screen.queryByRole("button", { name: /delete event/i })).toBeNull();
   });
 
-  it("points to the two ways out: unpublish, or refund then delete", async () => {
+  it("points to the two ways out: cancel the event, or refund then delete", async () => {
     const user = userEvent.setup();
-    const onUnpublishInstead = vi.fn();
-    renderWithConfig(<DeleteModal {...baseProps({ hasPaidSales: true, onUnpublishInstead })} />);
+    const onCancelInstead = vi.fn();
+    renderWithConfig(<DeleteModal {...baseProps({ hasPaidSales: true, onCancelInstead })} />);
     expect(screen.getByText("Refund every buyer first")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: /unpublish/i })[0]);
-    expect(onUnpublishInstead).toHaveBeenCalled();
+    await user.click(screen.getAllByRole("button", { name: /cancel the event/i })[0]);
+    expect(onCancelInstead).toHaveBeenCalled();
   });
 
-  it("does not offer Unpublish when the host cannot unpublish", () => {
+  it("does not offer cancelling when the host cannot cancel", () => {
     renderWithConfig(<DeleteModal {...baseProps({ hasPaidSales: true })} />);
-    expect(screen.queryByRole("button", { name: /unpublish/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /cancel the event/i })).toBeNull();
     expect(screen.getAllByRole("button", { name: /^close$/i }).length).toBeGreaterThan(0);
   });
 });

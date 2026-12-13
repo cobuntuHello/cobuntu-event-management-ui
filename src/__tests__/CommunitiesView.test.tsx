@@ -307,3 +307,57 @@ describe("list it here", () => {
     expect(screen.queryByTestId("list-here-card")).toBeNull();
   });
 });
+
+describe("Pause listings (T-517)", () => {
+  const paused = { ...sc, status: "PAUSED" };
+
+  it("is offered above the rows and opens a confirmation naming what it pauses", async () => {
+    const user = userEvent.setup();
+    respond({ listings: [ih, sc, { ...nh, status: "PAUSED" }] });
+    view();
+    const button = await screen.findByTestId("pause-listings");
+    expect(button).toHaveTextContent("Pause listings");
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    await user.click(button);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Pauses all 2 listings")).toBeInTheDocument();
+    expect(within(dialog).getByText("Everyone keeps their place")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Nomad House Porto")).toBeNull();
+  });
+
+  it("is disabled when nothing is on sale", async () => {
+    respond({ listings: [{ ...ih, status: "PAUSED" }, paused] });
+    view();
+    const button = (await screen.findByTestId("pause-listings")) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("No listing is on sale");
+  });
+
+  it("is not offered to a community that only carries the event", async () => {
+    respond({ viewerRole: "carrier", listings: [sc] });
+    view();
+    await screen.findByText("Surf Club Ericeira");
+    expect(screen.queryByTestId("pause-listings")).toBeNull();
+  });
+
+  it("posts pause-all and reloads the rows", async () => {
+    const user = userEvent.setup();
+    const showToast = vi.fn();
+    const onUpdate = vi.fn();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/pause-all")) return { ok: true, json: async () => ({ paused: ["l-ih", "l-sc"], failed: [] }) };
+      return { ok: true, json: async () => ({ listings: [ih, sc] }) };
+    });
+    global.fetch = fetchMock as any;
+    renderWithConfig(<CommunitiesView event={event} communityTag="ih" onUpdate={onUpdate} showToast={showToast} />);
+    await user.click(await screen.findByTestId("pause-listings"));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Pause listings" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("2 listings paused"));
+    const call = fetchMock.mock.calls.find(([u]) => String(u).includes("/pause-all"))!;
+    expect(call[0]).toMatch(/\/api\/event-listings\/event\/e1\/pause-all$/);
+    expect(call[1]?.method).toBe("POST");
+    expect(onUpdate).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

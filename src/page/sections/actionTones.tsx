@@ -9,8 +9,9 @@ import * as React from "react";
  *
  * Colours: every hue sits at the same lightness, so no action shouts louder
  * than another, and each pair (`fg` on `bg`) clears 3:1 for the glyph. No
- * violet: Duplicate is cyan. The two that take the event down (Unpublish,
- * Delete) are amber and red, and sit apart from the rest on the row.
+ * violet: Duplicate is cyan. The two that take the event down (Cancel event,
+ * Delete) are amber and red, and sit apart from the rest on the row. Reopen
+ * takes Cancel's place on a cancelled event, in green.
  */
 export type ActionTone =
   | "share"
@@ -19,8 +20,9 @@ export type ActionTone =
   | "duplicate"
   | "privateHire"
   | "addons"
-  | "unpublish"
-  | "publish"
+  | "cancel"
+  | "reopen"
+  | "pause"
   | "delete";
 
 export const ACTION_TONES: Record<ActionTone, { fg: string; bg: string; edge: string }> = {
@@ -30,8 +32,9 @@ export const ACTION_TONES: Record<ActionTone, { fg: string; bg: string; edge: st
   duplicate: { fg: "#0e7490", bg: "#e0f2f6", edge: "#0a5468" },
   privateHire: { fg: "#a16207", bg: "#fdf5d3", edge: "#6e4305" },
   addons: { fg: "#be185d", bg: "#fce7f0", edge: "#8a1244" },
-  unpublish: { fg: "#b45309", bg: "#fdf0dc", edge: "#7c3a06" },
-  publish: { fg: "#1a7f45", bg: "#e6f4ec", edge: "#0f5a2f" },
+  cancel: { fg: "#b45309", bg: "#fdf0dc", edge: "#7c3a06" },
+  reopen: { fg: "#1a7f45", bg: "#e6f4ec", edge: "#0f5a2f" },
+  pause: { fg: "#4b5565", bg: "#eef0f3", edge: "#323a47" },
   delete: { fg: "#b42318", bg: "#fdecea", edge: "#7a1a12" },
 };
 
@@ -86,19 +89,26 @@ const PATHS: Record<ActionTone, React.ReactNode> = {
       <path d="m7.5 4.27 9 5.15" />
     </>
   ),
-  // An eye struck through: the event comes off every page. Not a pause
-  // glyph: unpublishing cancels the event (attendees lose their place).
-  unpublish: (
+  // A circle struck through: the event will not happen. Not a pause glyph:
+  // cancelling refunds and removes everyone (Pause listings is the pause).
+  cancel: (
     <>
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94" />
-      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19" />
-      <line x1="1" y1="1" x2="23" y2="23" />
+      <circle cx="12" cy="12" r="10" />
+      <line x1="4.9" y1="4.9" x2="19.1" y2="19.1" />
     </>
   ),
-  publish: (
+  // An arrow turning back: the event is on again.
+  reopen: (
     <>
-      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <polyline points="3 3 3 8 8 8" />
+    </>
+  ),
+  // Two bars: sales stop, nothing else changes (the Communities tab's Pause listings).
+  pause: (
+    <>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
     </>
   ),
   delete: (

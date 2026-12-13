@@ -3,9 +3,9 @@
  *
  * - Each action has its own colour, repeated on its dialog's badge.
  * - Delete, when paid sales block it, looks unavailable but opens a dialog
- *   that explains why and offers Unpublish; it never deletes.
- * - Unpublish names the communities whose listing comes off and says, truthfully,
- *   what happens to attendees today.
+ *   that explains why and offers Cancel event; it never deletes.
+ * - Cancel event names the communities whose sales stop and says, truthfully,
+ *   what happens to attendees. On a cancelled event the tile is Reopen (T-517).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
@@ -13,7 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithConfig } from "./test-utils";
 import { OverviewActionCards } from "../page/sections/OverviewActionCards";
 import { EventActionsBar } from "../page/sections/EventActionsBar";
-import { PublishModal } from "../components/PublishModal";
+import { CancelEventModal } from "../components/CancelEventModal";
 import { DuplicateModal } from "../components/DuplicateModal";
 import { ACTION_TONES } from "../page/sections/actionTones";
 
@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const actions = () => ({
-  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
+  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onCancel: vi.fn(), onReopen: vi.fn(),
   onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
 });
 const base = { isPublished: true, isEventPast: false, isEventLive: false, hasPaidAttendees: false, groupChatExists: false };
@@ -38,7 +38,7 @@ describe("each action has its own colour", () => {
     const expected: Record<string, string> = {
       share: ACTION_TONES.share.fg, settings: ACTION_TONES.settings.fg, chat: ACTION_TONES.chat.fg,
       duplicate: ACTION_TONES.duplicate.fg,
-      publish: ACTION_TONES.unpublish.fg, delete: ACTION_TONES.delete.fg,
+      cancel: ACTION_TONES.cancel.fg, delete: ACTION_TONES.delete.fg,
     };
     for (const [key, fg] of Object.entries(expected)) {
       expect(tile(key).style.getPropertyValue("--act-fg")).toBe(fg);
@@ -47,7 +47,7 @@ describe("each action has its own colour", () => {
 
   it("uses short labels", () => {
     renderWithConfig(<OverviewActionCards {...base} {...actions()} />);
-    for (const label of ["Share", "Settings", "Group chat", "Duplicate", "Unpublish", "Delete"]) {
+    for (const label of ["Share", "Settings", "Group chat", "Duplicate", "Cancel event", "Delete"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
   });
@@ -61,10 +61,29 @@ describe("each action has its own colour", () => {
     expect(screen.queryByText("Add-ons")).toBeNull();
   });
 
-  it("the Publish tile takes the publish tone on an unpublished event", () => {
+  it("offers no Publish, even when nothing is on sale (T-517)", () => {
     renderWithConfig(<OverviewActionCards {...base} isPublished={false} {...actions()} />);
-    expect(tile("publish").textContent).toBe("Publish");
-    expect(tile("publish").style.getPropertyValue("--act-fg")).toBe(ACTION_TONES.publish.fg);
+    expect(tile("publish")).toBeNull();
+    expect(screen.queryByText("Publish")).toBeNull();
+    expect(tile("cancel").textContent).toBe("Cancel event");
+  });
+
+  it("a cancelled event offers Reopen, in the reopen tone", () => {
+    const a = actions();
+    renderWithConfig(<OverviewActionCards {...base} isCancelled {...a} />);
+    expect(tile("cancel")).toBeNull();
+    expect(tile("reopen").textContent).toBe("Reopen");
+    expect(tile("reopen").style.getPropertyValue("--act-fg")).toBe(ACTION_TONES.reopen.fg);
+    tile("reopen").click();
+    expect(a.onReopen).toHaveBeenCalled();
+  });
+
+  it("Cancel event is off once the event has started; Reopen once it has ended", () => {
+    const { unmount } = renderWithConfig(<OverviewActionCards {...base} isEventLive {...actions()} />);
+    expect(tile("cancel").disabled).toBe(true);
+    unmount();
+    renderWithConfig(<OverviewActionCards {...base} isCancelled isEventPast {...actions()} />);
+    expect(tile("reopen").disabled).toBe(true);
   });
 });
 
@@ -104,7 +123,7 @@ describe("the manage page flow", () => {
     <EventActionsBar event={event} communityTag="ih" isPublished onUpdate={vi.fn()} onDelete={vi.fn()} showToast={vi.fn()} />
   );
 
-  it("a blocked Delete explains, then hands over to Unpublish", async () => {
+  it("a blocked Delete explains, then hands over to Cancel event", async () => {
     const user = userEvent.setup();
     renderWithConfig(bar());
     await user.click(tile("delete"));
@@ -113,14 +132,14 @@ describe("the manage page flow", () => {
     expect(within(blocked).getByText("2 tickets have been sold")).toBeInTheDocument();
     expect(within(blocked).queryByRole("button", { name: /delete event/i })).toBeNull();
 
-    await user.click(within(blocked).getByRole("button", { name: "Unpublish instead" }));
-    const unpublish = await screen.findByRole("dialog");
-    expect(within(unpublish).getByText("Unpublish event")).toBeInTheDocument();
-    expect(within(unpublish).getByText("Surf Club Ericeira")).toBeInTheDocument();
+    await user.click(within(blocked).getByRole("button", { name: "Cancel the event instead" }));
+    const cancel = await screen.findByRole("dialog");
+    expect(cancel.className).toContain("emui-act-cancel");
+    expect(within(cancel).getByText("Surf Club Ericeira")).toBeInTheDocument();
   });
 });
 
-describe("the Unpublish dialog", () => {
+describe("the Cancel event dialog", () => {
   const event = {
     id: "e1", name: "Founders Breakfast", communityId: "c-ih",
     communities: [
@@ -131,13 +150,13 @@ describe("the Unpublish dialog", () => {
   };
   const open = (over: Record<string, unknown> = {}) =>
     renderWithConfig(
-      <PublishModal event={event} communityTag="ih" isPublished isPaid={false} attendeeCount={0}
-        missingRequirements={[]} onClose={vi.fn()} onDone={vi.fn()} showToast={vi.fn()} {...over} />,
+      <CancelEventModal event={event} communityTag="ih" isCancelled={false} isPaid={false} attendeeCount={0}
+        onClose={vi.fn()} onDone={vi.fn()} showToast={vi.fn()} {...over} />,
     );
 
-  it("lists the active listings that come off, the owner first", () => {
+  it("lists the active listings whose sales stop, the owner first", () => {
     open();
-    expect(screen.getByText("Comes off all 2 listings")).toBeInTheDocument();
+    expect(screen.getByText("Sales stop on all 2 listings")).toBeInTheDocument();
     const names = screen.getAllByText(/Impact Hub Lisboa|Surf Club Ericeira/).map((n) => n.textContent);
     expect(names).toEqual(["Impact Hub Lisboa", "Surf Club Ericeira"]);
     expect(screen.getByText("Owner")).toBeInTheDocument();
@@ -145,15 +164,20 @@ describe("the Unpublish dialog", () => {
     expect(screen.queryByText("Nomad House Porto")).toBeNull();
   });
 
-  it("says what happens to the people who registered (today: they lose their place)", () => {
+  it("says what happens to the people who registered: they lose their place and are refunded", () => {
     open({ attendeeCount: 151, isPaid: true });
     expect(screen.getByText("151 people lose their place")).toBeInTheDocument();
-    expect(screen.getByText("Automatic refunds")).toBeInTheDocument();
+    expect(screen.getByText("Every buyer is refunded")).toBeInTheDocument();
   });
 
-  it("is painted in the unpublish tone", () => {
+  it("tells the host to cancel on Luma too, only for an event born there", () => {
     open();
-    expect(screen.getByRole("dialog").className).toContain("emui-act-unpublish");
+    expect(screen.queryByText("Cancel it on Luma too")).toBeNull();
+  });
+
+  it("is painted in the cancel tone", () => {
+    open();
+    expect(screen.getByRole("dialog").className).toContain("emui-act-cancel");
   });
 });
 

@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const actions = () => ({
-  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onPublish: vi.fn(), onUnpublish: vi.fn(),
+  onShare: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onCancel: vi.fn(), onReopen: vi.fn(),
   onDelete: vi.fn(), onGroupChat: vi.fn(), onPrivateHire: vi.fn(), onEventAddons: vi.fn(),
 });
 const base = { isPublished: true, isEventPast: false, isEventLive: false, hasPaidAttendees: false, groupChatExists: false };

@@ -23,6 +23,11 @@ interface Card {
 
 interface Props {
   isPublished: boolean;
+  /**
+   * The event was cancelled (T-517): the card offers Reopen instead of
+   * Cancel event. Absent = not cancelled.
+   */
+  isCancelled?: boolean;
   isEventPast: boolean;
   isEventLive: boolean;
   /**
@@ -57,8 +62,8 @@ interface Props {
   readOnly?: boolean;
   /**
    * Item roles: what the viewer's role on the event lets them do, per card
-   * (Settings and Duplicate 'details', a new group chat 'guests', publishing,
-   * private hire and add-ons 'publish', Delete 'owner'). Absent = allowed,
+   * (Settings and Duplicate 'details', a new group chat 'guests', cancelling
+   * and reopening, private hire and add-ons 'publish', Delete 'owner'). Absent = allowed,
    * so a consumer that does not pass it is unchanged.
    */
   roleCan?: { settings?: boolean; duplicate?: boolean; createChat?: boolean; publish?: boolean; delete?: boolean };
@@ -73,8 +78,8 @@ interface Props {
   onShare: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
-  onPublish: () => void;
-  onUnpublish: () => void;
+  onCancel: () => void;
+  onReopen: () => void;
   onDelete: () => void;
   /** Whether this event already has a linked group chat. */
   groupChatExists: boolean;
@@ -104,17 +109,17 @@ interface Props {
  *
  * Two groups: the everyday actions (Share, Settings, Group chat, Duplicate;
  * Private hire and Add-ons are hidden for now), then the two that take the event
- * down (Publish/Unpublish, Delete), so a destructive one is never the
+ * down (Cancel event or Reopen, Delete), so a destructive one is never the
  * neighbour of an everyday one. Each action has its own colour and glyph
  * (actionTones), repeated on the badge of the dialog it opens.
  */
 export function OverviewActionCards({
-  isPublished, isEventPast, isEventLive, hasPaidAttendees,
+  isPublished, isCancelled = false, isEventPast, isEventLive, hasPaidAttendees,
   canConfigureSettings = true,
   readOnly = false,
   roleCan = {},
   deleteWhileReadOnly = false,
-  onShare, onEdit, onDuplicate, onPublish, onUnpublish, onDelete,
+  onShare, onEdit, onDuplicate, onCancel, onReopen, onDelete,
   // onPrivateHire and onEventAddons stay on Props (hosts still pass them) but
   // are unread while their tiles are hidden (T-503).
   groupChatExists, onGroupChat,
@@ -124,12 +129,14 @@ export function OverviewActionCards({
   const rail = useRailScroll();
   // Item roles: each card answers to its own capability; absent = allowed.
   const rc = { settings: true, duplicate: true, createChat: true, publish: true, delete: true, ...roleCan };
-  const publishDisabled = readOnly || !rc.publish || isEventPast || (isPublished && isEventLive);
+  // Cancelling is refused once the event has started; reopening once it has
+  // ended (the backend's rules, EventLifecycleService).
+  const cancelDisabled = readOnly || !rc.publish || isEventPast || (!isCancelled && isEventLive);
   // Delete is off for good reasons that have nothing to explain (no rights,
   // read-only, the event is happening now) ...
   const deleteOff = (readOnly && !deleteWhileReadOnly) || !rc.delete || isEventLive;
   // ... and BLOCKED by paid sales, which the host can act on (refund, or
-  // unpublish instead), so that one still opens the dialog that says so.
+  // cancel the event instead), so that one still opens the dialog that says so.
   const deleteBlocked = !deleteOff && hasPaidAttendees;
 
   const everyday: Card[] = [
@@ -160,11 +167,11 @@ export function OverviewActionCards({
   ];
   const takeDown: Card[] = [
     {
-      key: "publish",
-      label: isPublished ? t("unpublish") : t("publish"),
-      tone: isPublished ? "unpublish" : "publish",
-      disabled: publishDisabled,
-      onClick: isPublished ? onUnpublish : onPublish,
+      key: isCancelled ? "reopen" : "cancel",
+      label: isCancelled ? t("reopen") : t("cancelEvent"),
+      tone: isCancelled ? "reopen" : "cancel",
+      disabled: cancelDisabled,
+      onClick: isCancelled ? onReopen : onCancel,
     },
     {
       key: "delete",

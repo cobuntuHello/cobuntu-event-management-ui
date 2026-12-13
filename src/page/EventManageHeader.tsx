@@ -96,7 +96,8 @@ export interface EventManageHeaderProps {
    * The state, drawn as a fact beside the owner (Dec 2026). EventManagePage fills
    * it from the event (eventManageState):
    *   draft        unfinished (the item is still a DRAFT)
-   *   unpublished  finished, and no community lists it as active
+   *   cancelled    the host cancelled it (T-517), until it ends or is reopened
+   *   paused       finished, and no community lists it as active
    *   live         a community lists it as active (worded "Active")
    *   ended        its end time has passed
    */
@@ -114,7 +115,7 @@ export interface EventManageHeaderProps {
   actions?: React.ReactNode;
 }
 
-export type EventManageState = "ended" | "live" | "draft" | "unpublished";
+export type EventManageState = "ended" | "live" | "draft" | "cancelled" | "paused";
 
 /*
  * The kind, drawn two-tone in the community's colour (Dec 2026, the picked
@@ -142,7 +143,8 @@ const CalendarArt = () => (
 const STATE_LOOK: Record<EventManageState, { color: string }> = {
   live: { color: "#16a34a" },
   draft: { color: "#d97706" },
-  unpublished: { color: "#a1a1aa" },
+  cancelled: { color: "#b42318" },
+  paused: { color: "#a1a1aa" },
   ended: { color: "#a1a1aa" },
 };
 const ExternalIcon = () => (
@@ -179,7 +181,7 @@ const HEADER_CSS = `
 .emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(21,21,21,.05);color:#27272a;display:flex;align-items:center;justify-content:center}
 .emui-hd-tile svg{width:20px;height:20px}
 /* The state: a dot in the state's colour and its word, no tile (green Active,
-   amber Draft, grey Unpublished and Ended). From 768px a hairline sets it off
+   amber Draft, red Cancelled, grey Paused and Ended). From 768px a hairline sets it off
    the owner. */
 .emui-hd-state{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;font-size:14.5px;font-weight:500;line-height:1.25;color:#3f3f46;white-space:nowrap}
 .emui-hd-dot{width:8px;height:8px;flex:none;border-radius:999px;background:var(--emui-state)}

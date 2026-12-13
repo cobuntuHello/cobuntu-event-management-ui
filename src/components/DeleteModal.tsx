@@ -25,8 +25,13 @@ interface Props {
   hasPaidSales?: boolean;
   /** Tickets sold: one `sales` row per ticket (a ticket order is one sale per place). */
   salesCount?: number;
-  /** Offered when sales block the delete and the event is on a shelf. */
-  onUnpublishInstead?: () => void;
+  /**
+   * Offered when the viewer may cancel the event and it has not started:
+   * cancelling keeps the event's records (sales, payouts, invoices), refunds
+   * and tells everyone, and can be reopened. It is the way to call off an
+   * event that has sales, which Delete refuses.
+   */
+  onCancelInstead?: () => void;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -34,14 +39,14 @@ interface Props {
 const LOCK = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
 );
-/* Unpublish's glyph (actionTones): an eye struck through. */
-const UNPUBLISH = <ActionIcon tone="unpublish" size={16} />;
+/* Cancel event's glyph (actionTones): a circle struck through. */
+const CANCEL = <ActionIcon tone="cancel" size={16} />;
 const REFUND = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg>
 );
 
 export function DeleteModal({
-  event, isPaid, attendeeCount, isPast = false, hasPaidSales = false, salesCount, onUnpublishInstead, onClose, onConfirm,
+  event, isPaid, attendeeCount, isPast = false, hasPaidSales = false, salesCount, onCancelInstead, onClose, onConfirm,
 }: Props) {
   const t = useEventT("eventsUi.manageUi.deleteModal");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
@@ -58,8 +63,8 @@ export function DeleteModal({
         footer={
           <DialogButtons>
             <DialogButton onClick={onClose}>{tc("close")}</DialogButton>
-            {onUnpublishInstead ? (
-              <DialogButton variant="warn" onClick={onUnpublishInstead}>{t("unpublishInstead")}</DialogButton>
+            {onCancelInstead ? (
+              <DialogButton variant="warn" onClick={onCancelInstead}>{t("cancelInstead")}</DialogButton>
             ) : null}
           </DialogButtons>
         }
@@ -72,12 +77,12 @@ export function DeleteModal({
           {t("blockedBody")}
         </DialogNote>
         <DialogSection label={t("insteadLabel")}>
-          {onUnpublishInstead ? (
-            <button type="button" className="emui-opt" onClick={onUnpublishInstead}>
-              <span className="emui-av" aria-hidden="true" style={{ background: "#fdf0dc", color: "#b45309" }}>{UNPUBLISH}</span>
+          {onCancelInstead ? (
+            <button type="button" className="emui-opt" onClick={onCancelInstead}>
+              <span className="emui-av" aria-hidden="true" style={{ background: "#fdf0dc", color: "#b45309" }}>{CANCEL}</span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14.5px] font-semibold">{t("insteadUnpublishTitle")}</span>
-                <span className="block text-[13px] leading-snug text-zinc-600">{t("insteadUnpublishBody")}</span>
+                <span className="block text-[14.5px] font-semibold">{t("insteadCancelTitle")}</span>
+                <span className="block text-[13px] leading-snug text-zinc-600">{t("insteadCancelBody")}</span>
               </span>
             </button>
           ) : null}
@@ -134,12 +139,12 @@ export function DeleteModal({
           ))}
         </ul>
       </DialogSection>
-      {onUnpublishInstead && !isPast ? (
-        <DialogNote tone="amber" icon={UNPUBLISH} title={t("onlyTakeDownTitle")}>
-          <button type="button" onClick={onUnpublishInstead} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#7c3a06] underline">
-            {t("unpublishInstead")}
+      {onCancelInstead && !isPast ? (
+        <DialogNote tone="amber" icon={CANCEL} title={t("onlyCallOffTitle")}>
+          <button type="button" onClick={onCancelInstead} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#7c3a06] underline">
+            {t("cancelInstead")}
           </button>{" "}
-          {t("onlyTakeDownBody")}
+          {t("onlyCallOffBody")}
         </DialogNote>
       ) : null}
     </ActionDialog>
