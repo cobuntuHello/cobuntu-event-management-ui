@@ -135,10 +135,10 @@ describe("the Delete card on an ended event", () => {
   });
 
   it("never opens the rest of the frozen page", () => {
-    // Only Delete is let through: publishing an ended event stays locked.
+    // Only Delete is let through: cancelling an ended event stays locked.
     renderWithConfig(<OverviewActionCards {...ended} deleteWhileReadOnly roleCan={{ delete: true }} />);
-    const publish = screen.getAllByRole("button").find((b) => /publish/i.test(b.textContent ?? "")) as HTMLButtonElement;
-    expect(publish.disabled).toBe(true);
+    const cancel = screen.getAllByRole("button").find((b) => /cancel event/i.test(b.textContent ?? "")) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
   });
 
   it("is still locked while the event is live", () => {
