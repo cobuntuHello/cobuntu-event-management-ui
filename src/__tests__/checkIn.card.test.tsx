@@ -53,4 +53,29 @@ describe("CheckInCard", () => {
         await userEvent.setup().click(screen.getByRole("button", { name: /See who came/ }));
         expect(cb.onSeeWhoCame).toHaveBeenCalled();
     });
+
+    // Board 14, option B: the card wears the access grid's soft fill instead of
+    // a white bordered box (which read as a loading skeleton), and the date
+    // line carries a status dot only once there is something live or over.
+    it("is a soft panel like the access grid, not a bordered box", () => {
+        render("2026-12-22T21:50:00.000Z");
+        const card = screen.getByTestId("checkin-card");
+        expect(card.style.borderRadius).toBe("14px");
+        expect(card.style.border).toBe("");
+    });
+
+    it("has no dot on the date line before the day", () => {
+        render("2026-12-20T12:00:00.000Z");
+        expect(screen.queryByTestId("checkin-card-dot")).not.toBeInTheDocument();
+    });
+
+    it("shows the green dot on the day", () => {
+        render("2026-12-22T21:50:00.000Z");
+        expect(screen.getByTestId("checkin-card-dot")).toHaveAttribute("data-dot", "live");
+    });
+
+    it("shows a grey dot after the event", () => {
+        render("2026-12-23T09:00:00.000Z");
+        expect(screen.getByTestId("checkin-card-dot")).toHaveAttribute("data-dot", "ended");
+    });
 });
