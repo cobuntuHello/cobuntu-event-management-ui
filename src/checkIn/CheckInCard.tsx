@@ -1,12 +1,24 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { ScanLine, UserCheck, ChevronRight } from "lucide-react";
 import { useEventT } from "../create-wizard/i18n";
-import { cardStyle, pill, tone, TEXT } from "../components/manageTable";
+import { PAGE_BG, pill, tone, TEXT } from "../components/manageTable";
 import { doorPhase, isIn, liveTickets, timeOf, type CheckIn } from "./checkInRules";
 
 /**
- * The Overview's Check-in card (T-516, mock board 12): between the
+ * The card wears the same soft fill as the "You / You can / Listed on" grid
+ * right above it (ManageAccessGrid in management-ui-shared: 2.5% of the text
+ * colour, 14px corners, no border), so it reads as part of the page's summary.
+ * A white bordered box with a grey icon square looked like a loading skeleton.
+ */
+const panelStyle: CSSProperties = { background: tone(2.5), borderRadius: 14 };
+/** The header's "Live" green (EventManageHeader), for "Tonight". */
+const LIVE_GREEN = "#16a34a";
+
+/**
+ * The Overview's Check-in card (T-516, mock board 12; styled as option B,
+ * "Panel", of board 14): between the
  * "You / You can / Listed on" strip and the numbers.
  *
  * Always there for whoever may check people in, so a co-host finds it any
@@ -71,39 +83,57 @@ export function CheckInCard({
           ]
         : [];
 
+  // Tonight: green, the same green as the header's "Live". Ended: a grey dot.
+  // Before the day there is nothing live to mark, so no dot.
+  const dot = phase === "day" ? LIVE_GREEN : phase === "after" ? tone(35) : null;
+
   return (
     <section
       data-testid="checkin-card"
       data-phase={phase}
-      className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-6 sm:py-5"
-      style={cardStyle}
+      className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-0 sm:px-6 sm:py-[18px]"
+      style={panelStyle}
       aria-label={t("cardTitle")}
     >
-      <div className="flex min-w-0 items-center gap-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: tone(5), color: TEXT }} aria-hidden="true">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <span
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+          style={{ background: PAGE_BG, boxShadow: `inset 0 0 0 1px ${tone(8)}`, color: TEXT }}
+          aria-hidden="true"
+        >
           <UserCheck size={20} strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
           <div className="text-[16px] font-semibold" style={{ color: TEXT }}>{t("cardTitle")}</div>
-          {sub && <div className="mt-0.5 text-[13px]" style={{ color: tone(55) }}>{sub}</div>}
+          {sub && (
+            <div className="mt-1 flex items-center gap-[7px] text-[13.5px]" style={{ color: tone(62) }}>
+              {dot && <span data-testid="checkin-card-dot" data-dot={phase === "day" ? "live" : "ended"} className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: dot }} aria-hidden="true" />}
+              <span className="min-w-0">{sub}</span>
+            </div>
+          )}
         </div>
       </div>
 
       {numbers.length > 0 && (
-        <div className="flex gap-7 sm:ml-auto sm:pr-2">
-          {numbers.map((n) => (
-            <div key={n.testId} data-testid={n.testId}>
-              <div className="text-[26px] font-medium leading-none tabular-nums" style={{ color: TEXT }}>
+        <div className="flex">
+          {numbers.map((n, i) => (
+            <div
+              key={n.testId}
+              data-testid={n.testId}
+              className={`min-w-[96px] pr-6 sm:px-7 ${i > 0 ? "pl-6 border-l" : "sm:border-l"}`}
+              style={{ borderColor: tone(8) }}
+            >
+              <div className="text-[12.5px] font-medium" style={{ color: tone(44) }}>{n.label}</div>
+              <div className="mt-1 text-[22px] font-semibold leading-tight tabular-nums" style={{ color: TEXT }}>
                 {n.big}
-                {n.of && <span className="ml-1 text-[15px]" style={{ color: tone(55) }}>{n.of}</span>}
+                {n.of && <span className="ml-1 text-[14px] font-medium" style={{ color: tone(55) }}>{n.of}</span>}
               </div>
-              <div className="mt-1 text-[12.5px]" style={{ color: tone(55) }}>{n.label}</div>
             </div>
           ))}
         </div>
       )}
 
-      <div className={`flex shrink-0 gap-2.5 ${numbers.length ? "" : "sm:ml-auto"}`}>
+      <div className="flex shrink-0 gap-2.5 sm:pl-6">
         {phase === "before" && (
           <button type="button" onClick={onStart} className={outline.className} style={outline.style}>
             <UserCheck size={17} strokeWidth={1.75} aria-hidden="true" />{t("openCheckIn")}
