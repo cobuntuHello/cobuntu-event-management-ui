@@ -16,6 +16,7 @@ import { BasicsStep } from "./steps/BasicsStep";
 import type { StepId } from "./steps";
 import type { MemberPricingRow, MemberPricingTierState } from "./member-pricing";
 import { useEventT } from "../../create-wizard/i18n";
+import { currencyDisplayName } from "../EventCurrencyWindow";
 
 export interface TierEditViewProps {
   t: DraftTier;
@@ -501,6 +502,13 @@ function TierEditV2({
             </span>
           )}
           <span className="text-xs text-zinc-500">{tx("perPerson")}</span>
+          {/* T-519: the currency belongs to the whole event and is set on the
+              step's Currency row, so the wizard's ticket says where. */}
+          {draftMode && (
+            <span className="text-center text-[12px] leading-snug text-zinc-500" data-testid="tier-currency-hint">
+              {tx("currencySetForEvent", { currency: currencyDisplayName(t.currency || "EUR") })}
+            </span>
+          )}
         </div>
       </div>
 

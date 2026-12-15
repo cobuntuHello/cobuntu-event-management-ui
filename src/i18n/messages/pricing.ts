@@ -292,6 +292,7 @@ export const PRICING_MESSAGES_EN = {
         "ticket": "Ticket",
         "price": "Price",
         "perPerson": "per person",
+        "currencySetForEvent": "{currency}, set for the whole event",
         "anyAmount": "Any amount",
         "morePricing": "More pricing options",
         "places": "Places",

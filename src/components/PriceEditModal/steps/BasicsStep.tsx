@@ -117,7 +117,11 @@ export function BasicsStep({
       </div>
 
       {/* Price + Currency */}
-      <div className="grid grid-cols-[1fr_120px] gap-2.5">
+      {/* T-519: in the create wizard the currency is the whole event's, set on
+          the step's Currency row, so the ticket has no control of its own
+          (a second one could split the event across currencies). /manage
+          keeps it until the event-wide control lands there. */}
+      <div className={draftMode && v2 ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-[1fr_120px] gap-2.5"}>
         <div>
           <Eyebrow>{t.priceMode === "pwyw" ? tx("suggestedPrice") : entersNet(t) ? tx("priceBeforeVat") : tx("price")}</Eyebrow>
           <div className="mt-1">
@@ -131,7 +135,7 @@ export function BasicsStep({
             />
           </div>
         </div>
-        <div>
+        {!(draftMode && v2) && <div>
           <Eyebrow>{tx("currency")}</Eyebrow>
           {/* The shared Select (T-456): no OS picker, and the wizard look
               inside the v2 window. Codes only: the flags were emoji. */}
@@ -153,7 +157,7 @@ export function BasicsStep({
               {tx("payoutsInEuros")}
             </p>
           )}
-        </div>
+        </div>}
       </div>
 
       {/*

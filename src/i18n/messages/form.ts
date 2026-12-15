@@ -107,6 +107,10 @@ export const FORM_MESSAGES_EN = {
         save: "Save",
         newChip: "New",
         capacityRowTitle: "Event capacity",
+        currencyRowTitle: "Currency",
+        currencyRowSub: "{currency} ({symbol}). Every ticket is priced in it.",
+        currencyWindowSub: "One currency for the whole event. Every ticket and member price uses it.",
+        currencyWindowFoot: "You can change it until the first sale.",
         capacityPlaces: "{count} places",
         capacityOff: "Off. Each ticket stops at its own limit.",
         // The v1 pricing step's event-wide row and ticket cards, for host apps

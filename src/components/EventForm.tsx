@@ -18,7 +18,7 @@ import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
 import {
   Users, X,
   Check, ChevronRight, ClipboardList, MapPin, FileText, Tag as TagIcon,
-  PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent, CircleCheck,
+  PenLine, Wallet, Ticket, CreditCard, Heart, Info, Shield, ListChecks, CalendarClock, BadgePercent, CircleCheck, Banknote,
 } from "lucide-react";
 import type { CommunitySegment } from "./PriceEditModal/member-pricing";
 import { ticketTakesMemberPricing } from "./memberPricesRow";
@@ -37,6 +37,7 @@ import { blankTier, blankDonation, formSummary, getSymbol, tierFormMode } from "
 import { PresetPricesContext, presetAmount, isPresetAmount, type PresetPrices, type QuickTier } from "./PriceEditModal/presets";
 import { DonationsField } from "./PriceEditModal/DonationsField";
 import { EventCapacityWindow } from "./EventCapacityWindow";
+import { EventCurrencyWindow, currencyDisplayName, currencySymbolOf } from "./EventCurrencyWindow";
 import { EventLocationWindow } from "./EventLocationWindow";
 import {
   SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, V2WindowProvider, WizardMotionStyles,
@@ -834,6 +835,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   const [valueLines, setValueLines] = useState<ValueLine[]>(initialData?.valueLines ?? []);
   const [isValueLinesOpen, setIsValueLinesOpen] = useState(false);
   const [isCapacityOpen, setIsCapacityOpen] = useState(false);
+  const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [showTierModal, setShowTierModal] = useState(false);
   // Which tier the modal opens on. The tier LIST lives inline in this form now,
   // so the modal jumps straight to the per-tier edit screen.
@@ -983,6 +985,10 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   );
   const [itemPricesOpen, setItemPricesOpen] = useState(false);
   const tim = useEventT(ITEM_MEMBER_PRICES_NS);
+  /* T-519: the event's ONE currency. Every ticket carries it (the create
+   * payload is per ticket), and the Currency row writes it to all of them, so
+   * the first ticket's is the event's. */
+  const eventCurrency = tiers[0]?.currency || "EUR";
   const itemPricesCurrency = tiers.find((t) => t.name.trim() && (parseFloat(t.price) || 0) > 0)?.currency || tiers[0]?.currency || "EUR";
   // Hidden only when the community answered with no memberships at all:
   // there is nothing a member price could be for.
@@ -1043,7 +1049,9 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
     const nt: TierItem = {
       localId: crypto.randomUUID(),
       name: seed ? seed.name : live === 0 ? tf("tierStandard") : tf("tierNumbered", { n: live + 1 }),
-      description: "", price: startPrice, currency: "EUR",
+      // The event's currency, not a fixed EUR: a ticket added after the host
+      // picked dollars must not sell in euros (T-519).
+      description: "", price: startPrice, currency: eventCurrency,
       capacity: "", isRecurring: false, recurringInterval: "monthly",
       publishedAt: new Date().toISOString(),
     };
@@ -1709,6 +1717,18 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {/* For the whole event */}
             <SectionLabel className="mt-8">{tf("sectionWholeEvent")}</SectionLabel>
             <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
+              {/* T-519: ONE currency for the whole event, set here and nowhere
+                  else in the wizard. Saving it rewrites every ticket and the
+                  donation, so a checkout never mixes currencies. Per-ticket
+                  currencies are a later step. */}
+              <V2Row
+                icon={<Banknote size={19} strokeWidth={1.9} />}
+                tint="indigo"
+                title={tf("currencyRowTitle")}
+                sub={tf("currencyRowSub", { currency: currencyDisplayName(eventCurrency), symbol: currencySymbolOf(eventCurrency) })}
+                onClick={() => setIsCurrencyOpen(true)}
+                testId="event-currency-row"
+              />
               <V2Row
                 icon={<Users size={19} strokeWidth={1.9} />}
                 tint="capacity"
@@ -1830,6 +1850,19 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           </div>
         );
       })()}
+
+      {isCurrencyOpen && (
+        <EventCurrencyWindow
+          value={eventCurrency}
+          onSave={(next) => {
+            setTiers((ts) => ts.map((t) => ({ ...t, currency: next })));
+            setDonation((d) => ({ ...d, currency: next }));
+            setPresetDirty(true);
+            setIsCurrencyOpen(false);
+          }}
+          onClose={() => setIsCurrencyOpen(false)}
+        />
+      )}
 
       {isCapacityOpen && (
         <EventCapacityWindow
