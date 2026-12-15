@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { BadgePercent, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
+import { BadgePercent, Banknote, ChevronDown, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
 import { type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
@@ -16,6 +16,8 @@ import {
   describeSaveError,
 } from "../../components/PriceEditModal/helpers";
 import { DonationsSection } from "../../components/PriceEditModal/DonationsSection";
+import { EventCurrencyWindow, currencyDisplayName } from "../../components/EventCurrencyWindow";
+import { ItemCurrencyContext } from "../../components/PriceEditModal/itemCurrency";
 import type { DonationDraft } from "../../components/PriceEditModal/types";
 import { useEventManagementConfig, useJsonHeaders } from "../../config";
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
@@ -437,6 +439,41 @@ export function PricingView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberPricingOn, editingTier, event?.id, communityTag, apiBaseUrl]);
 
+  /*
+   * ONE CURRENCY FOR THE EVENT (T-519). Set from the Tickets header, beside
+   * "Add ticket type"; every ticket, the member prices and the donation prompt
+   * move with it, in one request (PUT /events/:id/currency). Locked once a
+   * ticket has sold: the server refuses then too (409 CURRENCY_LOCKED), which
+   * also covers a sale the list does not count yet.
+   */
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [savingCurrency, setSavingCurrency] = useState(false);
+  const currencySold = tiers.some((t: any) => Number(t?.salesCount ?? 0) > 0);
+  const saveCurrency = async (next: string) => {
+    if (!canEdit || savingCurrency) return;
+    if (next === tierPrice(tiers[0]).currency) { setCurrencyOpen(false); return; }
+    setSavingCurrency(true);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/currency`,
+        { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ currency: next }) },
+      );
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(describeSaveError(e, tx("currencyFailed"), !event?.communityId));
+      }
+      setCurrencyOpen(false);
+      showToast(tx("currencyUpdated"));
+      onUpdate();
+      // The member prices moved with it (re-encoded server-side): read them again.
+      if (memberPricingOn) loadItemMemberPricing(itemEndpoint).then(setItemPrices).catch(() => undefined);
+    } catch (e: any) {
+      showToast(e?.message || tx("currencyFailed"));
+    } finally {
+      setSavingCurrency(false);
+    }
+  };
+
   const close = () => setEditingTier(null);
   const saved = () => {
     setEditingTier(null);
@@ -514,13 +551,31 @@ export function PricingView({
       <section>
         <PricingSectionHeading
           title={tx("ticketsHeading")}
-          description={canEdit ? tx("ticketsIntro") : tx("ticketsIntroLocked")}
+          description={[
+            canEdit ? tx("ticketsIntro") : tx("ticketsIntroLocked"),
+            tiers.length > 0 ? tx(currencySold ? "currencyLineLocked" : "currencyLine", { currency: currencyDisplayName(currency) }) : "",
+          ].filter(Boolean).join(" ")}
           action={canEdit ? (
-            <button type="button" onClick={() => openTier("__new__")}
-              className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-black/[.04] px-3.5 text-[14px] font-medium text-zinc-900 cursor-pointer transition-colors hover:bg-black/[.07]">
-              <Plus className="h-4 w-4" aria-hidden />
-              {tx("addTicketType")}
-            </button>
+            <div className="flex items-center gap-2">
+              {/* The event's currency (T-519). After the first sale it only says which. */}
+              {tiers.length > 0 && (
+                <button type="button" data-testid="pricing-currency-button"
+                  onClick={currencySold ? undefined : () => setCurrencyOpen(true)}
+                  disabled={currencySold}
+                  aria-label={tx("currencyButtonAria", { currency: currencyDisplayName(currency) })}
+                  title={currencySold ? tx("currencyLockedTitle") : undefined}
+                  className={`inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-black/[.04] px-3.5 text-[14px] font-medium transition-colors ${currencySold ? "text-zinc-400 cursor-default" : "text-zinc-900 cursor-pointer hover:bg-black/[.07]"}`}>
+                  {currencySold ? <Lock className="h-4 w-4" aria-hidden /> : <Banknote className="h-4 w-4" aria-hidden />}
+                  {currencyDisplayName(currency)}
+                  {!currencySold && <ChevronDown className="h-4 w-4 text-zinc-500" aria-hidden />}
+                </button>
+              )}
+              <button type="button" onClick={() => openTier("__new__")}
+                className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-black/[.04] px-3.5 text-[14px] font-medium text-zinc-900 cursor-pointer transition-colors hover:bg-black/[.07]">
+                <Plus className="h-4 w-4" aria-hidden />
+                {tx("addTicketType")}
+              </button>
+            </div>
           ) : undefined}
         />
 
@@ -679,7 +734,18 @@ export function PricingView({
         </ModalShell>
       )}
 
+      {currencyOpen && (
+        <EventCurrencyWindow
+          value={currency}
+          saving={savingCurrency}
+          onSave={(next) => { void saveCurrency(next); }}
+          onClose={() => setCurrencyOpen(false)}
+        />
+      )}
+
+      {/* T-519: the ticket shows the event's currency instead of a control of its own. */}
       {editingTier && (
+        <ItemCurrencyContext.Provider value={true}>
         <PriceEditModal
           event={event}
           communityTag={communityTag}
@@ -701,6 +767,7 @@ export function PricingView({
           // T-448: each ticket uses the event's member prices or its own.
           itemMemberPricing={memberPricingOn && itemPrices ? { rows: itemPrices, onOpen: () => setItemPricesOpen(true) } : null}
         />
+        </ItemCurrencyContext.Provider>
       )}
 
       {/* After the ticket editor, so it stacks above it when opened from a ticket. */}

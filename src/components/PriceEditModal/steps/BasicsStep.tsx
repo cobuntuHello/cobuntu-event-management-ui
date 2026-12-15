@@ -15,6 +15,8 @@ import { StripePayoutNotice, useStripeStatus } from "../../stripe-status";
 import type { MemberPricingRow, MemberPricingTierState } from "../member-pricing";
 import { useEventT } from "../../../create-wizard/i18n";
 import { pricingModePatch, usePresetPrices } from "../presets";
+import { useItemCurrency } from "../itemCurrency";
+import { currencyDisplayName } from "../../EventCurrencyWindow";
 
 export interface BasicsStepProps {
   t: DraftTier;
@@ -66,6 +68,10 @@ export function BasicsStep({
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.basicsStep");
   const v2 = useV2Window();
+  // T-519: the currency is the whole event's, in the wizard (its Currency row)
+  // and on /manage (the Tickets header), so the ticket has no control of its own.
+  const managedCurrency = useItemCurrency();
+  const oneCurrency = (!!draftMode && v2) || managedCurrency;
   // Suggested prices from a host app (presetPrices, TEJÁ); null = none.
   const presets = usePresetPrices();
   const sym = getSymbol(t.currency);
@@ -117,11 +123,11 @@ export function BasicsStep({
       </div>
 
       {/* Price + Currency */}
-      {/* T-519: in the create wizard the currency is the whole event's, set on
-          the step's Currency row, so the ticket has no control of its own
-          (a second one could split the event across currencies). /manage
-          keeps it until the event-wide control lands there. */}
-      <div className={draftMode && v2 ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-[1fr_120px] gap-2.5"}>
+      {/* T-519: the currency is the whole event's, set on the wizard step's
+          Currency row or the manage page's Tickets header, so the ticket has
+          no control of its own (a second one could split the event across
+          currencies). */}
+      <div className={oneCurrency ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-[1fr_120px] gap-2.5"}>
         <div>
           <Eyebrow>{t.priceMode === "pwyw" ? tx("suggestedPrice") : entersNet(t) ? tx("priceBeforeVat") : tx("price")}</Eyebrow>
           <div className="mt-1">
@@ -134,8 +140,14 @@ export function BasicsStep({
               title={locked ? tx("priceLockedTitle") : undefined}
             />
           </div>
+          {/* /manage says where the currency is set; the v2 wizard's ticket card says it itself. */}
+          {managedCurrency && !(draftMode && v2) && (
+            <p className="mt-1.5 text-[12px] leading-snug text-zinc-500" data-testid="tier-currency-hint">
+              {tx("currencySetForEvent", { currency: currencyDisplayName(t.currency || "EUR") })}
+            </p>
+          )}
         </div>
-        {!(draftMode && v2) && <div>
+        {!oneCurrency && <div>
           <Eyebrow>{tx("currency")}</Eyebrow>
           {/* The shared Select (T-456): no OS picker, and the wizard look
               inside the v2 window. Codes only: the flags were emoji. */}
