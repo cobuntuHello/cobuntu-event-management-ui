@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useSalesUiConfig } from "@cobuntu/sales-ui";
 import { useEventT } from "../../create-wizard/i18n";
 import {
   ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE,
 } from "../../ui/modal-heading";
+import { portalTo } from "../../ui/portal-to";
 
 /**
  * Refund both (T-514, board 05 D): every ticket of one order in one window,
@@ -108,7 +108,7 @@ export function RefundOrderModal({ open, onClose, onRefunded, communityTag, buye
     </svg>
   );
 
-  return createPortal(
+  return portalTo(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40" onClick={close}>
       <div
         onClick={(e) => e.stopPropagation()}
@@ -185,7 +185,6 @@ export function RefundOrderModal({ open, onClose, onRefunded, communityTag, buye
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

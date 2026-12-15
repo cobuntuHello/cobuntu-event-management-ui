@@ -2,12 +2,12 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { formatShortDate } from "../../page/helpers";
 import { STRIPE_PAYMENTS_URL, type RefundState } from "./refundState";
+import { portalTo } from "../../ui/portal-to";
 
 type FormField = {
   id: string;
@@ -204,7 +204,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
     : status === "PENDING" ? tx("statusPending")
     : status.charAt(0) + status.slice(1).toLowerCase();
 
-  return createPortal(
+  return portalTo(
     <>
       <div
         className={`fixed inset-0 z-[120] transition-opacity duration-300 ${animating ? "bg-black/50" : "bg-black/0"}`}
@@ -532,8 +532,7 @@ export function AttendeeDetailDrawer({ attendee, onClose, canPromoteToHost, onPr
           </div>
         )}
       </div>
-    </>,
-    document.body,
+    </>
   );
 }
 

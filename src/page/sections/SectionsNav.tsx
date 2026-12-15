@@ -15,6 +15,22 @@ import { useEventT, type NamespacedT } from "../../create-wizard/i18n";
 // where the conversation already lives.
 export type ViewKey = "overview" | "communities" | "ledger" | "details" | "pricing" | "hosts" | "referrals" | "listings" | "agenda" | "attendees" | "reviews" | "integrations" | "activity" | "updates";
 
+/**
+ * A tab the HOST app adds to the strip (tejahouse.com's Lineup), keyed apart
+ * from the package's own so the two can never collide. See
+ * EventManagePageProps.extraViews.
+ */
+export type ExtraViewKey = `host:${string}`;
+
+/** Where an extra tab sits and what it is called; the page owns its content. */
+export interface ExtraViewTab {
+  key: ExtraViewKey;
+  /** Shown as given: the host app translates its own tab. */
+  label: string;
+  /** The package tab it follows. When that tab is not shown, it goes last. */
+  after: ViewKey;
+}
+
 interface Section {
   label: string;
   key: ViewKey;
@@ -27,8 +43,10 @@ interface Props {
   /** Retained for API back-compat with callers. Back-to-events lives
    *  next to the page-header Preview button now. */
   communityTag: string;
-  activeView: ViewKey;
-  onViewChange: (key: ViewKey) => void;
+  activeView: ViewKey | ExtraViewKey;
+  // Method syntax: hosts pass handlers typed for ViewKey alone, which a
+  // property type would refuse now that extra keys exist.
+  onViewChange(key: ViewKey | ExtraViewKey): void;
   /**
    * Which tabs this viewer may use. A member hosting their own event is not a
    * community leader, so the nav is filtered rather than rendering tabs that
@@ -42,6 +60,29 @@ interface Props {
    * why it is empty, instead of wondering where it went.
    */
   lockedViews?: readonly ViewKey[];
+  /** Host tabs, each placed after the package tab it names. */
+  extraViews?: readonly ExtraViewTab[];
+}
+
+type NavItem = { key: ViewKey | ExtraViewKey; label: string | null; disabled?: boolean };
+
+/**
+ * The strip in order: the package's visible tabs, each followed by the host
+ * tabs placed after it; host tabs whose anchor is hidden go last, so a tab
+ * never disappears because a viewer lacks the one it follows.
+ */
+export function navItems(visible: readonly ViewKey[] | undefined, extras: readonly ExtraViewTab[] = []): NavItem[] {
+  const out: NavItem[] = [];
+  const placed = new Set<string>();
+  for (const s of SECTIONS) {
+    if (visible && !visible.includes(s.key)) continue;
+    out.push({ key: s.key, label: null, disabled: s.disabled });
+    for (const x of extras) {
+      if (x.after === s.key && !placed.has(x.key)) { out.push({ key: x.key, label: x.label }); placed.add(x.key); }
+    }
+  }
+  for (const x of extras) if (!placed.has(x.key)) out.push({ key: x.key, label: x.label });
+  return out;
 }
 
 const SECTIONS: Section[] = [
@@ -142,10 +183,10 @@ const SECTIONS: Section[] = [
  * pill in the community's colour; the strip scrolls sideways on a phone, with
  * a fade on whichever end has more behind it.
  */
-export function SectionsNav({ communityTag: _communityTag, activeView, onViewChange, visibleViews, lockedViews }: Props) {
+export function SectionsNav({ communityTag: _communityTag, activeView, onViewChange, visibleViews, lockedViews, extraViews }: Props) {
   const t = useEventT("eventsUi.manageUi.sectionsNav");
   const tLocked = useEventT("eventsUi.manageUi.reviewerLocked");
-  const tabRefs = useRef<Map<ViewKey, HTMLButtonElement | null>>(new Map());
+  const tabRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
 
   /*
@@ -191,7 +232,7 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
       else if (right > c.scrollLeft + c.clientWidth) c.scrollLeft = right - c.clientWidth + 8;
     }
     recompute();
-  }, [activeView, visibleViews]);
+  }, [activeView, visibleViews, extraViews]);
 
   useEffect(() => {
     function onResize() { recompute(); }
@@ -219,7 +260,7 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
         ref={containerRef}
         className="relative flex items-center gap-[22px] overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-      {SECTIONS.filter((s) => !visibleViews || visibleViews.includes(s.key)).map((s) => {
+      {navItems(visibleViews, extraViews).map((s) => {
         const active = s.key === activeView;
         const disabled = !!s.disabled;
         return (
@@ -244,7 +285,7 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
                   : "text-black/[.44] hover:text-[#151515] cursor-pointer"
             }`}
           >
-            {sectionLabel(t, s.key)}
+            {s.label ?? sectionLabel(t, s.key as ViewKey)}
           </button>
         );
       })}

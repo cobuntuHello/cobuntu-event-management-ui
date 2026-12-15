@@ -2,10 +2,10 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
+import { portalTo } from "../../ui/portal-to";
 
 /**
  * Confirms a host removal with dynamic, context-aware copy.
@@ -161,5 +161,5 @@ export function ConfirmRemoveHostModal({
         </div>
     );
 
-    return createPortal(modal, document.body);
+    return portalTo(modal);
 }

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { setGoogleMapsApiKey } from "./lib/google-maps";
-import { WizardCopyProvider, useEventT, type WizardTranslate, type WizardTranslateRich } from "./create-wizard/i18n";
+import { WizardCopyProvider, useEventT, type DeepPartial, type EventCreateWizardCopy, type WizardTranslate, type WizardTranslateRich } from "./create-wizard/i18n";
+import type { EVENT_MANAGEMENT_MESSAGES_EN } from "./i18n/messages.en";
 import { eventImageAspectOf, readEventImageRules, type EventImageRules, type UploadEventImage, type UploadedEventImage } from "./lib/eventImages";
 
 /**
@@ -183,6 +184,14 @@ export interface EventManagementConfig {
   t?: WizardTranslate;
   /** `t.rich` for the few messages that carry <b>/<link> tags. Optional. */
   rich?: WizardTranslateRich;
+  /**
+   * Words to change on top of the built-in English, without bringing a whole
+   * translator: a host that only renames a few things (tejahouse.com calls
+   * Attendees "Guests") passes just those keys, e.g.
+   * `{ eventsUi: { manageUi: { sectionsNav: { attendees: "Guests" } } } }`.
+   * Ignored when `t` is given, which already answers every key.
+   */
+  messages?: DeepPartial<typeof EVENT_MANAGEMENT_MESSAGES_EN>;
 
   UserAvatar?: React.ComponentType<{
     user: {
@@ -244,8 +253,11 @@ export function EventManagementConfigProvider({
    * under it to English.
    */
   const copy = React.useMemo(
-    () => (value.t ? { t: value.t, rich: value.rich } : undefined),
-    [value.t, value.rich],
+    () => (value.t
+      ? { t: value.t, rich: value.rich }
+      // The built-in English with the host's words over it (see `messages`).
+      : value.messages ? { messages: value.messages as EventCreateWizardCopy["messages"] } : undefined),
+    [value.t, value.rich, value.messages],
   );
   const inner = <Ctx.Provider value={value}>{children}</Ctx.Provider>;
   return copy ? <WizardCopyProvider copy={copy}>{inner}</WizardCopyProvider> : inner;

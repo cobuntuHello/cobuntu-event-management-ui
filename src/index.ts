@@ -266,7 +266,7 @@ export { CategoryPickerRow, type CategoryOption } from "./components/CategoryPic
  * than composing their own from the pieces above, which is how the two drifted
  * in the first place.
  */
-export { EventManagePage, visibleViews, type EventManagePageProps, type ViewKey } from "./page/EventManagePage";
+export { EventManagePage, visibleViews, type EventManagePageProps, type ViewKey, type ExtraView, type ExtraViewKey } from "./page/EventManagePage";
 export { type CommunitiesListHere, eventPricedTiers } from "./page/views/CommunitiesView";
 /*
  * The tab keys, exported so a host does not keep its OWN list.

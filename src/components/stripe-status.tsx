@@ -2,9 +2,9 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../config";
 import { useEventT } from "../create-wizard/i18n";
+import { portalTo } from "../ui/portal-to";
 
 export interface StripeStatus {
   connected: boolean;
@@ -231,7 +231,7 @@ export function StripeRequiredWarning({
   // T-450: the page behind does not scroll while this is open (iOS included).
   useScrollLock(true);
   if (typeof document === "undefined") return null;
-  return createPortal(
+  return portalTo(
     <div
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120] text-zinc-900"
       onClick={onClose}
@@ -269,7 +269,6 @@ export function StripeRequiredWarning({
           </a>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

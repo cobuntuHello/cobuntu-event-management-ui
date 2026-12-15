@@ -27,9 +27,9 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useEventManagementConfig, useJsonHeaders } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
+import { portalTo } from "../../ui/portal-to";
 
 interface Listing {
   /**
@@ -335,7 +335,7 @@ export function EventListingsSection({
       {/* Confirm modal for Remove / Withdraw — inlined here (the shared
           pkg doesn't bundle a generic ConfirmDialog yet; each consuming
           app has its own variant). */}
-      {pendingAction && createPortal(
+      {pendingAction && portalTo(
         <div className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center" onClick={() => setPendingAction(null)}>
           <div className="bg-white rounded-2xl shadow-2xl w-[calc(100vw-2rem)] md:w-[420px] overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="px-6 pt-6 pb-3">
@@ -363,11 +363,10 @@ export function EventListingsSection({
               </button>
             </div>
           </div>
-        </div>,
-        document.body,
+        </div>
       )}
 
-      {showAddModal && addMode === "search" && createPortal(
+      {showAddModal && addMode === "search" && portalTo(
         <div className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center" onClick={() => setShowAddModal(false)}>
           <div className="bg-white rounded-2xl shadow-2xl w-[calc(100vw-2rem)] md:w-[480px] h-[520px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="px-6 pt-6 pb-4 flex items-start justify-between">
@@ -442,11 +441,10 @@ export function EventListingsSection({
               )}
             </div>
           </div>
-        </div>,
-        document.body,
+        </div>
       )}
 
-      {showAddModal && addMode === "commission" && pendingCommunity && createPortal(
+      {showAddModal && addMode === "commission" && pendingCommunity && portalTo(
         <div className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center" onClick={() => { setAddMode("search"); setPendingCommunity(null); }}>
           <div className="bg-white rounded-2xl shadow-2xl w-[calc(100vw-2rem)] md:w-[420px] overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="px-6 pt-6 pb-4 flex items-start justify-between">
@@ -492,8 +490,7 @@ export function EventListingsSection({
               </button>
             </div>
           </div>
-        </div>,
-        document.body,
+        </div>
       )}
     </div>
   );
