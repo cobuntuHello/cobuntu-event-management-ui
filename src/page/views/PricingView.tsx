@@ -448,7 +448,8 @@ export function PricingView({
    */
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [savingCurrency, setSavingCurrency] = useState(false);
-  const currencySold = tiers.some((t: any) => Number(t?.salesCount ?? 0) > 0);
+  // The manage read says `soldCount`; the /tiers read `salesCount`.
+  const currencySold = tiers.some((t: any) => Number(t?.salesCount ?? t?.soldCount ?? 0) > 0);
   const saveCurrency = async (next: string) => {
     if (!canEdit || savingCurrency) return;
     if (next === tierPrice(tiers[0]).currency) { setCurrencyOpen(false); return; }
