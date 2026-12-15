@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { getEventManagementConfig } from "../config";
 import { getEventT } from "../create-wizard/i18n";
+import { portalTo } from "../ui/portal-to";
 
 /**
  * Where the API lives, asked of the HOST at call time.
@@ -246,9 +247,7 @@ export const CURRENCIES = [
   { code: "AUD", name: "Australian Dollar", symbol: "$" },
 ];
 
-// Reusable modal wrapper — portaled to body to escape overflow containers
-import { createPortal } from "react-dom";
-
+// Reusable modal wrapper, portaled out of overflow containers (see ui/portal-to).
 /*
  * The backdrop closes the modal only for a click that STARTED on the backdrop.
  *
@@ -274,7 +273,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
   const downOnBackdrop = useRef(false);
   // T-450: the page behind does not scroll while this is open (iOS included).
   useScrollLock(true);
-  return createPortal(
+  return portalTo(
     <div
       data-testid="modal-backdrop"
       className="fixed inset-0 bg-black/40 flex overflow-y-auto overscroll-contain p-4 z-[120]"
@@ -288,8 +287,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
       <div className={`m-auto bg-white rounded-xl shadow-xl ${width} p-6 text-zinc-900`} onClick={e => e.stopPropagation()}>
         {children}
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }
 
@@ -342,7 +340,7 @@ export function useStripeStatus(communityTag: string) {
 export function StripeRequiredWarning({ communityTag, onClose }: { communityTag: string; onClose: () => void }) {
   // T-450: the page behind does not scroll while this is open (iOS included).
   useScrollLock(true);
-  return createPortal(
+  return portalTo(
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120] text-zinc-900" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[420px] p-6" onClick={e => e.stopPropagation()}>
         <div className="w-12 h-12 rounded-xl bg-zinc-100 flex items-center justify-center mb-4">
@@ -362,7 +360,6 @@ export function StripeRequiredWarning({ communityTag, onClose }: { communityTag:
           </a>
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }

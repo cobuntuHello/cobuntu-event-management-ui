@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
@@ -10,6 +9,7 @@ import { BRAND, PAGE_BG, TEXT, HAIRLINE, HAIRLINE_SOFT, pill, tone } from "../ma
 import type { Host } from "./HostChip";
 import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption, useScrollLock } from "@cobuntu/management-ui-shared";
 import { capabilityLists, roleKey, type AssignableEventRole, type EventItemRole } from "./eventRoles";
+import { portalTo } from "../../ui/portal-to";
 
 /**
  * One host, opened: who they are, how to reach them, what they can do here,
@@ -200,7 +200,7 @@ export function HostPanel({
   const brandTint = `color-mix(in srgb, ${BRAND} 10%, ${PAGE_BG})`;
   const external = !!profileUrl && /^https?:\/\//i.test(profileUrl);
 
-  return createPortal(
+  return portalTo(
     <>
       <div
         className={`fixed inset-0 z-[120] transition-opacity duration-300 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
@@ -368,7 +368,6 @@ export function HostPanel({
           )}
         </div>
       </aside>
-    </>,
-    document.body,
+    </>
   );
 }

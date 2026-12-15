@@ -2,7 +2,6 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { EventTimestamps } from "../ui/event-timestamps";
 import { EventLocationSelector } from "../ui/event-location-selector";
 import { EventTags } from "../ui/event-tags";
@@ -13,6 +12,7 @@ import { DistributionEditModal } from "./DistributionEditModal";
 import { markdownToPlainText } from "../lib/htmlToPlainText";
 import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
 import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
+import { portalTo } from "../ui/portal-to";
 
 /**
  * Right-side edit-event drawer. The host edits the full set of event
@@ -268,7 +268,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   // ─── Sub-modal: Description ─────────────────────
   if (subModal === "description") {
     if (typeof document === "undefined") return null;
-    return createPortal(
+    return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
         <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[640px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Description" onClose={() => closeSubModal(false)} />
@@ -277,15 +277,14 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           </div>
           <ModalFooter onCancel={() => closeSubModal(false)} onSave={() => closeSubModal(true)} />
         </div>
-      </ModalOverlay>,
-      document.body,
+      </ModalOverlay>
     );
   }
 
   // ─── Sub-modal: Location ────────────────────────
   if (subModal === "location") {
     if (typeof document === "undefined") return null;
-    return createPortal(
+    return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
         <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[520px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Location" onClose={() => closeSubModal(false)} />
@@ -301,8 +300,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           </div>
           <ModalFooter onCancel={() => closeSubModal(false)} onSave={() => closeSubModal(true)} />
         </div>
-      </ModalOverlay>,
-      document.body,
+      </ModalOverlay>
     );
   }
 
@@ -313,7 +311,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   // Capacity moved to per-tier configuration (Tiers page).
   if (subModal === "access") {
     if (typeof document === "undefined") return null;
-    return createPortal(
+    return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
         <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[440px] p-0 overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Visibility" onClose={() => closeSubModal(false)} />
@@ -338,15 +336,14 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           </div>
           <ModalFooter onCancel={() => closeSubModal(false)} onSave={() => closeSubModal(true)} />
         </div>
-      </ModalOverlay>,
-      document.body,
+      </ModalOverlay>
     );
   }
 
   // ─── Sub-modal: Tags ────────────────────────────
   if (subModal === "tags") {
     if (typeof document === "undefined") return null;
-    return createPortal(
+    return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
         <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[480px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Tags" onClose={() => closeSubModal(false)} />
@@ -356,8 +353,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           </div>
           <ModalFooter onCancel={() => closeSubModal(false)} onSave={() => closeSubModal(true)} />
         </div>
-      </ModalOverlay>,
-      document.body,
+      </ModalOverlay>
     );
   }
 
@@ -383,7 +379,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   if (!visible && showStripeWarning) return <StripeRequiredWarning communityTag={communityTag} onClose={() => setShowStripeWarning(false)} />;
 
   if (typeof document === "undefined") return null;
-  return createPortal(
+  return portalTo(
     <>
       <div className={`fixed inset-0 z-[120] transition-opacity duration-300 ${animating ? "bg-black/50" : "bg-black/0"}`} onClick={handleClose} />
 
@@ -528,8 +524,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
         </div>
       )}
 
-    </>,
-    document.body,
+    </>
   );
 }
 

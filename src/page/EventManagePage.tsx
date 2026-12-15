@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { SectionsNav, type ViewKey } from "./sections/SectionsNav";
+import { SectionsNav, type ExtraViewKey, type ExtraViewTab, type ViewKey } from "./sections/SectionsNav";
 import { ViewTransition } from "./ViewTransition";
 import { storefrontListing } from "./helpers";
 import { DetailsView } from "./views/DetailsView";
@@ -49,7 +49,12 @@ import type { RenderShareQr } from "../components/ShareModal";
  * so a change lands in both apps or neither.
  */
 
-export type { ViewKey };
+export type { ViewKey, ExtraViewKey };
+
+/** A host-app tab: where it sits, its label, and what it shows. */
+export interface ExtraView extends ExtraViewTab {
+  content: React.ReactNode;
+}
 
 /**
  * Which tabs this viewer gets.
@@ -172,8 +177,18 @@ export interface EventManagePageProps {
   onDelete: () => void | Promise<void>;
   showToast: (msg: string) => void;
 
-  view: ViewKey;
-  onViewChange: (v: ViewKey) => void;
+  view: ViewKey | ExtraViewKey;
+  // Method syntax on purpose: the apps pass handlers typed for ViewKey alone,
+  // and a property type would refuse them now that extra keys exist.
+  onViewChange(v: ViewKey | ExtraViewKey): void;
+  /**
+   * Tabs the host app adds to the strip, each after the package tab it names
+   * (tejahouse.com's Lineup, after Agenda). The host owns the content and the
+   * label; the package only places the tab and shows its content when chosen.
+   * Keys start "host:" so they can never shadow a package tab. Omitted (the
+   * apps), the strip is unchanged.
+   */
+  extraViews?: readonly ExtraView[];
 
   /**
    * The shared header's inputs. Preferred over `header`: passing these gets
@@ -249,7 +264,7 @@ export function EventManagePage({
   onUpdate,
   onDelete,
   showToast,
-  view,
+  view: requestedView,
   onViewChange,
   headerProps,
   header,
@@ -265,6 +280,7 @@ export function EventManagePage({
   canEdit = true,
   reviewerMode = false,
   onReviewerBack,
+  extraViews,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
   // loudly, rather than three views deep on a fetch.
@@ -284,8 +300,13 @@ export function EventManagePage({
    * a listing page linking back, a notification, all land on Communities rather
    * than falling through to Overview.
    */
+  // A host tab is shown whenever the host passes it: the host decided who sees
+  // it. The package's own tab logic below then runs on Overview, unseen.
+  const activeExtra = extraViews?.find((x) => x.key === requestedView);
+  const view = (activeExtra ? "overview" : requestedView) as ViewKey;
   const wanted: ViewKey = view === "listings" ? "communities" : view;
   const active: ViewKey = allowed.includes(wanted) ? wanted : "overview";
+  const navActive: ViewKey | ExtraViewKey = activeExtra ? activeExtra.key : active;
 
   const isPublished = React.useMemo(() => {
     // This community's row, not whichever came first (Premium multi-community).
@@ -532,9 +553,9 @@ export function EventManagePage({
           showToast={showToast}
           renderShareQr={renderShareQr}
         />
-        <SectionsNav communityTag={communityTag} activeView={active} onViewChange={onViewChange} visibleViews={allowed} lockedViews={lockedViews} />
-        <ViewTransition viewKey={active}>
-          {active === "overview" && (accessGrid || !reviewerMode) ? (
+        <SectionsNav communityTag={communityTag} activeView={navActive} onViewChange={(v) => onViewChange(v)} visibleViews={allowed} lockedViews={lockedViews} extraViews={extraViews} />
+        <ViewTransition viewKey={navActive}>
+          {activeExtra ? activeExtra.content : active === "overview" && (accessGrid || !reviewerMode) ? (
             <div className="flex flex-col gap-5">
               {accessGrid && <ManageAccessGrid {...accessGrid} onOpenListings={openListings} />}
               {/* T-516: between "You / You can / Listed on" and the numbers. */}

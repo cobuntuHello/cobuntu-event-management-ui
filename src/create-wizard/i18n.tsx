@@ -40,7 +40,7 @@ export interface EventCreateWizardCopy {
   locale?: string;
 }
 
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : string };
+export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : string };
 
 /* ───────────────────────── a small ICU formatter ───────────────────────── */
 

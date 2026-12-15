@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Check, ScanLine, Search, X } from "lucide-react";
 import { useEventT } from "../create-wizard/i18n";
 import { useEventManagementConfig } from "../config";
@@ -12,6 +11,7 @@ import {
   buyerKeyOfRows, groupByBuyer, isIn, liveTickets, matchesSearch, type CheckIn, type DoorGroup,
 } from "./checkInRules";
 import { Scanner } from "./Scanner";
+import { portalTo } from "../ui/portal-to";
 
 /**
  * Door mode (T-516, mock board 08): the phone at the door.
@@ -303,7 +303,7 @@ export function DoorMode({
     </div>
   );
 
-  return typeof document === "undefined" ? null : createPortal(ui, document.body);
+  return typeof document === "undefined" ? null : portalTo(ui);
 }
 
 function initials(name: string): string {
