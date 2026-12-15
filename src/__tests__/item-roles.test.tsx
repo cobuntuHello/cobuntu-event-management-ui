@@ -66,7 +66,7 @@ describe("what the viewer may change follows their role", () => {
 
 describe("the Hosts tab with roles", () => {
     it("lists each person with their role", async () => {
-        mockFetch([{ url: "/hosts", body: team }, { url: "/attendees", body: [] }]);
+        mockFetch([{ url: "/hosts", body: team }]);
         renderWithConfig(withCaps(CO_HOST_CAPS, <HostsManagementSection event={event} communityTag="fsc" canManage />));
         await waitFor(() => expect(row("Jorge Bastos")).toBeInTheDocument());
         expect(within(row("Olga Owner")).getByText("Owner")).toBeInTheDocument();
@@ -78,7 +78,6 @@ describe("the Hosts tab with roles", () => {
         const calls: Array<{ url: string; body: any }> = [];
         mockFetch([
             { url: "/hosts", body: team },
-            { url: "/attendees", body: [] },
             { method: "PATCH", url: /\/hosts\/u-jorge$/, bodyFn: (init) => { calls.push({ url: "u-jorge", body: JSON.parse(String(init?.body)) }); return {}; } },
         ]);
         const user = userEvent.setup();
@@ -103,7 +102,7 @@ describe("the Hosts tab with roles", () => {
     });
 
     it("someone without 'team' sees the roles but cannot change them, and cannot add anyone", async () => {
-        mockFetch([{ url: "/hosts", body: team }, { url: "/attendees", body: [] }]);
+        mockFetch([{ url: "/hosts", body: team }]);
         const user = userEvent.setup();
         renderWithConfig(withCaps(["guests", "checkin", "gifts"], <HostsManagementSection event={event} communityTag="fsc" canManage currentUserId="u-jorge" />));
         await waitFor(() => expect(row("Luisa Filgueiras")).toBeInTheDocument());
@@ -116,7 +115,7 @@ describe("the Hosts tab with roles", () => {
     });
 
     it("anyone may leave the team themselves", async () => {
-        mockFetch([{ url: "/hosts", body: team }, { url: "/attendees", body: [] }]);
+        mockFetch([{ url: "/hosts", body: team }]);
         const user = userEvent.setup();
         renderWithConfig(withCaps(["guests", "checkin", "gifts"], <HostsManagementSection event={event} communityTag="fsc" canManage currentUserId="u-jorge" />));
         await waitFor(() => expect(row("Jorge Bastos")).toBeInTheDocument());
@@ -126,7 +125,7 @@ describe("the Hosts tab with roles", () => {
     });
 
     it("the Owner's role is shown, not offered", async () => {
-        mockFetch([{ url: "/hosts", body: team }, { url: "/attendees", body: [] }]);
+        mockFetch([{ url: "/hosts", body: team }]);
         const user = userEvent.setup();
         renderWithConfig(withCaps(CO_HOST_CAPS, <HostsManagementSection event={event} communityTag="fsc" canManage />));
         await waitFor(() => expect(row("Olga Owner")).toBeInTheDocument());

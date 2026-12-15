@@ -130,7 +130,7 @@ export { PostSendCelebration } from "./components/attendees-action/PostSendCeleb
 // the host-auth v2 BE (any-host or EVENTS_MANAGE can add/remove;
 // creator-immutability on user-owned events; event_host_audits log).
 // See cobuntu-backend-monorepo docs/features/event-hosts-v2.md.
-export { HostsManagementSection, type HostsManagementSectionProps, type PromoteEligibleAttendee } from "./components/hosts/HostsManagementSection";
+export { HostsManagementSection, type HostsManagementSectionProps, type PromoteEligibleAttendee, type HostSectionAttendee } from "./components/hosts/HostsManagementSection";
 export { HostChip, type Host } from "./components/hosts/HostChip";
 export { AddMemberAsHostModal, type AddMemberAsHostModalProps } from "./components/hosts/AddMemberAsHostModal";
 export { ConfirmRemoveHostModal, type ConfirmRemoveHostModalProps } from "./components/hosts/ConfirmRemoveHostModal";

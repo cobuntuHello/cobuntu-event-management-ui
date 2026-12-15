@@ -64,6 +64,15 @@ export interface HostsManagementSectionProps {
      */
     eligibleAttendees?: PromoteEligibleAttendee[];
     /**
+     * The event's roster as the manage page already loaded it (the manage
+     * view's `event.attendees`). It drives "Promote attendee" (approved guests
+     * who are not hosts) and the "Demote to attendee" wording. There is no
+     * route to fetch it here: `GET .../events/:id/attendees` answers whether
+     * the CALLER is attending, so the section used to read that as an empty
+     * list and offered nobody to promote. Omitted: nobody to promote.
+     */
+    attendees?: ReadonlyArray<HostSectionAttendee>;
+    /**
      * The tabs a host gets on this event's manage page (EventManagePage passes
      * its own visibleViews). The host panel's Access list is built from it, so
      * it never claims a tab (Ledger, Affiliates, Reviews) the host app does not
@@ -82,7 +91,7 @@ export interface PromoteEligibleAttendee {
     tier?: { id: string; name: string } | null;
 }
 
-interface Attendee {
+export interface HostSectionAttendee {
     id: string;
     userId: string | null;
     status: string;
@@ -97,6 +106,8 @@ interface Attendee {
  */
 // Cells placed with one grid-area per breakpoint (see the attendee rows in
 // AttendeesAndInvitationsSection: span utilities reset the start lines).
+const NO_ATTENDEES: ReadonlyArray<HostSectionAttendee> = [];
+
 const HOST_GRID = "grid grid-cols-[52px_minmax(0,1fr)_16px] md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
 const HOST_HEADER_GRID = "md:grid-cols-[40px_minmax(0,1fr)_180px_20px] md:gap-x-4";
 
@@ -107,6 +118,7 @@ export function HostsManagementSection({
     canManage,
     currentUserId,
     eligibleAttendees: eligibleAttendeesProp,
+    attendees = NO_ATTENDEES,
     hostViews = BASE_HOST_VIEWS,
 }: HostsManagementSectionProps) {
     const config = useEventManagementConfig();
@@ -128,7 +140,6 @@ export function HostsManagementSection({
         return () => window.clearTimeout(id);
     }, [toast]);
     const [hosts, setHosts] = useState<Host[]>([]);
-    const [attendees, setAttendees] = useState<Attendee[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [addOpen, setAddOpen] = useState(false);
@@ -153,28 +164,10 @@ export function HostsManagementSection({
         setError(null);
         try {
             const headers = config.authHeaders();
-            const [hostsRes, attendeesRes] = await Promise.all([
-                fetch(`${config.apiBaseUrl}/api/events/${event.id}/hosts`, { headers }),
-                /*
-                 * COMMUNITY-SCOPED. This called /api/events/:id/attendees,
-                 * which is not a route -- the real one lives under the
-                 * community. It 404'd on every load of this tab, silently:
-                 * the .catch(() => null) and the `attendeesRes?.ok` guard below
-                 * turn a missing list into an empty one, so "promote an
-                 * attendee to host" simply offered nobody and looked like an
-                 * event with no attendees.
-                 */
-                fetch(`${config.apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/attendees`, { headers })
-                    .catch(() => null),
-            ]);
+            const hostsRes = await fetch(`${config.apiBaseUrl}/api/events/${event.id}/hosts`, { headers });
             if (!hostsRes.ok) throw new Error(tx("failedToLoad"));
             const hostsData = await hostsRes.json();
             setHosts(Array.isArray(hostsData) ? hostsData : hostsData?.hosts || []);
-            if (attendeesRes?.ok) {
-                const aData = await attendeesRes.json();
-                const raw = Array.isArray(aData) ? aData : aData?.attendees || [];
-                setAttendees(raw);
-            }
         } catch (e: any) {
             setError(e?.message || tx("failedToLoad"));
         } finally {
@@ -195,7 +188,7 @@ export function HostsManagementSection({
     // and PENDING are the two statuses that mean the person is actually
     // (or about to be) attending; only those drive the demote label.
     const attendanceByUserId = useMemo(() => {
-        const m = new Map<string, Attendee>();
+        const m = new Map<string, HostSectionAttendee>();
         for (const a of attendees) {
             // BE's normalizeAttendees nests the real user UUID under
             // `user.id` and sets top-level `userId` to null. Try both.

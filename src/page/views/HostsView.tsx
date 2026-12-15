@@ -27,7 +27,9 @@ interface Props {
  * detect self-removal and rephrase the confirm-removal warning in the
  * second person ("You'll still…" vs "[Name] will still…"). Community
  * name is derived from the event payload's communities[] relation
- * (already loaded by the parent page; no extra fetch needed).
+ * (already loaded by the parent page; no extra fetch needed), and so is
+ * the roster (`event.attendees`, the manage view), which drives "Promote
+ * attendee".
  *
  * The page-level layout gates access to hosts + leaders, so canManage
  * is true whenever this component renders.
@@ -77,6 +79,7 @@ export function HostsView({ event, communityTag, eventId, hostViews }: Props) {
             communityName={communityName}
             canManage={true}
             currentUserId={currentUserId}
+            attendees={Array.isArray(event?.attendees) ? event.attendees : undefined}
             hostViews={hostViews}
         />
     );
