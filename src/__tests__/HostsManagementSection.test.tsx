@@ -61,10 +61,9 @@ describe("HostsManagementSection — rendering", () => {
     it("renders all hosts after the fetch resolves", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => {
             expect(screen.getByText("Alice Creator")).toBeInTheDocument();
@@ -76,10 +75,9 @@ describe("HostsManagementSection — rendering", () => {
     it("uses the standard header: Hosts + count, the subtitle, and Add host", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const header = screen.getByTestId("manage-section-header");
         await waitFor(() => expect(within(header).getByText("3")).toBeInTheDocument());
@@ -91,10 +89,9 @@ describe("HostsManagementSection — rendering", () => {
     it("marks the viewer's own row with You", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
         );
         await waitFor(() => expect(row("Bob")).toHaveTextContent("Bob · You"));
     });
@@ -104,10 +101,9 @@ describe("HostsManagementSection — rows open the host panel, no inline Remove"
     it("has no Remove or Demote on the rows", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
         expect(screen.queryByRole("button", { name: /^remove|demote to attendee/i })).not.toBeInTheDocument();
@@ -117,10 +113,9 @@ describe("HostsManagementSection — rows open the host panel, no inline Remove"
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         expect(within(panel).getByRole("heading", { name: "Bob" })).toBeInTheDocument();
@@ -132,10 +127,9 @@ describe("HostsManagementSection — rows open the host panel, no inline Remove"
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
@@ -146,10 +140,9 @@ describe("HostsManagementSection — rows open the host panel, no inline Remove"
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection
+            <HostsManagementSection attendees={attendeesResponse}
                 event={userOwnedEvent}
                 communityTag="c"
                 canManage={true}
@@ -167,10 +160,9 @@ describe("HostsManagementSection — rows open the host panel, no inline Remove"
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         // Focus moves into the panel, onto its close button.
@@ -190,10 +182,9 @@ describe("HostsManagementSection — Message and View profile", () => {
         const onMessageUser = vi.fn();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
             { config: { onMessageUser } },
         );
         const panel = await openPanel(user, "Bob");
@@ -205,17 +196,16 @@ describe("HostsManagementSection — Message and View profile", () => {
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         const { unmount } = renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         let panel = await openPanel(user, "Bob");
         expect(within(panel).queryByRole("button", { name: "Message" })).not.toBeInTheDocument();
         unmount();
 
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} currentUserId="u-bob" />,
             { config: { onMessageUser: vi.fn() } },
         );
         panel = await openPanel(user, "Bob");
@@ -226,10 +216,9 @@ describe("HostsManagementSection — Message and View profile", () => {
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
             { config: { memberProfileUrl: (tag) => `/members/${tag}` } },
         );
         const panel = await openPanel(user, "Bob");
@@ -242,10 +231,9 @@ describe("HostsManagementSection — Message and View profile", () => {
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         expect(within(panel).queryByRole("link", { name: "View profile" })).not.toBeInTheDocument();
@@ -256,10 +244,9 @@ describe("HostsManagementSection — creator-immutability", () => {
     it("calls the user-owned event's creator the Owner, once", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
         expect(screen.getAllByText(/^owner$/i)).toHaveLength(1);
@@ -272,10 +259,9 @@ describe("HostsManagementSection — creator-immutability", () => {
         );
         mockFetch([
             { url: "/hosts", body: leaderHosts },
-            { url: "/attendees", body: [] },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={communityOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={[]} event={communityOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
         expect(screen.queryByText(/^owner$/i)).not.toBeInTheDocument();
@@ -285,10 +271,9 @@ describe("HostsManagementSection — creator-immutability", () => {
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Alice Creator");
         expect(within(panel).getByText("@alice · Owner of this event")).toBeInTheDocument();
@@ -301,10 +286,9 @@ describe("HostsManagementSection — demote vs remove label (in the panel)", () 
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Carol Promoted");
         expect(within(panel).getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
@@ -314,10 +298,9 @@ describe("HostsManagementSection — demote vs remove label (in the panel)", () 
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         expect(within(panel).getByRole("button", { name: /^remove from hosts$/i })).toBeInTheDocument();
@@ -333,10 +316,9 @@ describe("HostsManagementSection — demote vs remove label (in the panel)", () 
         ];
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: cancelledAttendances },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={cancelledAttendances} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Carol Promoted");
         expect(within(panel).queryByRole("button", { name: /demote to attendee/i })).not.toBeInTheDocument();
@@ -350,10 +332,9 @@ describe("HostsManagementSection — demote vs remove label (in the panel)", () 
         ];
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: pendingAttendances },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={pendingAttendances} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Carol Promoted");
         expect(within(panel).getByRole("button", { name: /demote to attendee/i })).toBeInTheDocument();
@@ -364,10 +345,9 @@ describe("HostsManagementSection — canManage gating", () => {
     it("hides the add-host buttons when canManage=false", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={false} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={false} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
         expect(screen.queryByRole("button", { name: /add host/i })).not.toBeInTheDocument();
@@ -378,10 +358,9 @@ describe("HostsManagementSection — canManage gating", () => {
         const user = userEvent.setup();
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={false} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={false} />,
         );
         const panel = await openPanel(user, "Bob");
         expect(within(panel).queryByRole("button", { name: REMOVE_ACTION })).not.toBeInTheDocument();
@@ -392,10 +371,9 @@ describe("HostsManagementSection — canManage gating", () => {
         const pastEvent = { ...userOwnedEvent, endDate: new Date(Date.now() - 24 * 3600 * 1000).toISOString() };
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse },
         ]);
         renderWithConfig(
-            <HostsManagementSection event={pastEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={pastEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Bob")).toBeInTheDocument());
         expect(screen.queryByRole("button", { name: /add host/i })).not.toBeInTheDocument();
@@ -405,13 +383,31 @@ describe("HostsManagementSection — canManage gating", () => {
 });
 
 describe("HostsManagementSection — promote eligibility", () => {
+    it("never asks GET .../attendees (it answers whether the CALLER attends, not the roster)", async () => {
+        const fetchMock = mockFetch([{ url: "/hosts", body: hostsResponse }]);
+        renderWithConfig(
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        await waitFor(() => expect(screen.getByRole("button", { name: /promote attendee/i })).toBeInTheDocument());
+        const urls = (fetchMock as any).mock.calls.map((c: any[]) => String(c[0]));
+        expect(urls.some((u: string) => u.includes("/attendees"))).toBe(false);
+    });
+
+    it("offers nobody to promote when the page passes no roster", async () => {
+        mockFetch([{ url: "/hosts", body: hostsResponse }]);
+        renderWithConfig(
+            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+        );
+        await waitFor(() => expect(screen.getByText("Carol Promoted")).toBeInTheDocument());
+        expect(screen.queryByRole("button", { name: /promote attendee/i })).not.toBeInTheDocument();
+    });
+
     it("hides the Promote button when no eligible attendees", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: [] }, // no Dave → nothing eligible
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={[]} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() => expect(screen.getByText("Alice Creator")).toBeInTheDocument());
         expect(screen.queryByRole("button", { name: /promote attendee/i })).not.toBeInTheDocument();
@@ -420,10 +416,9 @@ describe("HostsManagementSection — promote eligibility", () => {
     it("shows the Promote button when there's at least one APPROVED attendee who isn't already a host", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: attendeesResponse }, // Dave is eligible
         ]);
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         await waitFor(() =>
             expect(screen.getByRole("button", { name: /promote attendee/i })).toBeInTheDocument(),
@@ -433,10 +428,9 @@ describe("HostsManagementSection — promote eligibility", () => {
     it("respects a consumer-provided eligibleAttendees override", async () => {
         mockFetch([
             { url: "/hosts", body: hostsResponse },
-            { url: "/attendees", body: [] }, // BE would say zero
         ]);
         renderWithConfig(
-            <HostsManagementSection
+            <HostsManagementSection attendees={[]}
                 event={userOwnedEvent}
                 communityTag="c"
                 canManage={true}
@@ -464,13 +458,12 @@ describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
                     return hostsCallCount === 1 ? hostsResponse : hostsResponse.filter((h) => h.userId !== "u-bob");
                 },
             },
-            { method: "GET", url: "/attendees", body: attendeesResponse },
             { method: "DELETE", url: /\/hosts\/u-bob$/, body: { message: "ok", action: "REMOVED" } },
         ]);
         const deletes = () => (fetchMock as any).mock.calls.filter((c: any[]) => /\/hosts\/u-bob$/.test(c[0]));
 
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
 
@@ -491,12 +484,11 @@ describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
         const user = userEvent.setup();
         mockFetch([
             { method: "GET", url: "/hosts", body: hostsResponse },
-            { method: "GET", url: "/attendees", body: attendeesResponse },
             { method: "DELETE", url: /\/hosts\/u-bob$/, status: 403, body: { code: "EVENT_CREATOR_IMMUTABLE" } },
         ]);
 
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
@@ -515,11 +507,10 @@ describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
         );
         mockFetch([
             { url: "/hosts", body: hostsWithRole },
-            { url: "/attendees", body: attendeesResponse },
         ]);
 
         renderWithConfig(
-            <HostsManagementSection
+            <HostsManagementSection attendees={attendeesResponse}
                 event={userOwnedEvent}
                 communityTag="c"
                 communityName="PBN"
@@ -540,11 +531,10 @@ describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
         );
         mockFetch([
             { url: "/hosts", body: hostsWithRole },
-            { url: "/attendees", body: attendeesResponse },
         ]);
 
         renderWithConfig(
-            <HostsManagementSection
+            <HostsManagementSection attendees={attendeesResponse}
                 event={userOwnedEvent}
                 communityTag="c"
                 communityName="PBN"
@@ -563,11 +553,10 @@ describe("HostsManagementSection — remove flow (in-panel confirm)", () => {
         const user = userEvent.setup();
         const fetchMock = mockFetch([
             { method: "GET", url: "/hosts", body: hostsResponse },
-            { method: "GET", url: "/attendees", body: attendeesResponse },
         ]);
 
         renderWithConfig(
-            <HostsManagementSection event={userOwnedEvent} communityTag="c" canManage={true} />,
+            <HostsManagementSection attendees={attendeesResponse} event={userOwnedEvent} communityTag="c" canManage={true} />,
         );
         const panel = await openPanel(user, "Bob");
         await user.click(within(panel).getByRole("button", { name: /^remove from hosts$/i }));
