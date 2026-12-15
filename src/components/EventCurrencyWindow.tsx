@@ -31,14 +31,18 @@ export function currencySymbolOf(code: string): string {
  * ONE currency for the whole event (T-519), opened from the "Currency" row on
  * the Tickets & sign-up step. Every ticket, member price and donation follows
  * it, so a checkout never mixes currencies. Save holds the choice until
- * pressed, as the capacity window does. Per-ticket currencies are a later step.
+ * pressed, as the capacity window does. The manage page opens it too, from
+ * the Tickets header, and saves through PUT /events/:id/currency. Per-ticket
+ * currencies are a later step.
  */
 export function EventCurrencyWindow({
-  value, onSave, onClose,
+  value, onSave, onClose, saving = false,
 }: {
   value: string;
   onSave: (next: string) => void;
   onClose: () => void;
+  /** /manage: the change is being saved to the server; Save waits. */
+  saving?: boolean;
 }) {
   const tf = useEventT("eventsUi.manageUi.eventForm");
   const tb = useEventT("eventsUi.manageUi.basicsStep");
@@ -51,7 +55,7 @@ export function EventCurrencyWindow({
       footer={
         <div className="flex items-center gap-3">
           <span className="flex-1 text-xs text-zinc-500">{tf("currencyWindowFoot")}</span>
-          <button type="button" onClick={() => onSave(draft)} className="cw2-pribtn" data-testid="currency-save">{tf("save")}</button>
+          <button type="button" onClick={() => onSave(draft)} disabled={saving} aria-busy={saving || undefined} className="cw2-pribtn" data-testid="currency-save">{tf("save")}</button>
         </div>
       }
     >

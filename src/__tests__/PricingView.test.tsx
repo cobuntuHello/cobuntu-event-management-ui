@@ -417,7 +417,7 @@ describe("PricingView on an event that has ended", () => {
     const cap = await screen.findByTestId("pricing-tile-capacity");
     expect(cap.tagName).not.toBe("BUTTON");
     expect(screen.queryByText("Add ticket type")).toBeNull();
-    expect(screen.getByText("What buyers could pick.")).toBeTruthy();
+    expect(screen.getByText(/^What buyers could pick\. Every ticket is priced in /)).toBeTruthy();
     expect(screen.getByTestId("pricing-ticket-tier-a").tagName).not.toBe("BUTTON");
   });
 
