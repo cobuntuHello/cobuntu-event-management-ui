@@ -91,6 +91,12 @@ describe("PricingView currency", () => {
     expect(screen.getByText(/Every ticket is priced in Euro, locked after the first sale\./)).toBeTruthy();
   });
 
+  it("locks on the manage read's soldCount too", () => {
+    // /events/:id?view=manage says `soldCount` (live, Pathseekers, Dec 2026).
+    renderView({ id: "evt-1", slug: "safe", name: "Safe", tiers: [{ id: "t-1", name: "Standard", soldCount: 2, products: { price: 2200, currency: "EUR" } }] });
+    expect((screen.getByTestId("pricing-currency-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("is not offered to a read-only viewer, who still reads the currency", () => {
     renderView(eventWith(0), false);
     expect(screen.queryByTestId("pricing-currency-button")).toBeNull();
