@@ -22,7 +22,7 @@ const step = <BasicsStep t={TIER} onUpdate={vi.fn()} communityTag="c-1" />;
 describe("BasicsStep on /manage", () => {
   it("shows the event's currency, with no control of its own", () => {
     renderWithConfig(<ItemCurrencyContext.Provider value={true}>{step}</ItemCurrencyContext.Provider>);
-    expect(screen.getByTestId("tier-currency-hint").textContent).toBe("British pound, set for the whole event");
+    expect(screen.getByTestId("tier-currency-hint").textContent).toBe("British Pound, set for the whole event");
     expect(screen.queryByLabelText("Currency")).toBeNull();
   });
 
