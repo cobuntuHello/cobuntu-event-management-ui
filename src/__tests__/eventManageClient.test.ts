@@ -47,6 +47,8 @@ const CONTRACT: string[] = [
   "POST /integrations/luma/create", "POST /integrations/luma/keep-off", "GET /integrations/luma/candidates", "GET /integrations/luma/candidates/:externalId",
   "POST /integrations/luma/link", "POST /integrations/luma/unlink", "POST /integrations/:platform/details", "POST /integrations/:platform/check",
   "GET /integrations/:platform/history",
+  // Batch 8: the shared pickers and editor.
+  "GET /people/search", "GET /people/by-tag/:usertag", "GET /roster", "POST /description-images", "POST /discount-codes/preview",
   // finances (modules/api-public/routes.ts)
   "GET /sales", "POST /sales/refund-order", "POST /sales/:saleId/refund",
 ];
@@ -55,7 +57,7 @@ const OUTSIDE_MANAGE = ["GET /events/:eventSlug/donations/summary", "GET /me/pro
 const PARAMS = {
   communityTag: "tejahouse", eventId: "ev-1", eventSlug: "the-dinner", tierId: "t-1", pricingId: "mp-1",
   agendaItemId: "ag-1", broadcastId: "b-1", attendanceId: "at-1", invitationId: "in-1", hostUserId: "u-1",
-  listingId: "l-1", productId: "p-1", saleId: "s-1", action: "approve", path: "",
+  listingId: "l-1", productId: "p-1", saleId: "s-1", action: "approve", path: "", usertag: "zoe",
 };
 
 const ok = () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });

@@ -49,6 +49,8 @@ export interface OpParams {
   action?: string;
   /** A sub-path of the Integrations tab, e.g. "/luma/connect". */
   path?: string;
+  /** Someone's @usertag, for people.byTag. */
+  usertag?: string;
 }
 
 interface Operation {
@@ -96,6 +98,17 @@ export const OPERATIONS = {
   "product.donationsSummary": op("GET", (p) => `${C(p)}/products/${need(p.productId, "productId")}/donations/summary`, null),
   "event.groupChat": op("GET", (p) => `${E(p)}/group-chat`, (p) => `${M(p)}/group-chat`),
   "event.createGroupChat": op("POST", (p) => `${E(p)}/group-chat`, (p) => `${M(p)}/group-chat`),
+
+  // ── What the shared pickers and editor call (T-518 batch 8) ──────────
+  // The shared package builds these app URLs itself unless the host routes
+  // them (SharedRoutesProvider, DiscountCodesEndpoint.url); the page passes
+  // these on a partner site. A partner page searches its own community only.
+  "people.search": op("GET", (p) => `${C(p)}/members/search`, (p) => `${M(p)}/people/search`),
+  "people.byTag": op("GET", (p) => `/api/users/${need(p.usertag, "usertag")}`, (p) => `${M(p)}/people/by-tag/${need(p.usertag, "usertag")}`),
+  "community.roster": op("GET", (p) => `${C(p)}/memberships`, (p) => `${M(p)}/roster`),
+  "editor.descriptionImage": op("POST", () => "/api/users/me/description-images", (p) => `${M(p)}/description-images`),
+  "discountCodes.list": op("GET", (p) => `${E(p)}/discount-codes`, (p) => `${M(p)}/discount-codes`),
+  "discountCodes.preview": op("POST", (p) => `${E(p)}/discount-codes/preview`, (p) => `${M(p)}/discount-codes/preview`),
 
   // ── Pricing ────────────────────────────────────────────────────────────
   "tiers.list": op("GET", (p) => `${E(p)}/tiers`, (p) => `${M(p)}/tiers`),
