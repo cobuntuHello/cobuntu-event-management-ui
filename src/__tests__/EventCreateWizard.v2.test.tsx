@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
  * Creation wizard v2 (T-445), flow="v2".
  *
  * The rules under test are the product's, not the layout's:
- *   - the event is CREATED on the access step, with no listing for a member's
+ *   - the event is CREATED on the tickets step (events have no access step since 16 Dec 2026), with no listing for a member's
  *     own event, and the next screen says created, not live;
  *   - the listing is asked for afterwards, under a package the host picked on
  *     purpose: nothing is preselected, even when there is only one;
@@ -98,13 +98,11 @@ beforeEach(() => {
 });
 
 describe("EventCreateWizard v2: a member's own event", () => {
-  it("walks details, tickets, access, and creates on access with no listing", async () => {
+  it("walks details, tickets, and creates on tickets with no listing", async () => {
     const { tr, onDone } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
-    press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
     expect(button("Next")).toBeUndefined();
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
@@ -121,8 +119,8 @@ describe("EventCreateWizard v2: a member's own event", () => {
     h.fake = fake({ sharedForm: form });
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
     expect((tr.createEvent as any).mock.calls[0][0].sharedForm).toEqual(form);
@@ -132,7 +130,8 @@ describe("EventCreateWizard v2: a member's own event", () => {
     h.fake = fake({ sharedForm: { fields: [] } });
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
     expect((tr.createEvent as any).mock.calls[0][0].sharedForm).toBeUndefined();
@@ -141,8 +140,8 @@ describe("EventCreateWizard v2: a member's own event", () => {
   it("lists afterwards under a package the host picked; nothing is preselected", async () => {
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
     press("Continue");
@@ -159,7 +158,8 @@ describe("EventCreateWizard v2: a member's own event", () => {
     const tr = transport({ myPackages: vi.fn(async () => [{ id: "self", name: "Self-run", description: null, rate: 8 }]) });
     renderWizard({ transport: tr });
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
     press("Continue");
@@ -170,7 +170,8 @@ describe("EventCreateWizard v2: a member's own event", () => {
   it("Not now leaves the flow and only then reports it done", async () => {
     const { navigate, onDone } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
     press("Not now");
@@ -192,8 +193,8 @@ describe("EventCreateWizard v2: a leader", () => {
     fireEvent.click(screen.getAllByText("Cobuntu")[0]!.closest("button")!);
     press("Next");
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
     expect((tr.createEvent as any).mock.calls[0][0].requestListing).toBe(true);
@@ -207,8 +208,8 @@ describe("EventCreateWizard v2: a leader", () => {
     fireEvent.click(screen.getAllByText("Cobuntu")[0]!.closest("button")!);
     press("Next");
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
   }
@@ -266,12 +267,12 @@ describe("EventCreateWizard v2: a host that pins community ownership (admin)", (
     expect(button("Cancel")).toBeTruthy();
   });
 
-  it("creates the community's event live on access, and Done goes back to the host's list", async () => {
+  it("creates the community's event live on tickets, and Done goes back to the host's list", async () => {
     const navigate = vi.fn();
     const { tr } = renderWizard({ ...admin, navigation: { hrefs: adminHrefs, navigate } });
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
     const body = (tr.createEvent as any).mock.calls[0][0];
@@ -319,8 +320,8 @@ describe("EventCreateWizard v2: the event's member prices", () => {
 
   async function createOwn() {
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
   }
@@ -409,8 +410,8 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     fireEvent.click(screen.getAllByText("Cobuntu")[0]!.closest("button")!);
     press("Next");
     await waitFor(() => expect(page()).toBe("details"));
-    press("Next"); press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
     press("Create event");
     await waitFor(() => expect(screen.getByText("Congratulations, it's live")).toBeTruthy());
     expect(saveItemMemberPricing).toHaveBeenCalledWith("ev-1", ROWS);
@@ -430,25 +431,25 @@ describe("EventCreateWizard v2: the event's member prices", () => {
 describe("EventCreateWizard v2: an amount off larger than a ticket's price", () => {
   const ERR = "Creators membership gets €45 off, more than Standard costs (€40). Lower the amount off or give this ticket its own member prices.";
 
-  it("Next on the tickets step stays and shows the error", async () => {
+  it("Create event on the tickets step stays and shows the error", async () => {
     h.fake = fake({ memberPricingError: ERR });
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
-    press("Next");
+    press("Create event");
     expect(await screen.findByText(ERR)).toBeTruthy();
     expect(page()).toBe("tickets");
     expect(tr.createEvent).not.toHaveBeenCalled();
   });
 
-  it("with no error the tickets step moves on", async () => {
-    renderWizard();
+  it("with no error the tickets step creates the event", async () => {
+    const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
-    press("Next");
-    await waitFor(() => expect(page()).toBe("access"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
   });
 });
 
@@ -457,7 +458,7 @@ describe("EventCreateWizard v2: an amount off larger than a ticket's price", () 
  * host saw her drafts as three faded rows under "Step 1 of 5" and could not
  * tell what the screen was. The rows were never disabled: they inherited the
  * admin shell's near-white text. And the counter counted a screen that is a
- * choice made before the flow, so the next screen read "Step 1 of 4".
+ * choice made before the flow, so the next screen read "Step 1 of 3".
  */
 describe("EventCreateWizard v2: Continue where you left off", () => {
   const admin = {
@@ -473,14 +474,14 @@ describe("EventCreateWizard v2: Continue where you left off", () => {
   ];
   const rowFor = (name: string) => screen.getAllByRole("button").find((b) => b.textContent?.includes(name));
 
-  it("draws no step counter on the drafts screen, and the flow counts from 1 of 4 after it", async () => {
+  it("draws no step counter on the drafts screen, and the flow counts from 1 of 3 after it", async () => {
     renderWizard({ ...admin, initialDrafts: drafts, navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
     await waitFor(() => expect(screen.getAllByText("Continue where you left off").length).toBeGreaterThan(0));
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
 
     press("Create New Event");
-    await waitFor(() => expect(screen.getByText("Step 1 of 4")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Step 1 of 3")).toBeTruthy());
     expect(screen.getByRole("progressbar")).toBeTruthy();
     expect(screen.queryByText("Continue where you left off")).toBeNull();
   });
@@ -502,10 +503,16 @@ describe("EventCreateWizard v2: Continue where you left off", () => {
     await waitFor(() => expect(onResumeDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "d-oolong", draftStep: "access" })));
   });
 
-  it("with no drafts there is no drafts screen and the counter starts at 1 of 4", async () => {
+  it("a draft left on the removed access step reopens on tickets", async () => {
+    const getDraft = vi.fn(async () => ({ id: "d-old", name: "Old", communityId: "c1", draftStep: "access" })) as any;
+    renderWizard({ ...admin, draftId: "d-old", transport: transport({ getDraft }), navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(page()).toBe("tickets"));
+  });
+
+  it("with no drafts there is no drafts screen and the counter starts at 1 of 3", async () => {
     renderWizard({ ...admin, initialDrafts: [], navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
     await waitFor(() => expect(page()).toBe("details"));
     expect(screen.queryByText("Continue where you left off")).toBeNull();
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
   });
 });

@@ -16,7 +16,7 @@ import {
   CreatedStep, LiveStep, WaitingStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
   useSharedT,
 } from "@cobuntu/management-ui-shared";
-import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
+import { Calendar, Check, History, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { EventManagementConfigProvider, useEventManagementConfig } from "../config";
 import { platformClient } from "../client/eventManageClient";
@@ -1221,7 +1221,7 @@ function WizardInner({
     const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
     const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
     return {
-      note: t(at === "access" ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
+      note: t(createsHere ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
       left: hasBack
         ? <WizardButton onClick={goBack} disabled={creating}>{t("back")}</WizardButton>
         : <WizardButton onClick={cancel} disabled={creating}>{t("cancel")}</WizardButton>,
@@ -1411,7 +1411,7 @@ function WizardInner({
                 /* Re-mounted when the draft lands: the form seeds from initialData once. */
                 key={draftRow?.id ?? "fresh"}
                 page={v2
-                  ? (V2_FORM.has(at) ? (at as "details" | "tickets" | "access") : "details")
+                  ? (V2_FORM.has(at) ? (at as "details" | "tickets") : "details")
                   : step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
                 // v1 host-app options (TEJÁ); v2 draws its own tickets step.
                 {...(!v2 ? { eventWideRows, inlineTierPrice, presetPrices, quickTiers } : {})}
@@ -1727,7 +1727,10 @@ function v2StepFromStored(stored: string | null): string {
   switch (stored) {
     case "ownership": return "ownership";
     case "commerce": case "members": case "tickets": return "tickets";
-    case "settings": case "access": case "listing": return "access";
+    // Events have no access step any more (16 Dec 2026): a draft left there reopens
+    // on tickets, the last form step. Guest list and location visibility are set
+    // from the event's Settings drawer in Manage.
+    case "settings": case "access": case "listing": return "tickets";
     default: return "details";
   }
 }
@@ -1741,12 +1744,12 @@ function v2Short(step: string): string {
 }
 const V2_SUB: Record<string, string> = { resume: "stepResumeSubtitle", details: "v2DetailsSub", tickets: "v2TicketsSub", access: "v2AccessSub" };
 /** Steps that get the tilted-badge title (the after-create steps have their own hero). */
-const V2_TITLED = new Set(["resume", "ownership", "details", "tickets", "access", "package"]);
+const V2_TITLED = new Set(["resume", "ownership", "details", "tickets", "package"]);
 /** Steps that show the event form. */
-const V2_FORM = new Set(["details", "tickets", "access"]);
+const V2_FORM = new Set(["details", "tickets"]);
 
 function v2Icon(step: string, size = 16) {
-  const Icon = step === "resume" ? History : step === "ownership" ? Users : step === "tickets" ? Ticket : step === "access" ? Lock
+  const Icon = step === "resume" ? History : step === "ownership" ? Users : step === "tickets" ? Ticket
     : step === "package" ? Store : step === "sent" ? Send : step === "created" || step === "live" ? Check : Calendar;
   return <Icon size={size} strokeWidth={2.2} />;
 }
