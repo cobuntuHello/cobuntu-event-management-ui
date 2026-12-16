@@ -21,6 +21,9 @@ import { ViewabilityEditModal } from "./ViewabilityEditModal";
 import { AccessibilityEditModal } from "./AccessibilityEditModal";
 import { DistributionEditModal } from "./DistributionEditModal";
 import { AfterCheckoutEditModal } from "./AfterCheckoutEditModal";
+import { PrivacyEditModal, type PrivacyAxis } from "./PrivacyEditModal";
+import { ATTENDEE_VISIBILITY_OPTIONS, LOCATION_VISIBILITY_OPTIONS } from "./EventForm";
+import { Eye, MapPin } from "lucide-react";
 import { RefundPolicyEditModal } from "./RefundPolicyEditModal";
 import { eventHasPaidTier } from "../lib/paidEvent";
 
@@ -36,6 +39,7 @@ import { eventHasPaidTier } from "../lib/paidEvent";
  * export keeps its name and props so the apps that mount it need no change.
  *
  *   Who can find it   Visibility, Access
+ *   Privacy           Guest list, Location
  *   Where people go   Landing page, After checkout
  *   How you sell      Approval, Refund policy
  *
@@ -63,6 +67,8 @@ type ModalKey =
     | "after-checkout"
     | "approval"
     | "refund-policy"
+    | "privacy-guests"
+    | "privacy-location"
     | null;
 
 interface Props {
@@ -134,6 +140,8 @@ export function SettingsDrawer({
     const tView = useEventT("eventsUi.manageUi.viewabilityEditModal");
     const tAccess = useEventT("eventsUi.manageUi.accessibilityEditModal");
     const tApproval = useEventT("eventsUi.manageUi.approvalEditModal");
+    const tPrivacy = useEventT("eventsUi.manageUi.privacyEditModal");
+    const tForm = useEventT("eventsUi.manageUi.eventForm");
     const { apiBaseUrl } = useEventManagementConfig();
     const [modal, setModal] = useState<ModalKey>(null);
 
@@ -239,6 +247,45 @@ export function SettingsDrawer({
         ? (owningName ? copy.appliesOn(owningName) : undefined)
         : copy.memberHelper(listedIn);
 
+    /*
+     * ── Privacy: guest list and location ────────────────────────────
+     *
+     * Asked at creation until 16 Dec 2026, now set here. Never locked: it is
+     * the host's own choice about their event, like Approval. An online-only
+     * event has no physical address to hide, so its Location row is greyed out
+     * with the reason instead of offering a choice that changes nothing.
+     */
+    const guestOption = ATTENDEE_VISIBILITY_OPTIONS.find((o) => o.value === (event?.attendeeVisibility || "PUBLIC"));
+    const locationOption = LOCATION_VISIBILITY_OPTIONS.find((o) => o.value === (event?.locationVisibility || "PUBLIC"));
+    const hasAddress = !!(typeof event?.physicalLocation === "string" && event.physicalLocation.trim())
+        || (Array.isArray(event?.locations) && event.locations.length > 0);
+    const privacyRows: SettingsRow[] = [
+        {
+            kind: "action",
+            id: "privacy-guests",
+            icon: <Eye size={18} strokeWidth={1.6} />,
+            label: tPrivacy("guestListRow"),
+            value: guestOption ? tForm(guestOption.labelKey) : "",
+            onClick: () => setModal("privacy-guests"),
+        },
+        hasAddress
+            ? {
+                kind: "action",
+                id: "privacy-location",
+                icon: <MapPin size={18} strokeWidth={1.6} />,
+                label: tPrivacy("locationRow"),
+                value: locationOption ? tForm(locationOption.labelKey) : "",
+                onClick: () => setModal("privacy-location"),
+            }
+            : {
+                kind: "disabled",
+                id: "privacy-location",
+                icon: <MapPin size={18} strokeWidth={1.6} />,
+                label: tPrivacy("locationRow"),
+                value: tPrivacy("noAddress"),
+            },
+    ];
+
     const afterCheckoutValue =
         event?.afterCheckoutMode === "MEMBERSHIP_UPSELL" ? copy.values.membershipUpsell
             : event?.afterCheckoutMode === "EXTERNAL" ? copy.values.sendToPage
@@ -306,6 +353,7 @@ export function SettingsDrawer({
             lockedNote: locked ? copy.lockedNote : undefined,
             rows: findRows,
         },
+        { id: "privacy", title: tPrivacy("groupTitle"), helper: tPrivacy("groupHelper"), rows: privacyRows },
         { id: "go", title: copy.groups.go, rows: goRows },
         { id: "sell", title: copy.groups.sell, rows: sellRows },
     ];
@@ -400,6 +448,16 @@ export function SettingsDrawer({
                         onSave={(patch) => saveMemberAccess(patch, "buy")}
                     />
                 </>
+            )}
+            {isOpen && (modal === "privacy-guests" || modal === "privacy-location") && (
+                <PrivacyEditModal
+                    event={event}
+                    communityTag={communityTag}
+                    axis={(modal === "privacy-guests" ? "guests" : "location") satisfies PrivacyAxis}
+                    onClose={closeModal}
+                    onSaved={modalSaved}
+                    showToast={showToast}
+                />
             )}
             {editable && modal === "distribution" && (
                 <DistributionEditModal

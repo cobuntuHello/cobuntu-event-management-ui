@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
-import { renderWithConfig } from "./test-utils";
+import { renderWithConfig, mockFetch } from "./test-utils";
 import { EventForm } from "../components/EventForm";
 import { LISTING_NAME_MAX, listingNameTooLong } from "../lib/listingNameLimit";
 
@@ -21,7 +21,7 @@ import { LISTING_NAME_MAX, listingNameTooLong } from "../lib/listingNameLimit";
 
 const base = { communityTag: "c-1" };
 
-const nameInput = () => screen.getByPlaceholderText("Event Name") as HTMLInputElement;
+const nameInput = () => screen.getByPlaceholderText("Give your event a name") as HTMLInputElement;
 
 /** The real caption that prompted the cap, trimmed. */
 const CAPTION =
@@ -83,5 +83,49 @@ describe("listingNameTooLong", () => {
   it("measures the trimmed name, so trailing spaces cannot fail a valid title", () => {
     expect(listingNameTooLong("x".repeat(LISTING_NAME_MAX) + "   ")).toBe(false);
     expect(listingNameTooLong("x".repeat(LISTING_NAME_MAX + 1))).toBe(true);
+  });
+});
+
+/*
+ * The wizard's details step (clean look, 16 Dec 2026): the name was the field
+ * people skipped, because it read as a pale heading. It now has a label, a
+ * visible box, a Required tag, a helper line, takes the cursor on load, and
+ * shows a red line when Next is pressed without one. Elsewhere (the manage
+ * drawer, page="all") the field is unchanged.
+ */
+describe("the wizard's name field", () => {
+  beforeEach(() => { mockFetch([{ url: /\/stripe\/connected/, body: { connected: false } }]); });
+
+  it("is labelled, marked Required, explained, and focused on load", () => {
+    renderWithConfig(<EventForm communityTag="c-1" page="details" />);
+    const input = screen.getByLabelText("Event name") as HTMLInputElement;
+    expect(input).toBe(nameInput());
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute("aria-required", "true");
+    expect(screen.getByText("Required")).toBeInTheDocument();
+    expect(screen.getByText("This is the first thing people see on the calendar.")).toBeInTheDocument();
+  });
+
+  it("does not steal focus when the event already has a name", () => {
+    renderWithConfig(<EventForm communityTag="c-1" page="details" initialData={{ name: "Long Table Dinner" } as any} />);
+    expect(nameInput()).not.toHaveFocus();
+  });
+
+  it("shows the red line, and marks the field invalid, once errors are on and the name is empty", () => {
+    renderWithConfig(<EventForm communityTag="c-1" page="details" showErrors />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a name to continue");
+    expect(nameInput()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("This is the first thing people see on the calendar.")).toBeNull();
+  });
+
+  it("goes back to the helper line as soon as there is a name", () => {
+    renderWithConfig(<EventForm communityTag="c-1" page="details" showErrors initialData={{ name: "Dinner" } as any} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves the manage form's own name field as it was (no label, no Required tag)", () => {
+    renderWithConfig(<EventForm communityTag="c-1" />);
+    expect(screen.queryByLabelText("Event name")).toBeNull();
+    expect(screen.queryByText("Required")).toBeNull();
   });
 });

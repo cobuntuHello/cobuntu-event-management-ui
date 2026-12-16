@@ -16,7 +16,7 @@ import {
   CreatedStep, LiveStep, WaitingStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
   useSharedT,
 } from "@cobuntu/management-ui-shared";
-import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
+import { Calendar, Check, History, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { EventManagementConfigProvider, useEventManagementConfig } from "../config";
 import { platformClient } from "../client/eventManageClient";
@@ -36,6 +36,7 @@ import { OwnershipToggle } from "./OwnershipToggle";
 import { FirstTimeCreatorModal } from "./FirstTimeCreatorModal";
 import { FormErrorBanner, FormNoticeBanner } from "./banners";
 import { Breadcrumb, HowItWorksButton } from "./chrome";
+import { CLEAN_LOOK_CSS } from "./cleanLook";
 import { THEME_ADAPTER_CSS, THEMED_PORTAL_CSS, THEMED_ROOT_CSS } from "./theme";
 import type {
   EventCreateWizardProps,
@@ -125,6 +126,12 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
   // stylesheet and a host theme reach them. The app keeps document.body.
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const themed = !!theme;
+  // The app mounts its windows on <body>, outside this root, so the clean look
+  // is also switched on there for as long as the wizard is mounted.
+  useEffect(() => {
+    document.body.classList.add("cw2-clean");
+    return () => document.body.classList.remove("cw2-clean");
+  }, []);
 
   const body = ready ? (
     <WizardInner
@@ -139,7 +146,8 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
   ) : null;
 
   return (
-    <div className={themed ? "cbt-event-wizard cbt-event-wizard--themed" : "cbt-event-wizard"} style={themeVars(theme)}>
+    <div className={(themed ? "cbt-event-wizard cbt-event-wizard--themed" : "cbt-event-wizard") + " cw2-clean"} style={themeVars(theme)}>
+      <style dangerouslySetInnerHTML={{ __html: CLEAN_LOOK_CSS }} />
       {themed && <style dangerouslySetInnerHTML={{ __html: THEMED_ROOT_CSS + THEMED_PORTAL_CSS }} />}
       <WizardCopyProvider copy={copy}>
         <WizardNavProvider value={nav}>
@@ -719,6 +727,9 @@ function WizardInner({
         },
       };
 
+  /** Can the account that would be paid take charges: the host's own (personal) or the community's. */
+  const stripeOwnerReady = stripeStatusOverride.connected;
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -904,6 +915,13 @@ function WizardInner({
          * needs the banner.
          */
         if (formDataRef.current?.name?.trim()) setError(v);
+        else if (typeof document !== "undefined") {
+          // The skipped field: bring it into view and put the cursor in it, so the
+          // red line under it is what the host is looking at.
+          const field = document.getElementById("ev-name");
+          field?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+          field?.focus();
+        }
         return;
       }
     }
@@ -1218,15 +1236,19 @@ function WizardInner({
       };
     }
     const createsHere = createStepOf(activeSteps as unknown as CreateStepV2[]) === at;
+    // Paid tickets or donations, and the account that would be paid is not connected:
+    // the create button waits. Free tickets never do. (Option A, 16 Dec 2026: a host can
+    // still set the price and save the draft; the create is what waits.)
+    const stripeBlocksCreate = createsHere && paidIntent && !stripeOwnerReady && !stripeReadiness.loading;
     const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
     const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
     return {
-      note: t(at === "access" ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
+      note: t(stripeBlocksCreate ? "v2NoteNeedStripe" : createsHere ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
       left: hasBack
         ? <WizardButton onClick={goBack} disabled={creating}>{t("back")}</WizardButton>
         : <WizardButton onClick={cancel} disabled={creating}>{t("cancel")}</WizardButton>,
       right: createsHere
-        ? <WizardButton primary onClick={() => handleSubmit(v2CreateAction)} disabled={creating}>{creating ? t("creating") : t("v2CreateEvent")}</WizardButton>
+        ? <WizardButton primary onClick={() => handleSubmit(v2CreateAction)} disabled={creating || stripeBlocksCreate}>{creating ? t("creating") : t("v2CreateEvent")}</WizardButton>
         : <WizardButton primary onClick={goNext} disabled={creating || pickPending}>{t("next")}</WizardButton>,
     };
   }
@@ -1329,7 +1351,7 @@ function WizardInner({
         only for a personal event. A community-owned event pays out to the
         community instead; see the banner below.
       */}
-      {(stripeMissing || (effectiveOwnership === "personal" && paidIntent && !stripeReadiness.loading && !stripeReadiness.ready)) && (
+      {(stripeMissing || (!v2 && effectiveOwnership === "personal" && paidIntent && !stripeReadiness.loading && !stripeReadiness.ready)) && (
         <FormNoticeBanner
           className="mb-6"
           title={t("connectStripeTitle")}
@@ -1411,7 +1433,7 @@ function WizardInner({
                 /* Re-mounted when the draft lands: the form seeds from initialData once. */
                 key={draftRow?.id ?? "fresh"}
                 page={v2
-                  ? (V2_FORM.has(at) ? (at as "details" | "tickets" | "access") : "details")
+                  ? (V2_FORM.has(at) ? (at as "details" | "tickets") : "details")
                   : step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
                 // v1 host-app options (TEJÁ); v2 draws its own tickets step.
                 {...(!v2 ? { eventWideRows, inlineTierPrice, presetPrices, quickTiers } : {})}
@@ -1727,7 +1749,10 @@ function v2StepFromStored(stored: string | null): string {
   switch (stored) {
     case "ownership": return "ownership";
     case "commerce": case "members": case "tickets": return "tickets";
-    case "settings": case "access": case "listing": return "access";
+    // Events have no access step any more (16 Dec 2026): a draft left there reopens
+    // on tickets, the last form step. Guest list and location visibility are set
+    // from the event's Settings drawer in Manage.
+    case "settings": case "access": case "listing": return "tickets";
     default: return "details";
   }
 }
@@ -1741,12 +1766,12 @@ function v2Short(step: string): string {
 }
 const V2_SUB: Record<string, string> = { resume: "stepResumeSubtitle", details: "v2DetailsSub", tickets: "v2TicketsSub", access: "v2AccessSub" };
 /** Steps that get the tilted-badge title (the after-create steps have their own hero). */
-const V2_TITLED = new Set(["resume", "ownership", "details", "tickets", "access", "package"]);
+const V2_TITLED = new Set(["resume", "ownership", "details", "tickets", "package"]);
 /** Steps that show the event form. */
-const V2_FORM = new Set(["details", "tickets", "access"]);
+const V2_FORM = new Set(["details", "tickets"]);
 
 function v2Icon(step: string, size = 16) {
-  const Icon = step === "resume" ? History : step === "ownership" ? Users : step === "tickets" ? Ticket : step === "access" ? Lock
+  const Icon = step === "resume" ? History : step === "ownership" ? Users : step === "tickets" ? Ticket
     : step === "package" ? Store : step === "sent" ? Send : step === "created" || step === "live" ? Check : Calendar;
   return <Icon size={size} strokeWidth={2.2} />;
 }

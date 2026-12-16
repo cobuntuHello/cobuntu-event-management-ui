@@ -64,7 +64,7 @@ describe("form area with a host translator", () => {
 describe("form area without a host translator", () => {
   it("EventForm renders the English it always did", async () => {
     renderWithConfig(<EventForm communityTag="c-1" page="listing" />);
-    expect(await screen.findByPlaceholderText("Event Name")).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText("Give your event a name")).toBeInTheDocument();
     // The photos: the shared MediaManager's wide drop area.
     expect(screen.getByText("Add photos")).toBeInTheDocument();
     expect(screen.getByText("Let's start with the basics")).toBeInTheDocument();

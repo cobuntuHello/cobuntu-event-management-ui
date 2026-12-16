@@ -264,6 +264,15 @@ export const OVERVIEW_MESSAGES_EN = {
         nowNeedApproval: "Registrations now need approval",
         nowInstant: "Registrations are now instant",
       },
+      privacyEditModal: {
+        groupTitle: "Privacy",
+        groupHelper: "Applies to the event page and anywhere the community shows this event. You and the community's team always see everything.",
+        guestListRow: "Guest list",
+        locationRow: "Location",
+        noAddress: "No physical address",
+        guestListUpdated: "Guest list visibility updated",
+        locationUpdated: "Location visibility updated",
+      },
       afterCheckoutEditModal: {
         urlInvalidToast: "Post-checkout URL must be a valid https:// URL",
         chooseTierToast: "Choose a membership tier to promote",

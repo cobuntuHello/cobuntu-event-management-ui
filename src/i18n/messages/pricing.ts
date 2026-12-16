@@ -462,7 +462,8 @@ export const PRICING_MESSAGES_EN = {
         "stepSubtitle_form": "Attach a form buyers complete when they register."
       },
       "donationsAdapter": {
-        "tierNoun": "ticket tier"
+        "tierNoun": "ticket tier",
+        "rowTitle": "Ask for donations"
       },
       "pricingView": {
         "failedToSaveDonations": "Failed to save donation settings",

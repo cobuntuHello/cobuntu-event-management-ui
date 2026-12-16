@@ -1,0 +1,110 @@
+/**
+ * The event creation wizard's clean look (T-527, 16 Dec 2026).
+ *
+ * The wizard's chrome comes from management-ui-shared's `cw2` set: thick
+ * bottom borders, hover bounce, a tilted badge with twinkling stars, a fat
+ * progress bar with a riding knob, a brand-tinted wash. Products and courses
+ * still use it as it is. This overrides it for EVENTS ONLY, from here, so the
+ * shared package does not change under them: every rule is scoped to
+ * `.cw2-clean`, which the event wizard puts on its own root AND on `<body>`
+ * while it is mounted (the app mounts windows on `<body>`, outside the root).
+ *
+ * ── The rules it follows ────────────────────────────────────────────────────
+ *
+ *  - Depth, not colour. Cards, rows and windows lift off the page with a soft
+ *    layered shadow and an inner top highlight. Every shade is a grey or ink,
+ *    never the community's brand colour: the wizard is white label, so nothing
+ *    here may depend on, or fight, a brand.
+ *  - The page is white. The warm wash and the drifting aura are gone.
+ *  - Nothing bounces, tilts or twinkles. The step still moves to the next with
+ *    a short, plain fade.
+ *  - A picked choice is shown by a thicker ink border and a check, not a colour.
+ *
+ * `!important` is used on purpose: the shared rules are written with the same
+ * or higher specificity and some set inline styles. Scoping to `.cw2-clean`
+ * keeps the blast radius to this wizard.
+ */
+const INK = "var(--text-color,#18181b)";
+const RAISED = "0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(24,24,27,.07),0 6px 14px -6px rgba(24,24,27,.14)";
+const RAISED_HOVER = "0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(24,24,27,.09),0 10px 20px -8px rgba(24,24,27,.20)";
+const SURFACE = "linear-gradient(180deg,#fff 0%,#fafafa 100%)";
+const HAIR = "1px solid rgba(24,24,27,.10)";
+
+export const CLEAN_LOOK_CSS = `
+.cw2-clean{--primary-btn-bg:#18181b;--brand-contrast:#fff;--cw2-accent:${INK};--cw2-edge:${INK};--cw2-wash:#fafafa;--cw2-line:rgba(24,24,27,.10)}
+
+/* Page: white, no wash, no drifting aura */
+.cw2-clean .cw2-shell{background:#fff!important}
+.cw2-clean .cw2-shell::before{display:none!important}
+
+/* Rows, cards and picks: hairline + raised, never a thick bottom edge or a bounce */
+.cw2-clean .cw2 .cw2-row,.cw2-clean .cw2 .cw2-card,.cw2-clean .cw2 .cw2-pick,.cw2-clean .cw2 .cw2-don .group{
+  background:${SURFACE}!important;border:${HAIR}!important;border-bottom-width:1px!important;border-radius:14px!important;
+  box-shadow:${RAISED}!important;transform:none!important;transition:box-shadow .15s ease,border-color .15s ease!important}
+.cw2-clean .cw2 .cw2-row:hover,.cw2-clean .cw2 .cw2-card[data-interactive]:hover,.cw2-clean .cw2 .cw2-pick:hover:not(:disabled),.cw2-clean .cw2 .cw2-don .group:hover{
+  border-color:rgba(24,24,27,.22)!important;box-shadow:${RAISED_HOVER}!important;transform:none!important}
+.cw2-clean .cw2 .cw2-row:active{transform:none!important;box-shadow:0 1px 2px rgba(24,24,27,.10) inset!important}
+.cw2-clean .cw2 .cw2-pick[aria-checked=true],.cw2-clean .cw2 .cw2-pick[aria-pressed=true]{border:2px solid ${INK}!important;background:#fff!important}
+.cw2-clean .cw2 .cw2-row .cw2-t b{font-weight:600}
+
+/* Existing form rows (EventForm's own cards) get the same lift */
+.cw2-clean .cw2-form .rounded-2xl.bg-zinc-50{background:${SURFACE}!important;border:${HAIR}!important;box-shadow:${RAISED}!important}
+.cw2-clean .cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-clean .cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:rgba(24,24,27,.22)!important;box-shadow:${RAISED_HOVER}!important}
+
+/* Icon wells: embossed neutral discs, no tint, no wobble */
+.cw2-clean .cw2 .cw2-bub,.cw2-clean .cw2 .cw2-pick .cw2-bub,.cw2-clean .cw2 .cw2-don .group>div:first-child{
+  background:linear-gradient(180deg,#fff,#f1f1f2)!important;color:#52525b!important;border-radius:999px!important;
+  box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.10)!important;transform:none!important}
+.cw2-clean .cw2 .cw2-row:hover .cw2-bub,.cw2-clean .cw2 .cw2-pick:hover .cw2-bub{transform:none!important}
+.cw2-clean .cw2-form .emui-ib-ico,.cw2-clean .cw2-form .emui-tip-ico{box-shadow:0 0 0 1px rgba(24,24,27,.06)!important}
+
+/* No "New" badges anywhere */
+.cw2-clean .cw2 .cw2-new{display:none!important}
+
+/* Toggle: ink when on, a plain knob with a small shadow, a short slide */
+.cw2-clean .cw2 .cw2-tog{background:#d4d4d8!important;box-shadow:0 1px 2px rgba(24,24,27,.12) inset}
+.cw2-clean .cw2 .cw2-tog::after{box-shadow:0 1px 2px rgba(24,24,27,.28);transition:left .18s ease!important}
+.cw2-clean .cw2 .cw2-tog[data-on=true],.cw2-clean .cw2 .cw2-row[role=switch]>.cw2-tog[data-on=true]{background:#18181b!important}
+
+/* Add ticket: a quiet dashed box */
+.cw2-clean .cw2 .cw2-add{border:1px dashed rgba(24,24,27,.22)!important;border-radius:14px!important;background:rgba(255,255,255,.7)!important;color:#3f3f46!important}
+.cw2-clean .cw2 .cw2-add:hover{border-color:rgba(24,24,27,.4)!important;background:#fff!important;color:#18181b!important}
+
+/* Step title: no tilted badge, no stars */
+.cw2-clean .cw2 .cw2-badge{background:linear-gradient(180deg,#fff,#f1f1f2)!important;color:#27272a!important;border-radius:14px!important;transform:none!important;animation:none!important;
+  box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 2px 6px rgba(24,24,27,.10)!important}
+.cw2-clean .cw2 .cw2-badge .cw2-twinkle{display:none!important}
+.cw2-clean .cw2 h2{font-weight:600}
+
+/* Progress: a thin track, an ink fill, no riding knob, no shine */
+.cw2-clean .cw2 [role=progressbar]{height:6px!important;background:rgba(24,24,27,.08)!important;box-shadow:none!important;margin-top:12px!important}
+.cw2-clean .cw2 [role=progressbar]>div{background:#18181b!important;transition:width .3s ease!important;animation:none!important}
+.cw2-clean .cw2 [role=progressbar]>div>span{display:none!important}
+.cw2-clean .cw2 [role=progressbar]>span[aria-hidden]{display:none!important}
+.cw2-clean .cw2 .cw2-shine::after{display:none!important}
+.cw2-clean .cw2 [role=progressbar]+*{margin-top:0}
+
+/* Motion: a short plain fade between steps, nothing springs */
+.cw2-clean .cw2-stage.cw2-go>*,.cw2-clean .cw2-stage.cw2-go .cw2-rows>*{animation:cw2-clean-fade .22s ease both!important;animation-delay:0s!important}
+@keyframes cw2-clean-fade{from{opacity:0}to{opacity:1}}
+
+/* Windows: a calm raised sheet */
+.cw2-clean .cw2-window{border-radius:16px!important;box-shadow:0 0 0 1px rgba(24,24,27,.06),0 24px 60px -12px rgba(24,24,27,.30)!important;padding:24px!important}
+.cw2-clean .cw2-window [data-slot=dialog-footer],.cw2-clean .cw2-window footer{margin:20px -24px -24px!important;padding:16px 24px!important;border-radius:0 0 16px 16px!important}
+.cw2-clean .cw2-window h2{font-size:20px!important;font-weight:600!important}
+.cw2-clean .cw2-shell input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]),.cw2-clean .cw2-shell textarea,.cw2-clean .cw2-shell select,
+.cw2-clean .cw2-window input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]),.cw2-clean .cw2-window textarea,.cw2-clean .cw2-window select{
+  border:1px solid rgba(24,24,27,.16)!important;border-radius:10px!important}
+.cw2-clean .cw2-shell input:focus,.cw2-clean .cw2-shell textarea:focus,.cw2-clean .cw2-shell select:focus,.cw2-clean .cw2-window input:focus,.cw2-clean .cw2-window textarea:focus,.cw2-clean .cw2-window select:focus{
+  border-color:#18181b!important;box-shadow:0 0 0 3px rgba(24,24,27,.08)!important}
+.cw2-clean .cw2-shell .rounded-xl.border,.cw2-clean .cw2-shell .rounded-2xl.border,.cw2-clean .cw2-window .rounded-xl.border,.cw2-clean .cw2-window .rounded-2xl.border,
+.cw2-clean .cw2-shell .rounded-2xl.bg-zinc-50,.cw2-clean .cw2-shell .rounded-xl.bg-zinc-50{border:${HAIR}!important;border-bottom-width:1px!important;border-radius:14px!important;box-shadow:${RAISED}!important}
+.cw2-clean .cw2-window .flex.flex-wrap>button:not([data-slot]),.cw2-clean .cw2-shell .flex.flex-wrap>button.border{border:${HAIR}!important;border-bottom-width:1px!important;box-shadow:${RAISED}!important;transform:none!important}
+.cw2-clean .cw2-window .flex.flex-wrap>button[aria-pressed=true],.cw2-clean .cw2-window .flex.flex-wrap>button[aria-checked=true],.cw2-clean .cw2-window .flex.flex-wrap>button[data-state=on]{border:2px solid #18181b!important;background:#fff!important}
+.cw2-clean .cw2-window label.uppercase,.cw2-clean .cw2-shell label.uppercase{color:#52525b!important}
+
+/* Buttons: the secondary is a lifted white button, the primary is ink with a soft top highlight */
+.cw2-clean button[type=button].cursor-pointer.font-semibold{box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 2px 4px rgba(24,24,27,.22),0 8px 16px -8px rgba(24,24,27,.4)}
+
+@media (prefers-reduced-motion:reduce){.cw2-clean *,.cw2-clean *::before,.cw2-clean *::after{animation:none!important;transition:none!important}}
+`;

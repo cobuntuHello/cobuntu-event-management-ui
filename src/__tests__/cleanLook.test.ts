@@ -1,0 +1,31 @@
+import { describe, it, expect } from "vitest";
+import { CLEAN_LOOK_CSS } from "../create-wizard/cleanLook";
+
+/*
+ * The event wizard's clean look is a stylesheet, so what is worth pinning is
+ * what it must never contain: a brand colour (the wizard is white label), and
+ * anything that moves like the old playful chrome. The positive rules are
+ * covered by looking at it, not by matching strings.
+ */
+describe("event wizard clean look", () => {
+  it("scopes every rule to .cw2-clean so products and courses keep their chrome", () => {
+    const css = CLEAN_LOOK_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const preludes = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
+    // @media / @keyframes preludes and the keyframe steps inside them are not rules of their own.
+    const rules = preludes.filter((p) => !p.startsWith("@") && !/^(from|to|\d+%)$/.test(p));
+    expect(rules.length).toBeGreaterThan(20);
+    expect(rules.filter((p) => !p.split(",").every((sel) => sel.trim().startsWith(".cw2-clean")))).toEqual([]);
+  });
+
+  it("never reads the community's brand colour: depth is neutral greys and ink only", () => {
+    expect(CLEAN_LOOK_CSS).not.toContain("--brand-color");
+    expect(CLEAN_LOOK_CSS).not.toContain("--cw2-accent:var(--brand");
+    expect(CLEAN_LOOK_CSS).not.toMatch(/#cc8450|#ce8147|#2563eb/i);
+  });
+
+  it("stops the playful motion: no bounce, tilt or twinkle", () => {
+    expect(CLEAN_LOOK_CSS).not.toMatch(/cubic-bezier\(\.3,1\.[0-9]/);
+    expect(CLEAN_LOOK_CSS).not.toMatch(/rotate\(-?[1-9]/);
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-new{display:none!important}");
+  });
+});
