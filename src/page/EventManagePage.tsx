@@ -16,6 +16,7 @@ import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { IntegrationsTab } from "../integrations/IntegrationsTab";
 import { getEventManagementConfig } from "../config";
+import { PartnerSharedRoutes } from "../client/PartnerSharedRoutes";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
 import { ManageAccessGrid } from "@cobuntu/management-ui-shared";
 import { eventManageAccess, eventManageState } from "./manageAccess";
@@ -508,6 +509,8 @@ export function EventManagePage({
      * ended event with no paid sales can be removed, and the backend refuses
      * one that had them.
      */
+    // On a partner site, the shared pickers and editor call the contract (client/PartnerSharedRoutes).
+    <PartnerSharedRoutes communityTag={communityTag} eventId={event?.id ?? eventId}>
     <ManageAccessProvider
       canEdit={effectiveCanEdit}
       capabilities={Array.isArray(event?.viewerCapabilities) ? event.viewerCapabilities : null}
@@ -581,6 +584,7 @@ export function EventManagePage({
         )}
       </div>
     </ManageAccessProvider>
+    </PartnerSharedRoutes>
   );
 }
 
