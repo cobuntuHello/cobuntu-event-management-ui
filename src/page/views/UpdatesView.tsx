@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Megaphone, Mail, MessageCircle, X, Send, ChevronLeft, ChevronRight } from "lucide-react";
-import { getEventManagementConfig, useEventManagementConfig } from "../../config";
+import { getEventManagementConfig, useEventManagementConfig, useEventManageClient } from "../../config";
 import { EmptyState, useScrollLock } from "@cobuntu/management-ui-shared";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { useCan } from "../../lib/manageAccess";
@@ -73,6 +73,7 @@ interface Props {
 }
 
 export function UpdatesView({ communityTag, eventId, showToast }: Props) {
+  const client = useEventManageClient();
   const { UserAvatar: ConfigAvatar } = useEventManagementConfig();
   const UserAvatar = ConfigAvatar ?? UserAvatarFallback;
   const t = useEventT("eventsUi.manageUi.updatesView");
@@ -94,7 +95,7 @@ export function UpdatesView({ communityTag, eventId, showToast }: Props) {
 
   async function loadBroadcasts() {
     try {
-      const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/broadcasts`, { headers: authHeaders() });
+      const res = await client.fetch("broadcasts.list", { communityTag, eventId }, { headers: authHeaders() });
       if (res.ok) setBroadcasts(await res.json()); else setBroadcasts([]);
     } catch { setBroadcasts([]); }
     setLoading(false);
@@ -104,7 +105,7 @@ export function UpdatesView({ communityTag, eventId, showToast }: Props) {
 
   async function loadDetail(id: string) {
     try {
-      const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/broadcasts/${id}`, { headers: authHeaders() });
+      const res = await client.fetch("broadcasts.read", { communityTag, eventId, broadcastId: id }, { headers: authHeaders() });
       if (res.ok) setDetail(await res.json());
       else showToast(t("failedToLoadDetails"));
     } catch { showToast(t("failedToLoadDetails")); }
@@ -184,6 +185,7 @@ export function UpdatesView({ communityTag, eventId, showToast }: Props) {
 function ComposeUpdate({ communityTag, eventId, onClose, onSent, showToast }: {
   communityTag: string; eventId: string; onClose: () => void; onSent: () => void; showToast: (m: string) => void;
 }) {
+  const client = useEventManageClient();
   const t = useEventT("eventsUi.manageUi.updatesView");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
   // T-450: the page behind does not scroll while this is open (iOS included).
@@ -196,7 +198,7 @@ function ComposeUpdate({ communityTag, eventId, onClose, onSent, showToast }: {
     if (!subject.trim() || !body.trim()) { showToast(t("required")); return; }
     setSending(true);
     try {
-      const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/broadcasts`, {
+      const res = await client.fetch("broadcasts.send", { communityTag, eventId }, {
         method: "POST", headers: jsonHeaders(),
         body: JSON.stringify({ subject: subject.trim(), body: body.trim() }),
       });

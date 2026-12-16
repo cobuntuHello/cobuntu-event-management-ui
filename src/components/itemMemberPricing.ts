@@ -21,6 +21,7 @@ import { getSymbol, toDisplay, toSmallestUnit, tierMemberPricingSource } from ".
 import { getEventT, type NamespacedT } from "../create-wizard/i18n";
 import type { MemberPricingSource } from "./PriceEditModal/types";
 
+import type { EventManageClient } from "../client/eventManageClient";
 export type { MemberPricingSource };
 export { applyMemberPrice, percentOffValue };
 export { tierMemberPricingSource };
@@ -480,24 +481,16 @@ export function itemPricesEqual(a: ItemMemberPrice[], b: ItemMemberPrice[]): boo
 // ─── Network ──────────────────────────────────────────────────────────────
 
 export interface ItemPricingEndpoint {
-  apiBaseUrl: string;
+  /** The manage pages' API client (the app's routes, or a partner's contract). */
+  client: EventManageClient;
   communityTag: string;
   /** The event's id (not its slug: the item routes resolve ids). */
   eventId: string;
-  /** JSON headers (Content-Type + auth). */
-  headers: () => Record<string, string>;
-  /** Defaults to the global fetch; tests pass their own. */
-  fetchImpl?: typeof fetch;
-}
-
-function itemBase(e: ItemPricingEndpoint): string {
-  return `${e.apiBaseUrl}/api/communities/${encodeURIComponent(e.communityTag)}/events/${encodeURIComponent(e.eventId)}/member-pricing`;
 }
 
 /** The event's saved rows, as { id, segmentId, mode, value }. */
 export async function loadItemMemberPricing(e: ItemPricingEndpoint): Promise<ItemMemberPrice[]> {
-  const f = e.fetchImpl ?? fetch;
-  const res = await f(itemBase(e), { headers: e.headers() });
+  const res = await e.client.fetch("event.memberPricing", { communityTag: e.communityTag, eventId: e.eventId });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.error || `Failed to load member prices (${res.status})`);
@@ -526,13 +519,11 @@ export async function saveItemMemberPricing(
   before: ItemMemberPrice[],
   after: ItemMemberPrice[],
 ): Promise<{ sentForReview: boolean }> {
-  const f = e.fetchImpl ?? fetch;
   const { upserts, deletes } = planItemPriceWrites(before, after);
+  const at = { communityTag: e.communityTag, eventId: e.eventId };
   let sentForReview = false;
   for (const r of upserts) {
-    const res = await f(itemBase(e), {
-      method: "POST",
-      headers: e.headers(),
+    const res = await e.client.fetch("event.addMemberPricing", at, {
       body: JSON.stringify({ segmentId: r.segmentId, mode: r.mode, value: r.value ?? 0 }),
     });
     const body = await res.json().catch(() => ({}));
@@ -540,7 +531,7 @@ export async function saveItemMemberPricing(
     if (body?.sentForReview) sentForReview = true;
   }
   for (const id of deletes) {
-    const res = await f(`${itemBase(e)}/${encodeURIComponent(id)}`, { method: "DELETE", headers: e.headers() });
+    const res = await e.client.fetch("event.deleteMemberPricing", { ...at, pricingId: id });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body?.error || `Failed to remove a member price (${res.status})`);
     if (body?.sentForReview) sentForReview = true;
@@ -550,15 +541,13 @@ export async function saveItemMemberPricing(
 
 /** PUT /tiers/:tierId/member-pricing-source. */
 export async function saveTierMemberPricingSource(
-  e: Omit<ItemPricingEndpoint, "eventId">,
+  e: ItemPricingEndpoint,
   tierId: string,
   source: MemberPricingSource,
 ): Promise<{ sentForReview: boolean }> {
-  const f = e.fetchImpl ?? fetch;
-  const res = await f(
-    `${e.apiBaseUrl}/api/communities/${encodeURIComponent(e.communityTag)}/tiers/${encodeURIComponent(tierId)}/member-pricing-source`,
-    { method: "PUT", headers: e.headers(), body: JSON.stringify({ source }) },
-  );
+  const res = await e.client.fetch("tier.setMemberPricingSource", { communityTag: e.communityTag, eventId: e.eventId, tierId }, {
+    body: JSON.stringify({ source }),
+  });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body?.error || `Failed to save where member prices come from (${res.status})`);
   return { sentForReview: !!body?.sentForReview };

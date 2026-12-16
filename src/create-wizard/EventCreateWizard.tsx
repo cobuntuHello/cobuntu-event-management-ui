@@ -19,6 +19,7 @@ import {
 import { Calendar, Check, History, Lock, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { EventManagementConfigProvider, useEventManagementConfig } from "../config";
+import { platformClient } from "../client/eventManageClient";
 import { saveItemMemberPricing, type ItemMemberPrice } from "../components/itemMemberPricing";
 import { forgetStripeStatus } from "../components/stripe-status";
 import { draftTiersToCreatePayload, donationDraftToPayload } from "../components/PriceEditModal/helpers";
@@ -252,7 +253,8 @@ function WizardInner({
         await transport.saveItemMemberPricing(pending.eventId, pending.rows);
       } else {
         await saveItemMemberPricing(
-          { apiBaseUrl, communityTag, eventId: pending.eventId, headers: () => ({ "Content-Type": "application/json", ...authHeaders() }) },
+          // The wizard always creates on Cobuntu itself, so it uses the platform routes.
+          { client: platformClient({ apiBaseUrl, authHeaders }), communityTag, eventId: pending.eventId },
           [],
           pending.rows,
         );

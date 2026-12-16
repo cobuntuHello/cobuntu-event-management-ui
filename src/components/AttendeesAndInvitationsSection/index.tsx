@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import {
   EmptyState as SharedEmptyState,
@@ -115,6 +115,7 @@ type Tab = "approved" | "pending" | "rejected" | "cancelled" | "refunded" | "inv
 const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", BRL: "R$" };
 
 export function AttendeesAndInvitationsSection({ event, communityTag, isPublished, isPast, refreshKey = 0, onInviteClick, onAddClick, onGiftClick, eventIdOrSlug, belowRevenueSlot, canPromoteAttendeeToHost, onPromoteAttendeeFromDrawer, onCheckInClick, onCheckInChanged }: Props) {
+  const client = useEventManageClient();
   const config = useEventManagementConfig();
   const tx = useEventT("eventsUi.manageUi.attendeesSection");
   const td = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
@@ -260,7 +261,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     let gone = false;
     (async () => {
       try {
-        const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/integrations/attendee-sources`, { headers: authHeaders() });
+        const res = await client.fetch("guests.sources", { communityTag, eventId: event.id }, { headers: authHeaders() });
         if (!res?.ok) return;
         const data = await res.json();
         if (!gone && Array.isArray(data?.sources)) setFromLuma(new Map(data.sources.map((x: any) => [x.attendanceId, x])));
@@ -332,8 +333,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         // via `users` relation on event_invitations, so we have
         // everything needed client-side. Saves one round-trip per
         // mount.
-        const invRes = await fetch(
-          `${API}/api/communities/${communityTag}/events/${lookupId}/invitations`,
+        const invRes = await client.fetch("invitations.list", { communityTag, eventId: lookupId },
           { headers: authHeaders() },
         );
         if (cancelled) return;
@@ -357,10 +357,10 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       try {
         const fetches: Promise<Response>[] = [];
         if (requiresApproval) {
-          fetches.push(fetch(`${API}/api/communities/${communityTag}/events/${event.id}/pending-attendees`, { headers: authHeaders() }));
+          fetches.push(client.fetch("guests.pending", { communityTag, eventId: event.id }, { headers: authHeaders() }));
         }
         if (isPaid) {
-          fetches.push(fetch(`${API}/api/communities/${communityTag}/sales?timeRange=1y`, { headers: authHeaders() }));
+          fetches.push(client.fetch("sales.list", { communityTag, eventId: event.id }, { query: { timeRange: "1y" } }));
         }
         const responses = await Promise.all(fetches);
         if (cancelled) return;
@@ -454,7 +454,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   async function handleAttendeeAction(attendanceId: string, action: "approve" | "reject") {
     setLoadingAction(attendanceId);
     try {
-      const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/attendees/${attendanceId}/${action}`, {
+      const res = await client.fetch("guests.decide", { communityTag, eventId: event.id, attendanceId, action }, {
         method: "POST",
         headers: authHeaders(),
       });
@@ -471,7 +471,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   /** Name a guest the host added without one (add-vs-gift.md phase 5). */
   async function renameGuest(a: any, name: string): Promise<boolean> {
     try {
-      const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/attendees/${a.id}/name`, {
+      const res = await client.fetch("guests.rename", { communityTag, eventId: event.id, attendanceId: a.id }, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ name }),
@@ -487,7 +487,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   /** Take back a place a host added or gifted by mistake (add-vs-gift.md phase 5). */
   async function removeGivenPlace(a: any): Promise<boolean> {
     try {
-      const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/attendees/${a.id}/remove`, {
+      const res = await client.fetch("guests.remove", { communityTag, eventId: event.id, attendanceId: a.id }, {
         method: "POST",
         headers: authHeaders(),
       });
@@ -506,7 +506,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   async function handleResend(invitationId: string) {
     setResending(invitationId);
     try {
-      const res = await fetch(`${API}/api/communities/${communityTag}/events/${event.id}/invitations/${invitationId}/resend`, {
+      const res = await client.fetch("invitations.resend", { communityTag, eventId: event.id, invitationId }, {
         method: "POST",
         headers: authHeaders(),
       });
@@ -635,6 +635,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     apiBaseUrl: `${API}/api`,
     getAuthHeaders: () => authHeaders(),
     locale: dateLocale,
+    // The same client decides where sales live: the app's community ledger,
+    // or a partner site's per-event sales on the v1 contract.
+    salesUrl: (tag: string) => client.url("sales.list", { communityTag: tag, eventId: event.id }),
   };
 
   const tabs: { key: Tab; label: string; count: number }[] = [
@@ -799,7 +802,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     });
     setDoorBusy((prev) => new Set([...prev, ...ids]));
     try {
-      const api = checkInApi({ apiBaseUrl: API, authHeaders, communityTag, eventId: event.id });
+      const api = checkInApi({ client, communityTag, eventId: event.id });
       if (into) await api.checkIn(ids); else await api.undo(ids);
       onCheckInChanged?.();
     } catch {
@@ -1236,6 +1239,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           showToast(tx("toastOrderRefunded", { count }));
         }}
         communityTag={communityTag}
+        eventId={event.id}
         buyerName={refundOrder?.buyerName ?? null}
         lines={refundOrder?.lines ?? []}
         total={refundOrder?.total ?? ""}

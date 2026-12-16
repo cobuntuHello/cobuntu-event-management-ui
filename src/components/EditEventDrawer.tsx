@@ -6,7 +6,7 @@ import { EventTimestamps } from "../ui/event-timestamps";
 import { EventLocationSelector } from "../ui/event-location-selector";
 import { EventTags } from "../ui/event-tags";
 import { MarkdownEditor } from "../ui/markdown-editor";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 import { useStripeStatus, StripeRequiredWarning } from "./stripe-status";
 import { DistributionEditModal } from "./DistributionEditModal";
 import { markdownToPlainText } from "../lib/htmlToPlainText";
@@ -92,6 +92,7 @@ type ConfirmState = "hidden" | "options" | "loading" | "success" | "error";
 type SubModal = "description" | "location" | "access" | "tags" | null;
 
 export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved, showToast, categories }: Props) {
+  const client = useEventManageClient();
   const { apiBaseUrl } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const [form, setForm] = useState<FormState>(() => eventToForm(event));
@@ -185,7 +186,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   }
 
   async function updateEvent(body: Record<string, unknown>) {
-    const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}`, {
+    const res = await client.fetch("event.update", { communityTag, eventId: event.id }, {
       method: "PUT",
       headers: jsonHeaders(),
       body: JSON.stringify(body),

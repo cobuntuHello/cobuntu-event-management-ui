@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { Globe } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
@@ -36,6 +36,7 @@ export function DistributionEditModal({
   onSaved,
   showToast,
 }: DistributionEditModalProps) {
+  const client = useEventManageClient();
   const { apiBaseUrl } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const t = useEventT("eventsUi.manageUi.distributionEditModal");
@@ -55,7 +56,7 @@ export function DistributionEditModal({
     }
     setSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}`, {
+      const res = await client.fetch("event.update", { communityTag, eventId: event.id }, {
         method: "PUT",
         headers: jsonHeaders(),
         body: JSON.stringify({

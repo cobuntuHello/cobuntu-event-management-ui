@@ -52,7 +52,7 @@ import {
 // requires gating on a connected account. Use it ONLY for that gate; don't
 // let it creep back into gating tier-opening.
 import { useStripeStatus } from "./stripe-status";
-import { useEventManagementConfig, useEventImageAspect, useEventImageRules, useUploadEventImage } from "../config";
+import { useEventManagementConfig, useEventManageClient, useEventImageAspect, useEventImageRules, useUploadEventImage } from "../config";
 import { InfoBanner, DismissibleTipBanner } from "../create-wizard/banners";
 import { useEventT } from "../create-wizard/i18n";
 import {
@@ -925,7 +925,9 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
    * read the ticket editor makes (a host's own submission reads the
    * community's public tiers; a leader, its own list).
    */
-  const { apiBaseUrl: memberPricingApiBase, authHeaders: memberPricingAuthHeaders } = useEventManagementConfig();
+  // The create form has no event yet, so this always runs on the platform
+  // client: the wizard mounts its own config provider without a partner `api`.
+  const segmentsClient = useEventManageClient();
   /*
    * A leader's list is `member-pricing/segments?scope=community`, NOT the
    * leaders' `segments` route: that one is the tier ADMIN list and needs
@@ -949,10 +951,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
     let cancelled = false;
     let done = false;
     setSegmentsStatus("loading");
-    const path = memberPricingScope === "seller"
-      ? "member-pricing/segments"
-      : "member-pricing/segments?scope=community";
-    fetch(`${memberPricingApiBase}/api/communities/${encodeURIComponent(communityTag)}/${path}`, { headers: memberPricingAuthHeaders() })
+    segmentsClient.fetch("memberPricing.segments", { communityTag },
+      memberPricingScope === "seller" ? {} : { query: { scope: "community" } })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((d) => {
         done = true;
@@ -973,7 +973,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       if (!done) fetchedSegmentsKey.current = null;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantsSegments, segmentsKey, memberPricingApiBase]);
+  }, [wantsSegments, segmentsKey, segmentsClient]);
 
   /*
    * The event's member prices (T-448): one set for the whole event, staged

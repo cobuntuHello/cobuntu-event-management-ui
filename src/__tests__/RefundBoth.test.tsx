@@ -82,9 +82,9 @@ describe("the drawer's Refund both row", () => {
     });
 });
 
-function renderModal(over: Partial<React.ComponentProps<typeof RefundOrderModal>> = {}) {
+function renderModal(over: Partial<React.ComponentProps<typeof RefundOrderModal>> = {}, config: NonNullable<Parameters<typeof renderWithConfig>[1]>["config"] = {}) {
     const props = {
-        open: true, onClose: vi.fn(), onRefunded: vi.fn(), communityTag: "pbn", buyerName: "Tomás",
+        open: true, onClose: vi.fn(), onRefunded: vi.fn(), communityTag: "pbn", eventId: "evt-1", buyerName: "Tomás",
         lines: [{ label: "Dinner, wine included", amount: "€ 65.00" }, { label: "Dinner, without wine", amount: "€ 50.00" }],
         total: "€ 115.00", saleIds: ["s1", "s2"], bypass: false, ...over,
     };
@@ -92,6 +92,7 @@ function renderModal(over: Partial<React.ComponentProps<typeof RefundOrderModal>
         <SalesUiConfigProvider config={{ apiBaseUrl: "https://api.test/api", getAuthHeaders: () => ({ Authorization: "Bearer t" }) }}>
             <RefundOrderModal {...props} />
         </SalesUiConfigProvider>,
+        { config },
     );
     return props;
 }
@@ -109,6 +110,16 @@ describe("the Refund both window", () => {
         expect(modal.getByTestId("refund-order-confirm")).toHaveTextContent("Issue refund € 115.00");
     });
 
+    it("on a partner site it refunds through the site's own event sales route", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ refunds: [{}, {}] }) });
+        vi.stubGlobal("fetch", fetchMock);
+        renderModal({}, { api: { kind: "partner", base: () => "/api/cobuntu" } });
+        const user = userEvent.setup();
+        await user.type(screen.getByTestId("refund-order-reason"), "Event moved");
+        await user.click(screen.getByTestId("refund-order-confirm"));
+        expect(fetchMock.mock.calls[0][0]).toBe("/api/cobuntu/me/events/evt-1/manage/sales/refund-order");
+    });
+
     it("needs a reason, then refunds the whole order in one call", async () => {
         const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ refunds: [{}, {}] }) });
         vi.stubGlobal("fetch", fetchMock);
@@ -120,9 +131,10 @@ describe("the Refund both window", () => {
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0];
-        expect(url).toBe("https://api.test/api/communities/pbn/sales/refund-order");
+        // The event package's own client: the app's community route and its auth.
+        expect(url).toBe("http://api.test/api/communities/pbn/sales/refund-order");
         expect(init.method).toBe("POST");
-        expect(init.headers.Authorization).toBe("Bearer t");
+        expect(init.headers.Authorization).toBe("Bearer test-token");
         expect(JSON.parse(init.body)).toEqual({ saleIds: ["s1", "s2"], reason: "Event moved" });
         await vi.waitFor(() => expect(props.onRefunded).toHaveBeenCalledWith(2));
         expect(props.onClose).toHaveBeenCalled();

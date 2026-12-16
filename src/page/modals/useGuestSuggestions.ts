@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useEventT } from "../../create-wizard/i18n";
 import { fetchCommunityRoster, type PersonSearchResult } from "@cobuntu/management-ui-shared";
 
+import { clientFor, getEventManagementConfig } from "../../config";
 /**
  * "Recently invited" and "Frequent attendees", ready for the picker.
  *
@@ -44,9 +45,10 @@ export function useGuestSuggestions(opts: {
 
         (async () => {
             const headers = opts.authHeaders();
-            const get = async (path: string): Promise<any[]> => {
+            const client = clientFor(getEventManagementConfig());
+            const get = async (op: "guests.recentInvitees" | "guests.regulars"): Promise<any[]> => {
                 try {
-                    const res = await fetch(`${apiBaseUrl}${path}`, { headers });
+                    const res = await client.fetch(op, { communityTag, eventId }, { headers, query: { limit: 5 } });
                     if (!res.ok) return [];
                     const data = await res.json();
                     return Array.isArray(data) ? data : (data?.members ?? []);
@@ -54,9 +56,13 @@ export function useGuestSuggestions(opts: {
             };
 
             const [recent, frequent, roster] = await Promise.all([
-                get(`/api/communities/${communityTag}/events/${eventId}/recent-invitees?limit=5`),
-                get(`/api/communities/${communityTag}/frequent-attendees?limit=5`),
-                fetchCommunityRoster({ apiBaseUrl, communityTag, headers }).catch(() => []),
+                get("guests.recentInvitees"),
+                get("guests.regulars"),
+                // The community's people list is the shared package's own call (the
+                // app's /memberships); a partner site has no such route yet.
+                client.kind === "platform"
+                    ? fetchCommunityRoster({ apiBaseUrl, communityTag, headers }).catch(() => [])
+                    : Promise.resolve([]),
             ]);
             if (cancelled) return;
 

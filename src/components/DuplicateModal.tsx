@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ActionDialog, DialogButton, DialogButtons, DialogSection } from "./ActionDialog";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 export interface DuplicateModalProps {
@@ -21,6 +21,7 @@ export interface DuplicateModalProps {
 }
 
 export function DuplicateModal({ event, communityTag, onClose, showToast, onDuplicated }: DuplicateModalProps) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const [saving, setSaving] = useState(false);
   const t = useEventT("eventsUi.manageUi.duplicateModal");
@@ -29,7 +30,7 @@ export function DuplicateModal({ event, communityTag, onClose, showToast, onDupl
   async function execute() {
     setSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/duplicate`, {
+      const res = await client.fetch("event.duplicate", { communityTag, eventId: event.id }, {
         method: "POST",
         headers: authHeaders(),
       });

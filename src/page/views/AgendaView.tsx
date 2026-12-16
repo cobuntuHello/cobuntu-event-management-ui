@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { theme, muted } from "../../shared/theme";
 import { agendaDurationMinutes, formatDurationShort } from "../../shared/agendaDuration";
-import { getEventManagementConfig } from "../../config";
+import { getEventManagementConfig, useEventManageClient } from "../../config";
 import { EmptyState, CalendarIcon, ManageSectionHeader, Select } from "@cobuntu/management-ui-shared";
 import { useCan } from "../../lib/manageAccess";
 import { apiBase, eventDateLocale } from "../helpers";
@@ -143,6 +143,7 @@ interface Props {
 }
 
 export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
+  const client = useEventManageClient();
   const tr = useEventT("eventsUi.manageUi.agendaView");
   const tc = useEventT("eventsUi.manageUi.overviewCommon");
   // "Date to be announced" (T-320): no day to put agenda times on yet.
@@ -189,7 +190,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
 
   async function loadAgenda() {
     try {
-      const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/agenda`, { headers: headers() });
+      const res = await client.fetch("agenda.list", { communityTag, eventId }, { headers: headers() });
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data) ? data : data.items || data.agendaItems || []);
@@ -257,7 +258,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
     const body = { title: title.trim(), description: description.trim() || null, startTime: startISO, endTime: endISO };
     try {
       if (editingId === "new") {
-        const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/agenda`, {
+        const res = await client.fetch("agenda.create", { communityTag, eventId }, {
           method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body),
         });
         if (res.ok) {
@@ -270,7 +271,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
           showToast(tr("added")); resetForm();
         } else showToast(await refusal(res, tr("failedToAdd")));
       } else {
-        const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/agenda/${editingId}`, {
+        const res = await client.fetch("agenda.update", { communityTag, eventId, agendaItemId: editingId ?? undefined }, {
           method: "PUT", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body),
         });
         if (res.ok) {
@@ -292,7 +293,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
     setItems(items.filter(i => i.id !== itemId));
     if (editingId === itemId) resetForm();
     try {
-      const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/agenda/${itemId}`, { method: "DELETE", headers: headers() });
+      const res = await client.fetch("agenda.delete", { communityTag, eventId, agendaItemId: itemId }, { method: "DELETE", headers: headers() });
       if (!res.ok) {
         setItems(prev);
         showToast(tr("failedToRemove"));
@@ -312,7 +313,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
     [newItems[index], newItems[target]] = [newItems[target], newItems[index]];
     setItems(newItems);
     try {
-      await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}/agenda/reorder`, {
+      await client.fetch("agenda.reorder", { communityTag, eventId }, {
         method: "PUT", headers: { "Content-Type": "application/json", ...headers() },
         body: JSON.stringify({ itemIds: newItems.map(i => i.id) }),
       });

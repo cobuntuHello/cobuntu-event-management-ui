@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 /**
@@ -36,6 +36,7 @@ interface SaleSummary {
 
 export function EventRevenueKPIs({ event, communityTag, refreshKey = 0 }: Props) {
     const config = useEventManagementConfig();
+    const client = useEventManageClient();
     const tx = useEventT("eventsUi.manageUi.eventRevenueKPIs");
     const API = config.apiBaseUrl;
     const authHeaders = config.authHeaders;
@@ -50,8 +51,9 @@ export function EventRevenueKPIs({ event, communityTag, refreshKey = 0 }: Props)
         let cancelled = false;
         (async () => {
             try {
-                const res = await fetch(`${API}/api/communities/${communityTag}/sales?timeRange=1y`, {
+                const res = await client.fetch("sales.list", { communityTag, eventId: event.id }, {
                     headers: authHeaders(),
+                    query: { timeRange: "1y" },
                 });
                 if (!res.ok || cancelled) return;
                 const data = await res.json();

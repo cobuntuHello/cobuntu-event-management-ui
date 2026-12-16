@@ -25,7 +25,7 @@ import {
   EventChatCapacityNotice,
 } from "@cobuntu/event-management-ui";
 import { getEventStatus, apiBase, authHeaders } from "../helpers";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useCan, useCanDelete, useCanEdit } from "../../lib/manageAccess";
 import { OverviewActionCards } from "./OverviewActionCards";
 import type { RenderShareQr } from "../../components/ShareModal";
@@ -70,6 +70,7 @@ interface Props {
 }
 
 export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr }: Props) {
+  const client = useEventManageClient();
   const router = useRouter();
   const canEdit = useCanEdit();
   /*
@@ -114,7 +115,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   // so the card offers "Create".
   const [groupChat, setGroupChat] = useState<GroupChatState | null>(null);
   const loadGroupChat = useCallback(() => {
-    fetch(`${apiBase()}/api/communities/${communityTag}/events/${event.id}/group-chat`, { headers: authHeaders() })
+    client.fetch("event.groupChat", { communityTag, eventId: event.id }, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d) setGroupChat(d); })
       .catch(() => {});

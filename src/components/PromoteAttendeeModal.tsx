@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { UserAvatarFallback } from "../ui/user-avatar-fallback";
 import { AttendeesActionModalShell } from "./attendees-action/AttendeesActionModalShell";
@@ -42,6 +42,8 @@ function resolvedUserId(attendee: Attendee): string | null {
 
 export interface PromoteAttendeeModalProps {
     eventId: string;
+    /** The page's community: unused by the app's route, needed on a partner site. */
+    communityTag?: string;
     /**
      * The list of attendees eligible to be promoted. The consumer is
      * responsible for filtering — typical filter is APPROVED + paid +
@@ -86,12 +88,14 @@ export interface PromoteAttendeeModalProps {
  */
 export function PromoteAttendeeModal({
     eventId,
+    communityTag = "",
     eligibleAttendees,
     preselected,
     open,
     onClose,
     onPromoted,
 }: PromoteAttendeeModalProps) {
+    const client = useEventManageClient();
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.promoteAttendeeModal");
     const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
@@ -127,7 +131,7 @@ export function PromoteAttendeeModal({
         setSubmitting(true);
         setError(null);
         try {
-            const res = await fetch(`${config.apiBaseUrl}/api/events/${eventId}/hosts`, {
+            const res = await client.fetch("hosts.add", { communityTag, eventId }, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...config.authHeaders() },
                 body: JSON.stringify({ coHostUserId: userId }),

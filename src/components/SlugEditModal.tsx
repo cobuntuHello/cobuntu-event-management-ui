@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { Link2 } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
@@ -24,6 +24,7 @@ export interface SlugEditModalProps {
 }
 
 export function SlugEditModal({ event, communityTag, onClose, onSaved, showToast, onSlugChanged }: SlugEditModalProps) {
+  const client = useEventManageClient();
   const { apiBaseUrl } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const t = useEventT("eventsUi.manageUi.slugEditModal");
@@ -36,7 +37,7 @@ export function SlugEditModal({ event, communityTag, onClose, onSaved, showToast
     const normalizedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
     setSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/slug`, {
+      const res = await client.fetch("event.setSlug", { communityTag, eventId: event.id }, {
         method: "PATCH",
         headers: jsonHeaders(),
         body: JSON.stringify({ slug: normalizedSlug }),

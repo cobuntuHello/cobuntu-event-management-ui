@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useScrollLock } from "@cobuntu/management-ui-shared";
-import { useSalesUiConfig } from "@cobuntu/sales-ui";
+import { useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import {
   ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE,
@@ -26,6 +26,8 @@ export interface RefundOrderModalProps {
   /** After a refund went through, even partly: refresh the sales. */
   onRefunded: (count: number) => void;
   communityTag: string;
+  /** The event the sales belong to: a partner site refunds per event. */
+  eventId: string;
   /** "Tomás"; null reads "The buyer". */
   buyerName: string | null;
   /** One line per ticket: its type and what it cost. */
@@ -39,9 +41,9 @@ export interface RefundOrderModalProps {
 
 const MAX_REASON = 500;
 
-export function RefundOrderModal({ open, onClose, onRefunded, communityTag, buyerName, lines, total, saleIds, bypass }: RefundOrderModalProps) {
+export function RefundOrderModal({ open, onClose, onRefunded, communityTag, eventId, buyerName, lines, total, saleIds, bypass }: RefundOrderModalProps) {
   const tx = useEventT("eventsUi.manageUi.attendeeDetailDrawer");
-  const config = useSalesUiConfig();
+  const client = useEventManageClient();
   const [reason, setReason] = useState("");
   const [bypassReason, setBypassReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -73,10 +75,7 @@ export function RefundOrderModal({ open, onClose, onRefunded, communityTag, buye
     setSubmitting(true);
     setError(null);
     try {
-      const auth = await config.getAuthHeaders();
-      const res = await fetch(`${config.apiBaseUrl}/communities/${communityTag}/sales/refund-order`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...auth },
+      const res = await client.fetch("sales.refundOrder", { communityTag, eventId }, {
         body: JSON.stringify({
           saleIds,
           reason: reason.trim(),

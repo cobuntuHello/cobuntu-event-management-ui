@@ -5,6 +5,7 @@ import { setGoogleMapsApiKey } from "./lib/google-maps";
 import { WizardCopyProvider, useEventT, type DeepPartial, type EventCreateWizardCopy, type WizardTranslate, type WizardTranslateRich } from "./create-wizard/i18n";
 import type { EVENT_MANAGEMENT_MESSAGES_EN } from "./i18n/messages.en";
 import { eventImageAspectOf, readEventImageRules, type EventImageRules, type UploadEventImage, type UploadedEventImage } from "./lib/eventImages";
+import { partnerClient, platformClient, type EventManageClient } from "./client/eventManageClient";
 
 /**
  * The auth-injection contract between the shared event-management UI and
@@ -23,6 +24,15 @@ export interface EventManagementConfig {
    * or "http://localhost:4000" in dev.
    */
   apiBaseUrl: string;
+  /**
+   * Which API the manage pages call (T-518). Left out: Cobuntu's own app
+   * routes on `apiBaseUrl`, as the community app and the admin always have. A
+   * partner site passes `{ kind: "partner", base }`: every call then goes to
+   * the v1 partner contract under `base(communityTag)` (its own server proxy,
+   * which adds the secret key and the member's session), and the controls the
+   * contract has no route for are hidden. See src/client/eventManageClient.ts.
+   */
+  api?: { kind: "partner"; base: (communityTag: string) => string };
   /**
    * Seconds a host has to Undo after Add people / Send a gift before anyone is
    * emailed (docs/features/add-vs-gift.md phase 5). Default 8; 0 turns the
@@ -279,6 +289,42 @@ export function useEventManagementConfig(): EventManagementConfig {
   return ctx;
 }
 
+/** The client for this config: the partner contract when `api` says so, else the app's routes. */
+export function clientFor(config: Pick<EventManagementConfig, "api" | "apiBaseUrl" | "authHeaders">): EventManageClient {
+  return config.api?.kind === "partner"
+    ? partnerClient({ base: config.api.base, authHeaders: () => config.authHeaders() })
+    : platformClient({ apiBaseUrl: config.apiBaseUrl ?? "", authHeaders: () => config.authHeaders() });
+}
+
+/**
+ * The manage pages' API client (src/client/eventManageClient.ts). Every call
+ * goes through it; nothing in a component builds a URL.
+ *
+ * Reads the config through a ref, so a host that writes `authHeaders` inline
+ * (a new function each render) does not hand out a new client each render and
+ * refetch forever.
+ */
+export function useEventManageClient(): EventManageClient {
+  const config = useEventManagementConfig();
+  const ref = React.useRef(config);
+  ref.current = config;
+  const partnerBase = config.api?.kind === "partner" ? config.api.base : null;
+  return React.useMemo(
+    () => clientFor({
+      api: partnerBase ? { kind: "partner", base: (tag: string) => (ref.current.api?.base ?? partnerBase)(tag) } : undefined,
+      apiBaseUrl: config.apiBaseUrl,
+      authHeaders: () => ref.current.authHeaders(),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [config.apiBaseUrl, !!partnerBase],
+  );
+}
+
+/** The same client for module-level helpers (see getEventManagementConfig). */
+export function getEventManageClient(): EventManageClient {
+  return clientFor(getEventManagementConfig());
+}
+
 /**
  * Convenience: returns `{ "Content-Type": "application/json", ...auth }`.
  * Used for PUT/POST/DELETE bodies. Matches the legacy `jsonHeaders()` helper
@@ -303,22 +349,19 @@ export function useJsonHeaders(): () => Record<string, string> {
  * (e.g. "This image is 800 × 800 pixels…") and `code`.
  */
 export function useUploadEventImage(communityTag?: string | null): UploadEventImage | undefined {
-  const { uploadEventImage, apiBaseUrl } = useEventManagementConfig();
-  const jsonHeaders = useJsonHeaders();
+  const { uploadEventImage } = useEventManagementConfig();
+  const client = useEventManageClient();
   return React.useMemo(() => {
     if (uploadEventImage) return uploadEventImage;
-    if (uploadEventImage === null || !communityTag) return undefined;
+    // A partner site supplies its own upload (or null); the app route is Cobuntu's.
+    if (uploadEventImage === null || !communityTag || !client.supports("community.uploadEventImage")) return undefined;
     return async (image: string, opts: { confirmed: boolean }): Promise<UploadedEventImage> => {
-      const res = await fetch(`${apiBaseUrl ?? ""}/api/communities/${encodeURIComponent(communityTag)}/event-images`, {
-        method: "POST",
-        headers: jsonHeaders(),
-        body: JSON.stringify({ image, confirmed: opts.confirmed }),
-      });
+      const res = await client.fetch("community.uploadEventImage", { communityTag }, { body: JSON.stringify({ image, confirmed: opts.confirmed }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(body.error || "Upload failed"), { code: body.code });
       return body as UploadedEventImage;
     };
-  }, [uploadEventImage, apiBaseUrl, communityTag, jsonHeaders]);
+  }, [uploadEventImage, client, communityTag]);
 }
 
 /**
@@ -331,24 +374,20 @@ export function useUploadEventImage(communityTag?: string | null): UploadEventIm
  * mistake (the server checks again either way).
  */
 export function useEventImageRules(communityTag?: string | null): EventImageRules | null | undefined {
-  const { eventImageRules, apiBaseUrl } = useEventManagementConfig();
-  // Through a ref: a host that writes authHeaders inline hands a new function
-  // every render, and as an effect dependency that would refetch forever.
-  const jsonHeaders = useJsonHeaders();
-  const headers = React.useRef(jsonHeaders);
-  headers.current = jsonHeaders;
+  const { eventImageRules } = useEventManagementConfig();
+  const client = useEventManageClient();
   const given = eventImageRules !== undefined;
   const [fetched, setFetched] = React.useState<EventImageRules | null | undefined>(undefined);
   React.useEffect(() => {
     if (given) return;
-    if (!communityTag) { setFetched(null); return; }
+    if (!communityTag || !client.supports("community.eventImageRules")) { setFetched(null); return; }
     let live = true;
-    fetch(`${apiBaseUrl ?? ""}/api/communities/${encodeURIComponent(communityTag)}/event-image-rules`, { headers: headers.current() })
+    client.fetch("community.eventImageRules", { communityTag })
       .then((r) => (r.ok ? r.json() : { rules: null }))
       .then((b) => { if (live) setFetched(readEventImageRules({ eventImageRules: b?.rules ?? null })); })
       .catch(() => { if (live) setFetched(null); });
     return () => { live = false; };
-  }, [given, apiBaseUrl, communityTag]);
+  }, [given, client, communityTag]);
   return given ? eventImageRules : fetched;
 }
 
@@ -372,26 +411,17 @@ export function useUpdateEvent(): (
   body: Record<string, unknown>,
   init?: { keepalive?: boolean },
 ) => Promise<any> {
-  const { apiBaseUrl } = useEventManagementConfig();
-  const jsonHeaders = useJsonHeaders();
+  const client = useEventManageClient();
   const t = useEventT("eventsUi.manageUi.config");
   return React.useCallback(
     async (communityTag, eventId, body, init) => {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}`,
-        {
-          method: "PUT",
-          headers: jsonHeaders(),
-          body: JSON.stringify(body),
-          ...(init?.keepalive ? { keepalive: true } : {}),
-        },
-      );
+      const res = await client.fetch("event.update", { communityTag, eventId }, { body: JSON.stringify(body), ...(init?.keepalive ? { keepalive: true } : {}) });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || t("failedToUpdate"));
       }
       return res.json();
     },
-    [apiBaseUrl, jsonHeaders, t],
+    [client, t],
   );
 }

@@ -2,7 +2,7 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import * as React from "react";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { portalTo } from "../ui/portal-to";
 
@@ -75,7 +75,8 @@ function connectLinkTarget(newTab: boolean | undefined) {
 }
 
 export function useStripeStatus(communityTag: string, opts: { enabled?: boolean } = {}): StripeStatus {
-  const { apiBaseUrl, authHeaders, stripeStatusUrl, stripeStatus: stripeStatusFn } = useEventManagementConfig();
+  const { authHeaders, stripeStatusUrl, stripeStatus: stripeStatusFn } = useEventManagementConfig();
+  const client = useEventManageClient();
   const enabled = opts.enabled ?? true;
   const [status, setStatus] = React.useState<StripeStatus>({
     connected: false,
@@ -118,12 +119,12 @@ export function useStripeStatus(communityTag: string, opts: { enabled?: boolean 
         // ACCESS_ADMIN_APP so non-financial admins can read the boolean to
         // gate paid-tier edit flows. The community app's member flow
         // overrides this to the member's own Stripe via config.stripeStatusUrl.
-        const url = stripeStatusUrl
-          ? stripeStatusUrl(communityTag)
-          : `${apiBaseUrl}/api/communities/${communityTag}/stripe/connected`;
-        const res = await fetch(url, {
-          headers: authHeaders(),
-        });
+        // A partner site has no default route: without its own
+        // stripeStatusUrl or stripeStatus the client answers NOT_SUPPORTED,
+        // which lands below as "not known".
+        const res = stripeStatusUrl
+          ? await fetch(stripeStatusUrl(communityTag), { headers: authHeaders() })
+          : await client.fetch("community.stripeConnected", { communityTag });
         if (res.ok) {
           const data = await res.json();
           const result = { connected: !!data.connected, chargesEnabled: !!data.chargesEnabled };
@@ -142,7 +143,7 @@ export function useStripeStatus(communityTag: string, opts: { enabled?: boolean 
         setStatus({ connected: false, chargesEnabled: false, loading: false, known: false });
       }
     })();
-  }, [communityTag, apiBaseUrl, authHeaders, stripeStatusUrl, stripeStatusFn, enabled]);
+  }, [communityTag, client, authHeaders, stripeStatusUrl, stripeStatusFn, enabled]);
 
   return status;
 }

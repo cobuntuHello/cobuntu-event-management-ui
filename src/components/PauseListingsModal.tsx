@@ -4,11 +4,13 @@ import { useState } from "react";
 import * as React from "react";
 import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
 import { ListingRows, type ListingRow } from "./listingRows";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 interface Props {
   eventId: string;
+  /** The community whose page this is (the partner client's base needs it). */
+  communityTag: string;
   /** The listings on sale now: the ones this pauses. */
   listings: ListingRow[];
   onClose: () => void;
@@ -26,7 +28,8 @@ interface Props {
  * "Resume all" on purpose; each listing is resumed from its own page. Calling
  * the event off is Cancel event, a quick action.
  */
-export function PauseListingsModal({ eventId, listings, onClose, onDone, showToast }: Props) {
+export function PauseListingsModal({ eventId, communityTag, listings, onClose, onDone, showToast }: Props) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const [saving, setSaving] = useState(false);
   const t = useEventT("eventsUi.manageUi.pauseListings");
@@ -35,7 +38,7 @@ export function PauseListingsModal({ eventId, listings, onClose, onDone, showToa
   async function execute() {
     setSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/event/${eventId}/pause-all`, {
+      const res = await client.fetch("listing.pauseAll", { communityTag, eventId }, {
         method: "POST",
         headers: authHeaders(),
       });

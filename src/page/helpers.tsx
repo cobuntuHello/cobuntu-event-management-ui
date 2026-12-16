@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useScrollLock } from "@cobuntu/management-ui-shared";
-import { getEventManagementConfig } from "../config";
+import { getEventManagementConfig, getEventManageClient } from "../config";
 import { getEventT } from "../create-wizard/i18n";
 import { portalTo } from "../ui/portal-to";
 
@@ -47,7 +47,7 @@ export function jsonHeaders(): Record<string, string> {
 }
 
 export async function updateEvent(communityTag: string, eventId: string, body: Record<string, unknown>) {
-  const res = await fetch(`${apiBase()}/api/communities/${communityTag}/events/${eventId}`, {
+  const res = await getEventManageClient().fetch("event.update", { communityTag, eventId }, {
     method: "PUT",
     headers: jsonHeaders(),
     body: JSON.stringify(body),
@@ -317,7 +317,17 @@ export function useStripeStatus(communityTag: string) {
         // /stripe/connected (NOT /stripe/status) — gated on ACCESS_ADMIN_APP
         // so non-financial admins can read the boolean to gate paid-tier
         // edit flows. Hook is consumed by EditEventDrawer + PriceEditModal.
-        const res = await fetch(`${apiBase()}/api/communities/${communityTag}/stripe/connected`, { headers: authHeaders() });
+        // A partner site answers through its config (stripeStatus); the
+        // community route is Cobuntu's own.
+        const given = getEventManagementConfig().stripeStatus;
+        if (given) {
+          const data = await given(communityTag);
+          const result = { connected: !!data?.connected, chargesEnabled: !!data?.chargesEnabled };
+          stripeCache.set(communityTag, result);
+          setStatus({ ...result, loading: false });
+          return;
+        }
+        const res = await getEventManageClient().fetch("community.stripeConnected", { communityTag });
         if (res.ok) {
           const data = await res.json();
           const result = { connected: !!data.connected, chargesEnabled: !!data.chargesEnabled };

@@ -32,7 +32,7 @@ interface Props {
  * communities, and the inline card competed for screen real estate
  * with the Settings + per-field quick edits.
  */
-export function ListingsView({ event, onUpdate, showToast, hubs }: Props) {
+export function ListingsView({ event, onUpdate, showToast, hubs, communityTag }: Props) {
 
   const availableCommunities = useMemo<AvailableCommunity[]>(
     () => (hubs || []).map((h: any) => ({
@@ -55,6 +55,7 @@ export function ListingsView({ event, onUpdate, showToast, hubs }: Props) {
       availableCommunities={availableCommunities}
       onUpdate={onUpdate}
       showToast={showToast}
+      communityTag={communityTag}
     />
   );
 }

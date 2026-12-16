@@ -22,7 +22,7 @@
 
 import * as React from "react";
 import { ChevronLeft, Users, BellRing } from "lucide-react";
-import { useEventManagementConfig, useJsonHeaders, useUpdateEvent } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useUpdateEvent, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { ModalHeading } from "../ui/modal-heading";
 
@@ -52,6 +52,7 @@ const EMAIL_WIDTH = 600;
  * so it saves without asking whether to email them.
  */
 export function useSaveWithNotify(communityTag: string, eventId: string, opts: { ended?: boolean } = {}) {
+  const client = useEventManageClient();
   const updateEvent = useUpdateEvent();
   const { apiBaseUrl } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
@@ -59,8 +60,7 @@ export function useSaveWithNotify(communityTag: string, eventId: string, opts: {
 
   const fetchPreview = React.useCallback(async (body: Record<string, unknown>): Promise<EventUpdatePreview | null> => {
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/update-email-preview`,
+      const res = await client.fetch("email.updatePreview", { communityTag, eventId },
         { method: "POST", headers: jsonHeaders(), body: JSON.stringify(body) },
       );
       if (!res.ok) return null;

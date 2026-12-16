@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { getEventManagementConfig } from "../../config";
+import { getEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import {
@@ -78,6 +78,7 @@ export function AddAttendeesModal({
     onSwitchToInvite,
     mode = "gift",
 }: Props) {
+    const client = useEventManageClient();
     const [added, setAdded] = useState<number | null>(null);
     /* Who could not be added and why, from the server. Shown on the done
        screen: "8 added" with two people silently missing is how a host ends up
@@ -194,8 +195,7 @@ export function AddAttendeesModal({
             tierAssignments: tierAssignments.length > 0 ? tierAssignments : undefined,
             guestNames: guestNamesOf(recipients).length > 0 ? guestNamesOf(recipients) : undefined,
         });
-        const res = await fetch(
-            `${apiBase()}/api/communities/${communityTag}/events/${eventId}/add-attendees`,
+        const res = await client.fetch("guests.add", { communityTag, eventId },
             {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },

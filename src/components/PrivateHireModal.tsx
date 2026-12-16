@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ActionDialog } from "./ActionDialog";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { searchPeople, minQueryLength, type PersonSearchResult } from "@cobuntu/management-ui-shared";
 
@@ -65,6 +65,7 @@ function formatCents(cents: number, currency = "EUR"): string {
 }
 
 export function PrivateHireModal({ event, communityTag, onClose }: Props) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const t = useEventT("eventsUi.manageUi.privateHireModal");
@@ -95,8 +96,7 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/private-hire`,
+      const res = await client.fetch("privateHire.read", { communityTag, eventId: event.id },
         { headers: authHeaders() },
       );
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || t("errLoadFailed"));
@@ -145,8 +145,7 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/private-hire/deposit-checkout`,
+      const res = await client.fetch("privateHire.depositCheckout", { communityTag, eventId: event.id },
         {
           method: "POST",
           headers: jsonHeaders(),
@@ -179,8 +178,7 @@ export function PrivateHireModal({ event, communityTag, onClose }: Props) {
     setCharging(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/private-hire/charge-final-invoice`,
+      const res = await client.fetch("privateHire.chargeFinalInvoice", { communityTag, eventId: event.id },
         { method: "POST", headers: jsonHeaders(), body: JSON.stringify({ extraAmountCents }) },
       );
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || t("errChargeFailed"));

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getEventManagementConfig } from "../config";
-import { apiBase } from "../page/helpers";
+import { getEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 
@@ -17,7 +16,7 @@ interface BaseProps {
 }
 
 type Props = BaseProps & (
-    | { eventId: string; productId?: undefined }
+    | { eventId: string; productId?: undefined; /** A partner site reads the public summary, keyed by slug. */ eventSlug?: string | null }
     | { eventId?: undefined; productId: string }
 );
 
@@ -46,16 +45,15 @@ export function DonationsSummaryCard(props: Props) {
     const [hidden, setHidden] = useState(false);
 
     useEffect(() => {
-        const url = "eventId" in props && props.eventId
-            ? `${apiBase()}/api/communities/${communityTag}/events/${props.eventId}/donations/summary`
-            : `${apiBase()}/api/communities/${communityTag}/products/${(props as { productId: string }).productId}/donations/summary`;
+        const client = getEventManageClient();
+        const eventSlug = "eventSlug" in props ? props.eventSlug : null;
 
         let cancelled = false;
         (async () => {
             try {
-                const res = await fetch(url, {
-                    headers: { Authorization: `Bearer ${getEventManagementConfig().authHeaders().Authorization}` },
-                });
+                const res = "eventId" in props && props.eventId
+                    ? await client.fetch("event.donationsSummary", { communityTag, eventId: props.eventId, eventSlug })
+                    : await client.fetch("product.donationsSummary", { communityTag, productId: (props as { productId: string }).productId });
                 if (cancelled) return;
                 if (!res.ok) {
                     // Hide quietly — the host might not have the right

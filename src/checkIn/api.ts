@@ -1,7 +1,10 @@
 /**
  * The door's calls (core's check-in module, docs/features/door-check-in.md).
- * Every route needs the `checkin` capability on the event.
+ * Every route needs the `checkin` capability on the event. The client picks
+ * the app's routes or a partner site's v1 contract.
  */
+
+import type { EventManageClient } from "../client/eventManageClient";
 
 export interface CheckInSummary {
   tickets: number;
@@ -42,28 +45,21 @@ export interface CheckInApi {
 }
 
 export function checkInApi(opts: {
-  apiBaseUrl: string;
-  authHeaders: () => Record<string, string>;
+  client: EventManageClient;
   communityTag: string;
   eventId: string;
-  fetchImpl?: typeof fetch;
 }): CheckInApi {
-  const f = opts.fetchImpl ?? fetch;
-  const base = `${opts.apiBaseUrl}/api/communities/${encodeURIComponent(opts.communityTag)}/events/${encodeURIComponent(opts.eventId)}/check-in`;
-  async function call<T>(path: string, body?: unknown): Promise<T> {
-    const res = await f(`${base}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...opts.authHeaders() },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+  const params = { communityTag: opts.communityTag, eventId: opts.eventId };
+  async function call<T>(op: "checkIn.summary" | "checkIn.checkIn" | "checkIn.undo" | "checkIn.scan", body?: unknown): Promise<T> {
+    const res = await opts.client.fetch(op, params, body === undefined ? {} : { body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new CheckInApiError(res.status, data?.code ?? null, data?.error || "Something went wrong. Try again.");
     return data as T;
   }
   return {
-    summary: () => call("/summary"),
-    checkIn: (attendanceIds) => call("", { attendanceIds }),
-    undo: (attendanceIds) => call("/undo", { attendanceIds }),
-    scan: (code) => call("/scan", { code }),
+    summary: () => call("checkIn.summary"),
+    checkIn: (attendanceIds) => call("checkIn.checkIn", { attendanceIds }),
+    undo: (attendanceIds) => call("checkIn.undo", { attendanceIds }),
+    scan: (code) => call("checkIn.scan", { code }),
   };
 }

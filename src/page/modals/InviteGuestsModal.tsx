@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { getEventManagementConfig } from "../../config";
+import { getEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import {
@@ -56,6 +56,7 @@ interface Props {
  *        { usertags, emails, customMessage, perRecipientMessages }
  */
 export function InviteGuestsModal({ event, communityTag, eventId, onClose }: Props) {
+    const client = useEventManageClient();
     const [sent, setSent] = useState<
         | { count: number; deliveries: { email: string; name: string; status: "queued" }[] }
         | null
@@ -94,8 +95,7 @@ export function InviteGuestsModal({ event, communityTag, eventId, onClose }: Pro
         }
         const overrides = perRecipientMessages(recipients);
 
-        const res = await fetch(
-            `${apiBase()}/api/communities/${communityTag}/events/${eventId}/invitations`,
+        const res = await client.fetch("invitations.send", { communityTag, eventId },
             {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -249,8 +249,6 @@ export function InviteGuestsModal({ event, communityTag, eventId, onClose }: Pro
                             eventId={eventId}
                             customMessage={message}
                             recipientName="Sarah"
-                            authHeaders={authHeaders}
-                            apiBaseUrl={apiBase()}
                             canCustomize={true}
                         />
                     </>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import * as React from "react";
 import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
 import { activeListings, ListingRows } from "./listingRows";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 interface Props {
@@ -36,16 +36,16 @@ interface Props {
  * the Communities tab.
  */
 export function CancelEventModal({ event, communityTag, isCancelled, isPaid, attendeeCount, onClose, onDone, showToast }: Props) {
-  const { apiBaseUrl, authHeaders } = useEventManagementConfig();
+  const { authHeaders } = useEventManagementConfig();
+  const client = useEventManageClient();
   const [saving, setSaving] = useState(false);
   const t = useEventT("eventsUi.manageUi.cancelEventModal");
 
   async function execute() {
-    const endpoint = isCancelled ? "reopen" : "cancel";
     const failed = isCancelled ? t("failedToReopen") : t("failedToCancel");
     setSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/${endpoint}`, {
+      const res = await client.fetch(isCancelled ? "event.reopen" : "event.cancel", { communityTag, eventId: event.id }, {
         method: "POST",
         headers: authHeaders(),
       });

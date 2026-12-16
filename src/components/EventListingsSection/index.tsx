@@ -27,7 +27,7 @@
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { useState, useEffect } from "react";
-import { useEventManagementConfig, useJsonHeaders } from "../../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { portalTo } from "../../ui/portal-to";
 
@@ -72,6 +72,11 @@ export interface EventListingsSectionProps {
   /** Refresh the event payload upstream after a listing mutates. */
   onUpdate: () => void;
   showToast: (msg: string) => void;
+  /**
+   * The page's community. The app's listing routes don't need it; a partner
+   * site's do (every v1 route sits under the site's own community).
+   */
+  communityTag?: string;
 }
 
 type RowAction =
@@ -84,7 +89,9 @@ export function EventListingsSection({
   availableCommunities,
   onUpdate,
   showToast,
+  communityTag = "",
 }: EventListingsSectionProps) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const tx = useEventT("eventsUi.manageUi.eventListingsSection");
@@ -106,7 +113,7 @@ export function EventListingsSection({
 
   async function fetchListings(id: string) {
     try {
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/event/${id}`, { headers: authHeaders() });
+      const res = await client.fetch("listing.list", { communityTag, eventId: id }, { headers: authHeaders() });
       if (res.ok) setListings(await res.json());
     } catch { /* */ }
     finally { setLoading(false); }
@@ -122,7 +129,7 @@ export function EventListingsSection({
     if (!listing.id) return;
     setRowSaving(listing.id);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/${listing.id}/visibility`, {
+      const res = await client.fetch("listing.setVisibility", { communityTag, listingId: listing.id }, {
         method: "PATCH", headers: jsonHeaders(), body: JSON.stringify({ isHidden }),
       });
       if (res.ok) {
@@ -142,7 +149,7 @@ export function EventListingsSection({
     setPendingAction(null);
     setRowSaving(action.listingId);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/${action.listingId}/status`, {
+      const res = await client.fetch("listing.setStatus", { communityTag, listingId: action.listingId }, {
         method: "PATCH", headers: jsonHeaders(), body: JSON.stringify({ status: "CANCELLED" }),
       });
       if (res.ok) {
@@ -161,12 +168,13 @@ export function EventListingsSection({
     .filter(c => !addedTags.has(c.communityTag.toLowerCase()));
   const leaderCommunities = candidateCommunities.filter(c => c.isLeader);
   const memberCommunities = candidateCommunities.filter(c => !c.isLeader);
-  const showAddButton = !isPast && (availableCommunities?.length ?? 0) > 0;
+  // A partner site lists the event only in its own community.
+  const showAddButton = !isPast && (availableCommunities?.length ?? 0) > 0 && client.supports("listing.selfList");
 
   async function handleLeaderAdd(c: AvailableCommunity) {
     setAddSaving(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/self-list`, {
+      const res = await client.fetch("listing.selfList", { communityTag }, {
         method: "POST", headers: jsonHeaders(),
         body: JSON.stringify({ eventId: event.id, communityTag: c.communityTag }),
       });
@@ -186,7 +194,7 @@ export function EventListingsSection({
     try {
       const body: Record<string, unknown> = { eventId: event.id, communityTag: tag };
       if (rate !== undefined) body.commissionRate = rate;
-      const res = await fetch(`${apiBaseUrl}/api/event-listings/request`, {
+      const res = await client.fetch("listing.request", { communityTag }, {
         method: "POST", headers: jsonHeaders(), body: JSON.stringify(body),
       });
       if (res.ok) {
