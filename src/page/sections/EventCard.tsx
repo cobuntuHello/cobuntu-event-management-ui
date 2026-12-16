@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { CalendarClock } from "lucide-react";
 import { eventDateLocale, formatEventDate, formatEventTime, getTimezoneAbbr, PencilIcon, missingRequirementLabel } from "../helpers";
 import { useEventT } from "../../create-wizard/i18n";
@@ -42,6 +42,8 @@ interface Props {
   /** The category and sub-category, already resolved to names. Absent: no row. */
   category?: { label: string | null } | null;
   onEditCategory?: () => void;
+  /** Held elsewhere (a venue booking): the date and place rows lock, and this note says where they change. */
+  dateAndPlaceHeld?: ReactNode;
 }
 
 export function EventCard({
@@ -52,9 +54,12 @@ export function EventCard({
   curateReadOnly,
   category,
   onEditCategory,
+  dateAndPlaceHeld,
 }: Props) {
   // A field that cannot change any more: past, or not this viewer's to change.
   const locked = readOnly || isPast;
+  // The date and place also lock while something outside the page holds them.
+  const whenWhereLocked = locked || !!dateAndPlaceHeld;
   // Name, pictures, tags, category: open after the end (see curateReadOnly).
   const curateLocked = curateReadOnly ?? readOnly;
   const [urlCopied, setUrlCopied] = useState(false);
@@ -147,7 +152,7 @@ export function EventCard({
             {/* Distribution moved to SettingsDrawer (feat/manage-event-restructure). */}
 
             {/* Location */}
-            <InfoRow onClick={!locked ? onEditLocation : undefined} disabled={locked}
+            <InfoRow onClick={!whenWhereLocked ? onEditLocation : undefined} disabled={whenWhereLocked}
               icon={event.onlineUrl && !event.physicalLocation
                 ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
                 : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -160,11 +165,11 @@ export function EventCard({
             </InfoRow>
 
             {/* Date */}
-            <InfoRow onClick={!locked ? onEditDateTime : undefined} disabled={locked}
+            <InfoRow onClick={!whenWhereLocked ? onEditDateTime : undefined} disabled={whenWhereLocked}
               customIcon={
                 <div className="shrink-0 w-11 h-11 rounded-lg border border-zinc-200 overflow-hidden flex flex-col relative">
                   {startDate ? (
-                    <div className={`flex flex-col w-full h-full ${locked ? "" : "group-hover:opacity-0 transition-opacity"}`}>
+                    <div className={`flex flex-col w-full h-full ${whenWhereLocked ? "" : "group-hover:opacity-0 transition-opacity"}`}>
                       <div className="bg-zinc-100 px-1.5 py-0.5 flex items-center justify-center">
                         <span className="text-[9px] font-medium text-zinc-500">
                           {startDate.toLocaleDateString(eventDateLocale(), { month: "short" })}
@@ -177,11 +182,11 @@ export function EventCard({
                   ) : (
                     /* "Date to be announced" (T-320): an icon, not "---" over
                        "?", which read as a broken badge on a normal state. */
-                    <div className={`flex w-full h-full items-center justify-center bg-white ${locked ? "" : "group-hover:opacity-0 transition-opacity"}`}>
+                    <div className={`flex w-full h-full items-center justify-center bg-white ${whenWhereLocked ? "" : "group-hover:opacity-0 transition-opacity"}`}>
                       <CalendarClock className="h-5 w-5 text-zinc-400" strokeWidth={2} />
                     </div>
                   )}
-                  {!locked && (
+                  {!whenWhereLocked && (
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-zinc-100"><PencilIcon /></div>
                   )}
                 </div>
@@ -200,6 +205,10 @@ export function EventCard({
                 )}
               </div>
             </InfoRow>
+
+            {dateAndPlaceHeld && (
+              <p className="px-1 text-xs text-zinc-500" data-testid="date-place-held">{dateAndPlaceHeld}</p>
+            )}
 
             {/* No price row.
                 Pricing has its own tab now, where the tier list and the
