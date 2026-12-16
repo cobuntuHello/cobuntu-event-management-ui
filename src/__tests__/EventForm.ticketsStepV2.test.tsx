@@ -199,12 +199,41 @@ describe("Tickets & sign-up step: the Stripe banner", () => {
   });
 
   it("the ticket window shows the same pair under the price, and Save stays possible", async () => {
-    render({ ...personal, initialData: { ...initial, tiers: [{ localId: "a", name: "Standard", description: "", price: "65", currency: "EUR", capacity: "" }] } });
+    const stripeStatus = async () => ({ connected: false, chargesEnabled: false });
+    renderWithConfig(
+      <EventForm communityTag="c-1" onChange={vi.fn()} page="tickets" communityName="Cobuntu" {...personal}
+        initialData={{ ...initial, tiers: [{ localId: "a", name: "Standard", description: "", price: "65", currency: "EUR", capacity: "" }] }} />,
+      { config: { stripeStatus } as any },
+    );
     fireEvent.click((await screen.findAllByRole("button", { name: /Standard/ }))[0]!);
     const notice = await screen.findByTestId("stripe-owner-notice");
     expect(notice.textContent).toContain("Connect Stripe to charge for this ticket");
     expect(notice.textContent).toContain("You can save it now. It stays a draft until Stripe is connected.");
     expect(within(notice).getByTestId("stripe-owner-icon")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })?.hasAttribute("disabled") ?? false).toBe(false);
+  });
+
+  it("names the COMMUNITY's account in the ticket window of a community-owned event", async () => {
+    const stripeStatus = async () => ({ connected: true, chargesEnabled: true }); // the member's own is fine; the community's is not
+    renderWithConfig(
+      <EventForm communityTag="c-1" onChange={vi.fn()} page="tickets" {...community}
+        initialData={{ ...initial, tiers: [{ localId: "a", name: "Standard", description: "", price: "65", currency: "EUR", capacity: "" }] }} />,
+      { config: { stripeStatus } as any },
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /Standard/ }))[0]!);
+    const notice = await screen.findByTestId("stripe-owner-notice");
+    expect(notice.textContent).toContain("Connect Finance Social Club's Stripe to charge for this ticket");
+  });
+
+  it("shows no notice in the ticket window for a free ticket", async () => {
+    const stripeStatus = async () => ({ connected: false, chargesEnabled: false });
+    renderWithConfig(
+      <EventForm communityTag="c-1" onChange={vi.fn()} page="tickets" {...personal}
+        initialData={{ ...initial, tiers: [{ localId: "a", name: "Standard", description: "", price: "0", currency: "EUR", capacity: "" }] }} />,
+      { config: { stripeStatus } as any },
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /Standard/ }))[0]!);
+    await screen.findByRole("button", { name: "Save" });
+    expect(screen.queryByTestId("stripe-owner-notice")).toBeNull();
   });
 });

@@ -197,7 +197,10 @@ export function StripePayoutNotice({
   const t = useEventT("eventsUi.manageUi.stripeStatus");
   // In the creation wizard the notice says WHOSE account it is, with the owner's icon.
   const owner = useStripeOwner();
-  if (!known || connected) return null;
+  // `known` is also the "this ticket has a price" guard (the lookup is only enabled for a
+  // priced ticket); in the wizard the owner's own `connected` decides, because the lookup
+  // answers for whichever account the host app wired, which is the member's.
+  if (!known || (owner ? owner.connected : connected)) return null;
   if (owner) return <StripeOwnerNotice owner={owner} />;
   return (
     <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200/70">

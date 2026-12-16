@@ -1275,6 +1275,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
         communityName,
         communityIcon,
         connectUrl: stripeConnectHref || null,
+        connected: !!stripeStatus.connected,
       }
     : null;
   const stripeBannerOwner = stripeOwnerValue && stripeStatus.known && !stripeStatus.connected ? stripeOwnerValue : null;

@@ -36,6 +36,13 @@ export interface StripeOwnerValue {
   communityIcon?: string | null;
   /** Where the host connects the account. Empty when the host app gives none: no button then. */
   connectUrl?: string | null;
+  /**
+   * Is the account that would be PAID connected: the host's own on a personal
+   * event, the community's on a community-owned one. The ticket window's own
+   * lookup answers for whichever account the host app wired, which is the
+   * member's; this is the form's answer for the right one.
+   */
+  connected: boolean;
 }
 
 const StripeOwnerContext = React.createContext<StripeOwnerValue | null>(null);

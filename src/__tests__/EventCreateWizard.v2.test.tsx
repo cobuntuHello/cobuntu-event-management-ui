@@ -516,3 +516,66 @@ describe("EventCreateWizard v2: Continue where you left off", () => {
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
   });
 });
+
+/*
+ * Stripe not connected (clean-look wizard, 16 Dec 2026). A host can set a price and keep
+ * going to the tickets step, but Create event waits while a ticket has a price or donations
+ * are on and the account that would be PAID is not connected: the host's own on a personal
+ * event, the community's on a community-owned one. Free tickets never wait.
+ */
+describe("EventCreateWizard v2: Stripe not connected", () => {
+  const NOTE = "Connect Stripe to continue with paid tickets. Free tickets can continue without it.";
+  const notConnected = () => transport({ stripeStatus: vi.fn(async () => ({ connected: false, chargesEnabled: false })) });
+
+  async function toTickets() {
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+  }
+
+  it("a personal event: Create event is disabled with a paid ticket, and the footer says why", async () => {
+    renderWizard({ transport: notConnected() });
+    await toTickets();
+    await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(true));
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it("a personal event with only free tickets creates as normal", async () => {
+    h.fake = fake({ tiers: [{ name: "Dinner", price: "0", capacity: null, currency: "EUR" }] });
+    const tr = notConnected();
+    renderWizard({ transport: tr });
+    await toTickets();
+    await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(false));
+    expect(screen.queryByText(NOTE)).toBeNull();
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+  });
+
+  it("donations count as paid: Create event waits with donations on and Stripe missing", async () => {
+    h.fake = fake({ tiers: [{ name: "Dinner", price: "0", capacity: null, currency: "EUR" }], donation: { enabled: true, mode: "fixed", amounts: ["5"], minAmount: "", label: "", currency: "EUR" } });
+    renderWizard({ transport: notConnected() });
+    await toTickets();
+    await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(true));
+  });
+
+  it("is enabled once Stripe is connected", async () => {
+    renderWizard();
+    await toTickets();
+    await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(false));
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("a community-owned event follows the COMMUNITY's account, not the member's", async () => {
+    // The member's own Stripe is fine; the community's is not connected.
+    const tr = transport({ stripeStatus: vi.fn(async () => ({ connected: true, chargesEnabled: true })) });
+    renderWizard({
+      transport: tr,
+      community: { tag: "cobuntu", id: "c1", name: "Cobuntu", memberFeeModel: "FLAT", memberRequireApproval: true, payments: { connected: false, chargesEnabled: false } } as any,
+      canCreateForCommunity: true,
+      ownershipMode: "communityOnly" as const,
+      hideSteps: ["ownership" as const],
+    });
+    await toTickets();
+    await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(true));
+  });
+});
