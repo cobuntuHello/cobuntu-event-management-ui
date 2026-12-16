@@ -192,6 +192,16 @@ export interface EventManagePageProps {
   extraViews?: readonly ExtraView[];
 
   /**
+   * The event's date and place are held by something outside this page, and
+   * this note says where they change. Details shows both rows without their
+   * edit buttons and the note under them. tejahouse.com passes it while a
+   * venue booking holds the event: the date moves through the booking, and
+   * the backend drops date and place edits then too (VenueBookingGuard).
+   * Omitted (the apps), the rows edit as before.
+   */
+  dateAndPlaceHeld?: React.ReactNode;
+
+  /**
    * The shared header's inputs. Preferred over `header`: passing these gets
    * both apps the SAME breadcrumbs, icons and buttons, which is the whole
    * point — a slot per app is how the two headers diverged in the first place.
@@ -282,6 +292,7 @@ export function EventManagePage({
   reviewerMode = false,
   onReviewerBack,
   extraViews,
+  dateAndPlaceHeld,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
   // loudly, rather than three views deep on a fetch.
@@ -382,6 +393,7 @@ export function EventManagePage({
           onDelete={onDelete}
           showToast={showToast}
           sellerMemberPricing={sellerMemberPricing}
+          dateAndPlaceHeld={dateAndPlaceHeld}
         />
       );
       break;

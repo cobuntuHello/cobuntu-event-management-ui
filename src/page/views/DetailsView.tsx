@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   PriceEditModal,
@@ -61,9 +61,11 @@ interface Props {
    * See docs/features/user-owned-member-pricing.md in the backend repo.
    */
   sellerMemberPricing?: boolean;
+  /** Held elsewhere: the date and place rows lock, with this note (EventManagePage's dateAndPlaceHeld). */
+  dateAndPlaceHeld?: ReactNode;
 }
 
-export function DetailsView({ event, communityTag, eventId, isPublished, onUpdate, onDelete, showToast, sellerMemberPricing }: Props) {
+export function DetailsView({ event, communityTag, eventId, isPublished, onUpdate, onDelete, showToast, sellerMemberPricing, dateAndPlaceHeld }: Props) {
   const router = useRouter();
   const [modal, setModalState] = useState<EventModal>(null);
   const [bannerCropOpen, setBannerCropOpenState] = useState(false);
@@ -164,6 +166,7 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
         curateReadOnly={!canCurate}
         category={categories.length > 0 ? { label: categoryLabel } : null}
         onEditCategory={() => setModal("category")}
+        dateAndPlaceHeld={dateAndPlaceHeld}
       />
 
       {/*
