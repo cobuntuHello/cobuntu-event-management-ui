@@ -5,6 +5,7 @@ import * as React from "react";
 import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { portalTo } from "../ui/portal-to";
+import { StripeOwnerNotice, useStripeOwner } from "../ui/stripe-owner";
 
 export interface StripeStatus {
   connected: boolean;
@@ -194,7 +195,10 @@ export function StripePayoutNotice({
 }) {
   const { stripeConnectUrl, stripeConnectNewTab } = useEventManagementConfig();
   const t = useEventT("eventsUi.manageUi.stripeStatus");
+  // In the creation wizard the notice says WHOSE account it is, with the owner's icon.
+  const owner = useStripeOwner();
   if (!known || connected) return null;
+  if (owner) return <StripeOwnerNotice owner={owner} />;
   return (
     <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200/70">
       <p className="text-[12px] font-medium text-amber-900">

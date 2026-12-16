@@ -36,11 +36,13 @@ import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { blankTier, blankDonation, formSummary, getSymbol, tierFormMode } from "./PriceEditModal/helpers";
 import { PresetPricesContext, presetAmount, isPresetAmount, type PresetPrices, type QuickTier } from "./PriceEditModal/presets";
 import { DonationsField } from "./PriceEditModal/DonationsField";
+import { StripeOwnerBanner, StripeOwnerProvider, type StripeOwnerValue } from "../ui/stripe-owner";
+import { V2Section } from "../ui/v2-section";
 import { EventCapacityWindow } from "./EventCapacityWindow";
 import { EventCurrencyWindow, currencyDisplayName, currencySymbolOf } from "./EventCurrencyWindow";
 import { EventLocationWindow } from "./EventLocationWindow";
 import {
-  SectionLabel, V2AddButton, V2Row, V2TicketRow, V2ToggleRow, V2WindowProvider, WizardMotionStyles,
+  V2AddButton, V2Row, V2TicketRow, V2ToggleRow, V2WindowProvider, WizardMotionStyles,
 } from "@cobuntu/management-ui-shared";
 // `StripeRequiredWarning` deliberately not imported — see openTierModal for
 // why configuring a price is the wrong moment to check a payment account.
@@ -1259,6 +1261,25 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   const { stripeConnectUrl } = useEventManagementConfig();
 
   /*
+   * Whose account would be paid, for the wizard's Stripe banner and the ticket
+   * window's notice. Only the creation wizard's pages get it; the manage form
+   * keeps its plain notice. The banner itself shows only on a PROVEN
+   * "not connected" (`known`), never on a failed or forbidden lookup.
+   */
+  const stripeConnectHref = stripeStatusOverride?.connectUrl ?? (stripeConnectUrl ? stripeConnectUrl(communityTag) : undefined);
+  const stripeOwnerValue: StripeOwnerValue | null = v2Slices
+    ? {
+        ownership: ownership === "community" ? "community" : "personal",
+        userName,
+        userAvatar,
+        communityName,
+        communityIcon,
+        connectUrl: stripeConnectHref || null,
+      }
+    : null;
+  const stripeBannerOwner = stripeOwnerValue && stripeStatus.known && !stripeStatus.connected ? stripeOwnerValue : null;
+
+  /*
    * The FIRST tier is the source of truth for "is this priced", matching the
    * precedent already set by `donation`'s currency seed above
    * (`blankDonation(initialData?.tiers?.[0]?.currency || "EUR")`) — when
@@ -1387,6 +1408,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   );
 
   return (
+    <StripeOwnerProvider value={stripeOwnerValue}>
     <div>
       {/* ─── LISTING — the event's own details (title, banner, schedule,
             location, description, tags, category). Hidden on the wizard's
@@ -1643,20 +1665,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           the "Good to know" tip belonged to the old single page and are not on
           this step. Every other page keeps the layout below. */}
       {page === "tickets" && (() => {
-        const paidGateKnown = stripeStatus.known && stripeStatus.connected;
-        const presets: { key: PresetKey; title: string; body: string; icon: React.ReactNode; locked?: boolean; hint?: string }[] = [
-          { key: "free", title: tf("presetFreeTitle"), icon: <Ticket size={20} strokeWidth={1.9} />, body: tf("presetFreeBody") },
-          {
-            key: "paid", title: tf("presetPaidTitle"), icon: <CreditCard size={20} strokeWidth={1.9} />, body: tf("presetPaidBody"),
-            locked: !paidGateKnown,
-            hint: paidGateKnown ? undefined : (stripeStatusOverride?.copy?.paidHint ?? tf("connectStripePayments")),
-          },
-          {
-            key: "donations", title: tf("presetDonationsTitle"), icon: <Heart size={20} strokeWidth={1.9} />, body: tf("presetDonationsBody"),
-            locked: !paidGateKnown,
-            hint: paidGateKnown ? undefined : (stripeStatusOverride?.copy?.donationsHint ?? tf("connectStripeDonations")),
-          },
-        ];
         const visibleTiers = tiers;
         const own = tiers.filter((t) => t.name.trim() && tierFormMode(t) === "own").map((t) => t.name.trim());
         const asks = formSummary(sharedForm);
@@ -1683,36 +1691,10 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               />
             )}
 
-            {/* Entry: three cards, one tap each. The picked one is DERIVED from
-                the current tiers (selectedPreset), never tracked separately. */}
-            <div className="cw2-rows grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
-              {presets.map((c) => {
-                const isSelected = selectedPreset === c.key;
-                return (
-                  <button
-                    key={c.key}
-                    type="button"
-                    onClick={() => handlePresetClick(c.key)}
-                    aria-pressed={isSelected}
-                    className={`cw2-pick h-full flex flex-col items-start gap-2 text-left cursor-pointer ${c.locked ? "opacity-75" : ""}`}
-                  >
-                    {isSelected && (
-                      <span className="cw2-pickmark" aria-hidden><Check size={16} strokeWidth={3} /></span>
-                    )}
-                    <span className="cw2-bub">{c.icon}</span>
-                    <span className="flex flex-col gap-0.5">
-                      <b className="text-[15px] font-semibold text-zinc-900">{c.title}</b>
-                      <span className="text-[12.5px] leading-snug text-zinc-500">{c.body}</span>
-                    </span>
-                    {c.hint && <span className="text-[11.5px] font-medium text-amber-700">{c.hint}</span>}
-                  </button>
-                );
-              })}
-            </div>
+            {/* No account to be paid into yet: say whose it is, with the pair of icons. */}
+            {stripeBannerOwner && <StripeOwnerBanner owner={stripeBannerOwner} />}
 
-            {/* Tickets */}
-            <SectionLabel className="mt-7">{tf("sectionTickets")}</SectionLabel>
-            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
+            <V2Section first title={tf("sectionTickets")} sub={tf("sectionTicketsSub")}>
               {visibleTiers.map((t) => {
                 const published = t.publishedAt !== null && t.publishedAt !== undefined;
                 const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
@@ -1743,11 +1725,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 );
               })}
               <V2AddButton onClick={() => addAndEditTier()}>{tf("addTicket")}</V2AddButton>
-            </div>
 
-            {/* For the whole event */}
-            <SectionLabel className="mt-8">{tf("sectionWholeEvent")}</SectionLabel>
-            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
               {/* T-519: ONE currency for the whole event, set here and nowhere
                   else in the wizard. Saving it rewrites every ticket and the
                   donation, so a checkout never mixes currencies. Per-ticket
@@ -1760,6 +1738,31 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 onClick={() => setIsCurrencyOpen(true)}
                 testId="event-currency-row"
               />
+            </V2Section>
+
+            <V2Section title={tf("sectionDonations")} sub={tf("sectionDonationsSub")}>
+              {/* Donations keep their own behaviour (switch + settings window,
+                  and the Stripe check); only the look comes from the board. */}
+              <div className="cw2-don">
+                <DonationsField
+                  donation={donation}
+                  onUpdate={(patch) => {
+                    setPresetDirty(true);
+                    setDonation((d) => ({ ...d, ...patch }));
+                  }}
+                  defaultCurrency={tiers[0]?.currency || "EUR"}
+                  receive={stripeStatus.known ? {
+                    ready: !!stripeStatus.connected,
+                    onConnect: () => {
+                      const url = stripeStatusOverride?.connectUrl ?? (stripeConnectUrl ? stripeConnectUrl(communityTag) : undefined);
+                      if (url) setPendingStripeLeaveUrl(url);
+                    },
+                  } : undefined}
+                />
+              </div>
+            </V2Section>
+
+            <V2Section title={tf("sectionRegistration")} sub={tf("sectionRegistrationSub")}>
               <V2Row
                 icon={<Users size={19} strokeWidth={1.9} />}
                 tint="capacity"
@@ -1777,6 +1780,18 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
                 testId="event-form-row"
               />
+              <V2ToggleRow
+                icon={<CircleCheck size={19} strokeWidth={1.9} />}
+                tint="approval"
+                title={tf("requireApprovalRow")}
+                sub={requiresApproval ? tf("approvalOn") : tf("approvalOff")}
+                checked={requiresApproval}
+                onToggle={() => setRequiresApproval(!requiresApproval)}
+                testId="approval-row"
+              />
+            </V2Section>
+
+            <V2Section title={tf("sectionExtras")} sub={tf("sectionExtrasSub")}>
               {/* T-448: the event's member prices, for every paid ticket now
                   and later (boards T448-TicketsSet / -TicketsOff / -TicketsAllFree).
                   Greyed while every ticket is free: free tickets never get a
@@ -1809,20 +1824,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   <ChevronRight size={16} className="shrink-0" style={{ color: "#e4e4e7" }} aria-hidden />
                 </button>
               ))}
-              <V2ToggleRow
-                icon={<CircleCheck size={19} strokeWidth={1.9} />}
-                tint="approval"
-                title={tf("requireApprovalRow")}
-                sub={requiresApproval ? tf("approvalOn") : tf("approvalOff")}
-                checked={requiresApproval}
-                onToggle={() => setRequiresApproval(!requiresApproval)}
-                testId="approval-row"
-              />
-            </div>
-
-            {/* Optional */}
-            <SectionLabel className="mt-8">{tf("sectionOptional")}</SectionLabel>
-            <div className="cw2-rows mt-2.5 flex flex-col gap-2.5">
               <V2Row
                 icon={<ListChecks size={19} strokeWidth={1.9} />}
                 tint="included"
@@ -1833,38 +1834,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 onClick={() => setIsValueLinesOpen(true)}
                 testId="what-buyers-get-row"
               />
-              {/* Donations keep their own behaviour (switch + settings window,
-                  and the Stripe check); only the look comes from the board. */}
-              <div className="cw2-don">
-                <DonationsField
-                  donation={donation}
-                  onUpdate={(patch) => {
-                    setPresetDirty(true);
-                    setDonation((d) => ({ ...d, ...patch }));
-                  }}
-                  defaultCurrency={tiers[0]?.currency || "EUR"}
-                  receive={stripeStatus.known ? {
-                    ready: !!stripeStatus.connected,
-                    onConnect: () => {
-                      const url = stripeStatusOverride?.connectUrl ?? (stripeConnectUrl ? stripeConnectUrl(communityTag) : undefined);
-                      if (url) setPendingStripeLeaveUrl(url);
-                    },
-                  } : undefined}
-                />
-              </div>
-            </div>
+            </V2Section>
 
-            <DiscardPrompt
-              open={pendingPresetClick !== null}
-              onCancel={() => setPendingPresetClick(null)}
-              onConfirm={() => {
-                if (pendingPresetClick) applyPreset(pendingPresetClick);
-                setPendingPresetClick(null);
-              }}
-              title={tf("resetPresetTitle")}
-              message={tf("resetPresetMessage")}
-              confirmLabel={tf("reset")}
-            />
             <ConfirmLeaveModal
               open={pendingStripeLeaveUrl !== null}
               onCancel={() => setPendingStripeLeaveUrl(null)}
@@ -2973,5 +2944,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       </Dialog>
 
     </div>
+    </StripeOwnerProvider>
   );
 }

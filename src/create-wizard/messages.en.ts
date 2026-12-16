@@ -104,6 +104,7 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "v2PackageSub": "{community} offers to sell {name} with you. Compare them and pick one.",
       "v2CreateEvent": "Create event",
       "v2NoteForm": "Free to host. Your progress saves as a draft as you go.",
+      "v2NoteNeedStripe": "Connect Stripe to continue with paid tickets. Free tickets can continue without it.",
       "v2NoteAccessPersonal": "Your event is created right away. You can list it to sell next.",
       "v2NoteAccessCommunity": "It goes live as soon as you create it.",
       "v2DraftsBanner": "You have {count, plural, one {# unfinished event} other {# unfinished events}}",

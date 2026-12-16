@@ -719,6 +719,9 @@ function WizardInner({
         },
       };
 
+  /** Can the account that would be paid take charges: the host's own (personal) or the community's. */
+  const stripeOwnerReady = stripeStatusOverride.connected;
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -1225,15 +1228,19 @@ function WizardInner({
       };
     }
     const createsHere = createStepOf(activeSteps as unknown as CreateStepV2[]) === at;
+    // Paid tickets or donations, and the account that would be paid is not connected:
+    // the create button waits. Free tickets never do. (Option A, 16 Dec 2026: a host can
+    // still set the price and save the draft; the create is what waits.)
+    const stripeBlocksCreate = createsHere && paidIntent && !stripeOwnerReady && !stripeReadiness.loading;
     const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
     const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
     return {
-      note: t(createsHere ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
+      note: t(stripeBlocksCreate ? "v2NoteNeedStripe" : createsHere ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
       left: hasBack
         ? <WizardButton onClick={goBack} disabled={creating}>{t("back")}</WizardButton>
         : <WizardButton onClick={cancel} disabled={creating}>{t("cancel")}</WizardButton>,
       right: createsHere
-        ? <WizardButton primary onClick={() => handleSubmit(v2CreateAction)} disabled={creating}>{creating ? t("creating") : t("v2CreateEvent")}</WizardButton>
+        ? <WizardButton primary onClick={() => handleSubmit(v2CreateAction)} disabled={creating || stripeBlocksCreate}>{creating ? t("creating") : t("v2CreateEvent")}</WizardButton>
         : <WizardButton primary onClick={goNext} disabled={creating || pickPending}>{t("next")}</WizardButton>,
     };
   }
@@ -1336,7 +1343,7 @@ function WizardInner({
         only for a personal event. A community-owned event pays out to the
         community instead; see the banner below.
       */}
-      {(stripeMissing || (effectiveOwnership === "personal" && paidIntent && !stripeReadiness.loading && !stripeReadiness.ready)) && (
+      {(stripeMissing || (!v2 && effectiveOwnership === "personal" && paidIntent && !stripeReadiness.loading && !stripeReadiness.ready)) && (
         <FormNoticeBanner
           className="mb-6"
           title={t("connectStripeTitle")}
