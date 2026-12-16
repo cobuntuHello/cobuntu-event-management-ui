@@ -49,6 +49,7 @@ export function DonationsField(props: DonationsFieldProps) {
       tierNoun={t("tierNoun")}
       modalShell={ModalShell}
       showMoments
+      rowTitle={t("rowTitle")}
     />
   );
 }

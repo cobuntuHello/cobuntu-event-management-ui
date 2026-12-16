@@ -27,7 +27,7 @@
     "react-dom": ">=19"
   },
   "dependencies": {
-    "@cobuntu/management-ui-shared": "github:cobuntuHello/cobuntu-management-ui-shared#359238558722758c185e545ba68eaa97067446ce",
+    "@cobuntu/management-ui-shared": "github:cobuntuHello/cobuntu-management-ui-shared#3ac41928eace6b73e0d1fb952496f7d07250c2a8",
     "@cobuntu/sales-ui": "github:cobuntuHello/cobuntu-sales-ui#515f6172ac56d4ad231fb24d71b2cb4933146b09",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",

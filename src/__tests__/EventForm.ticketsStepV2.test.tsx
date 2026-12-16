@@ -200,7 +200,7 @@ describe("Tickets & sign-up step: the Stripe banner", () => {
 
   it("the ticket window shows the same pair under the price, and Save stays possible", async () => {
     render({ ...personal, initialData: { ...initial, tiers: [{ localId: "a", name: "Standard", description: "", price: "65", currency: "EUR", capacity: "" }] } });
-    fireEvent.click(await screen.findByRole("button", { name: /Standard/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /Standard/ }))[0]!);
     const notice = await screen.findByTestId("stripe-owner-notice");
     expect(notice.textContent).toContain("Connect Stripe to charge for this ticket");
     expect(notice.textContent).toContain("You can save it now. It stays a draft until Stripe is connected.");
