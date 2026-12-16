@@ -31,9 +31,9 @@ import { useEventT } from "../create-wizard/i18n";
 export interface StripeOwnerValue {
   ownership: "community" | "personal";
   userName?: string;
-  userAvatar?: string;
+  userAvatar?: string | null;
   communityName?: string;
-  communityIcon?: string;
+  communityIcon?: string | null;
   /** Where the host connects the account. Empty when the host app gives none: no button then. */
   connectUrl?: string | null;
 }
