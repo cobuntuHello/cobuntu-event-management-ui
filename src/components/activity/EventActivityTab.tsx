@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { EmptyState as SharedEmptyState, ActivityIcon, ManageSectionHeader } from "@cobuntu/management-ui-shared";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
@@ -62,6 +62,7 @@ interface ListResponse {
 
 export function EventActivityTab({ event, communityTag, pageSize = 25 }: EventActivityTabProps) {
     const config = useEventManagementConfig();
+    const client = useEventManageClient();
     const tx = useEventT("eventsUi.manageUi.eventActivityTab");
     const API = config.apiBaseUrl;
     const UserAvatar = config.UserAvatar ?? UserAvatarFallback;
@@ -101,10 +102,10 @@ export function EventActivityTab({ event, communityTag, pageSize = 25 }: EventAc
                  */
                 const qs = new URLSearchParams({ limit: String(pageSize) });
                 if (pageCursor) qs.set("cursor", pageCursor);
-                const res = await fetch(
-                    `${API}/api/communities/${communityTag}/events/${eventIdOrSlug}/activity?${qs.toString()}`,
-                    { headers: config.authHeaders() },
-                );
+                const res = await client.fetch("event.activity", { communityTag, eventId: eventIdOrSlug }, {
+                    headers: config.authHeaders(),
+                    query: Object.fromEntries(qs.entries()),
+                });
                 if (!res.ok) {
                     // 403 from this endpoint means the manage-page gate
                     // didn't fire (PR 1's redirect). Surface a clear

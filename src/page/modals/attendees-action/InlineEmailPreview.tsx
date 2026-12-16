@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useEventT } from "../../../create-wizard/i18n";
+import { useEventManageClient } from "../../../config";
 
 /**
  * Inline, always-visible preview of the actual invitation email a host
@@ -41,8 +42,6 @@ interface Props {
     eventId: string;
     customMessage: string;
     recipientName: string;
-    authHeaders: () => Record<string, string>;
-    apiBaseUrl: string;
     /** Whether the current user can open the Customize editor. */
     canCustomize: boolean;
 }
@@ -52,11 +51,10 @@ export function InlineEmailPreview({
     eventId,
     customMessage,
     recipientName,
-    authHeaders,
-    apiBaseUrl,
     canCustomize,
 }: Props) {
     const tx = useEventT("eventsUi.manageUi.inlineEmailPreview");
+    const client = useEventManageClient();
     const [html, setHtml] = useState<string | null>(null);
     const [isCustomized, setIsCustomized] = useState<boolean>(false);
     const [fetchKey, setFetchKey] = useState(0);
@@ -66,10 +64,9 @@ export function InlineEmailPreview({
         let cancelled = false;
         const t = setTimeout(async () => {
             try {
-                const url = `${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/email-templates/event/preview`
-                    + `?customMessage=${encodeURIComponent(customMessage)}`
-                    + `&recipientName=${encodeURIComponent(recipientName)}`;
-                const res = await fetch(url, { headers: authHeaders() });
+                const res = await client.fetch("email.eventPreview", { communityTag, eventId }, {
+                    query: { customMessage, recipientName },
+                });
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
                 if (typeof data?.html === "string") {
@@ -80,7 +77,7 @@ export function InlineEmailPreview({
         }, 300);
         return () => { cancelled = true; clearTimeout(t); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [customMessage, recipientName, fetchKey, communityTag, eventId, apiBaseUrl]);
+    }, [customMessage, recipientName, fetchKey, communityTag, eventId, client]);
 
     // Re-fetch on tab focus. Hosts who pop out to Customize → save →
     // return to this tab see the updated branding without a manual

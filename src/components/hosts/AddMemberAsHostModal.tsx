@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { PersonPickerModal, userIdsOf, type Recipient } from "@cobuntu/management-ui-shared";
@@ -70,6 +70,7 @@ export function AddMemberAsHostModal({
     onAdded,
     withRoles = false,
 }: AddMemberAsHostModalProps) {
+    const client = useEventManageClient();
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.addMemberAsHostModal");
     const tr = useEventT("eventsUi.manageUi.itemRoles");
@@ -87,7 +88,7 @@ export function AddMemberAsHostModal({
            so the picker is mounted without `emails`. */
         const [userId] = userIdsOf(recipients);
         if (!userId) throw new Error(tx("errChoose"));
-        const res = await fetch(`${config.apiBaseUrl}/api/events/${eventId}/hosts`, {
+        const res = await client.fetch("hosts.add", { communityTag, eventId }, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...config.authHeaders() },
             body: JSON.stringify(withRoles ? { userId, role } : { userId }),

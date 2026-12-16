@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ActionDialog, DialogButton, DialogButtons, DialogNote, DialogSection } from "./ActionDialog";
-import { useEventManagementConfig } from "../config";
+import { useEventManagementConfig, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 /**
@@ -42,6 +42,7 @@ export interface CreateGroupChatModalProps {
 export function CreateGroupChatModal({
   event, communityTag, onClose, showToast, attendeeCount, onCreated,
 }: CreateGroupChatModalProps) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const isLarge = typeof attendeeCount === "number" && attendeeCount >= SOFT_THRESHOLD;
   // Large events default to announce-only — the host can still flip it.
@@ -53,8 +54,7 @@ export function CreateGroupChatModal({
   async function execute() {
     setSaving(true);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/group-chat`,
+      const res = await client.fetch("event.createGroupChat", { communityTag, eventId: event.id },
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...authHeaders() },

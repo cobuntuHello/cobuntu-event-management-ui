@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { platformClient } from "../client/eventManageClient";
 import {
   applyMemberPrice,
   draftRowError,
@@ -306,11 +307,9 @@ describe("a ticket's own prices in the flat list", () => {
 
 describe("writes (contract)", () => {
   const endpoint = (fetchImpl: any) => ({
-    apiBaseUrl: "http://api.test",
+    client: platformClient({ apiBaseUrl: "http://api.test", authHeaders: () => ({}), fetchImpl }),
     communityTag: "pbn",
     eventId: "evt-1",
-    headers: () => ({ "Content-Type": "application/json" }),
-    fetchImpl,
   });
   const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -372,8 +371,7 @@ describe("writes (contract)", () => {
 
   it("PUT /tiers/:tierId/member-pricing-source { source }", async () => {
     const f = vi.fn(async () => ok({ memberPricingSource: "OWN", sentForReview: true }));
-    const { eventId: _e, ...e } = endpoint(f);
-    expect(await saveTierMemberPricingSource(e, "tier-1", "OWN")).toEqual({ sentForReview: true });
+    expect(await saveTierMemberPricingSource(endpoint(f), "tier-1", "OWN")).toEqual({ sentForReview: true });
     expect((f.mock.calls[0] as any)[0]).toBe("http://api.test/api/communities/pbn/tiers/tier-1/member-pricing-source");
     expect((f.mock.calls[0] as any)[1].method).toBe("PUT");
     expect(JSON.parse(String((f.mock.calls[0] as any)[1].body))).toEqual({ source: "OWN" });

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { HostsManagementSection } from "@cobuntu/event-management-ui";
-import { getEventManagementConfig } from "../../config";
-import { apiBase, storefrontListing } from "../helpers";
+import { getEventManagementConfig, getEventManageClient } from "../../config";
+import { storefrontListing } from "../helpers";
 import type { ViewKey } from "../sections/SectionsNav";
 
 
@@ -50,10 +50,11 @@ export function HostsView({ event, communityTag, eventId, hostViews }: Props) {
                 // purpose: same-origin sends the cookie, and the admin's
                 // cross-origin Bearer call must not ask for credentials.
                 const headers = getEventManagementConfig().authHeaders();
-                const res = await fetch(`${apiBase()}/api/users/me`, { headers });
+                const res = await getEventManageClient().fetch("viewer.me", { communityTag }, { headers });
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
-                const userId = data?.user?.id || data?.id;
+                // The app answers { user: { id } } (older gateways { id }); the partner { profile: { id } }.
+                const userId = data?.user?.id || data?.profile?.id || data?.id;
                 if (userId) setCurrentUserId(userId);
             } catch { /* silent — currentUserId stays undefined → no self-voice warning */ }
         })();

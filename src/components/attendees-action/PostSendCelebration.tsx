@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useEventT } from "../../create-wizard/i18n";
 
+import { getEventManageClient } from "../../config";
 /**
  * Stats + delivery status state shown after a successful Invite or Add.
  *
@@ -66,10 +67,10 @@ export function PostSendCelebration({
         let cancelled = false;
         async function tick() {
             try {
-                const res = await fetch(
-                    `${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/invitations?limit=50`,
-                    { headers: authHeaders() },
-                );
+                const res = await getEventManageClient().fetch("invitations.list", { communityTag, eventId }, {
+                    headers: authHeaders(),
+                    query: { limit: 50 },
+                });
                 if (!res.ok || cancelled) return;
                 const data = await res.json();
                 const rows: Array<{ email: string; name?: string; status: string }> = data?.invitations || [];

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Plus, X } from "lucide-react";
 import { Input } from "./input";
 import { cn } from "./utils";
-import { useEventManagementConfig, type EventManagementConfig } from "../config";
+import { clientFor, useEventManagementConfig, type EventManagementConfig } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 function getTagColor(name: string): { bg: string; text: string } {
@@ -42,9 +42,7 @@ async function searchTags(config: EventManagementConfig, query: string): Promise
     } catch { return []; }
   }
   try {
-    const res = await fetch(`${config.apiBaseUrl}/api/events/search-tags?q=${encodeURIComponent(query)}`, {
-      headers: config.authHeaders(),
-    });
+    const res = await clientFor(config).fetch("tags.search", { communityTag: "" }, { headers: config.authHeaders(), query: { q: query } });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data : [];
@@ -53,9 +51,8 @@ async function searchTags(config: EventManagementConfig, query: string): Promise
 
 async function createTag(config: EventManagementConfig, name: string): Promise<Tag> {
   if (config.createTag) return config.createTag(name);
-  const res = await fetch(`${config.apiBaseUrl}/api/tags`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...config.authHeaders() },
+  const res = await clientFor(config).fetch("tags.create", { communityTag: "" }, {
+    headers: config.authHeaders(),
     body: JSON.stringify({ name }),
   });
   if (!res.ok) throw new Error("Failed to create tag");

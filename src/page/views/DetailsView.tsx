@@ -27,7 +27,7 @@ import { DonationsSummaryCard } from "../../components/DonationsSummaryCard";
 import { useCan, useCanCurate } from "../../lib/manageAccess";
 import { CategoryEditModal } from "../../components/CategoryEditModal";
 import type { CategoryOption } from "../../components/CategoryPickerRow";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 // feat/manage-event-restructure / attendees-unified: the
 // AttendeesAndInvitationsSection moved to the new Attendees tab. Its revenue
@@ -106,12 +106,12 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
    * read is public; a failure or an empty list hides the row, since a
    * community without a taxonomy has nothing to pick from.
    */
-  const { apiBaseUrl } = useEventManagementConfig();
+  const client = useEventManageClient();
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   useEffect(() => {
     if (!communityTag) return;
     let active = true;
-    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/categories`)
+    client.fetch("event.categories", { communityTag, eventId })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const list = Array.isArray(data) ? data : data?.categories;
@@ -119,7 +119,7 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
       })
       .catch(() => { if (active) setCategories([]); });
     return () => { active = false; };
-  }, [apiBaseUrl, communityTag]);
+  }, [client, communityTag, eventId]);
 
   // Where this community files it: its listing's category, else the event's own.
   const listing = (event?.event_communities ?? event?.listings ?? []).find?.((l: any) => (l?.communities?.tag ?? l?.community?.tag ?? l?.communityTag) === communityTag);
@@ -181,7 +181,7 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
         onSaved={onUpdate}
       />
 
-      <DonationsSummaryCard communityTag={communityTag} eventId={eventId} />
+      <DonationsSummaryCard communityTag={communityTag} eventId={eventId} eventSlug={event?.slug ?? null} />
 
       {/* AttendeesAndInvitationsSection moved to the Attendees tab
           (attendees-unified) and EventListingsSection to its own Listings

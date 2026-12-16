@@ -19,7 +19,7 @@ import { DonationsSection } from "../../components/PriceEditModal/DonationsSecti
 import { EventCurrencyWindow, currencyDisplayName } from "../../components/EventCurrencyWindow";
 import { ItemCurrencyContext } from "../../components/PriceEditModal/itemCurrency";
 import type { DonationDraft } from "../../components/PriceEditModal/types";
-import { useEventManagementConfig, useJsonHeaders } from "../../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../../config";
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
@@ -224,6 +224,7 @@ export function PricingView({
   showToast,
   sellerMemberPricing,
 }: PricingViewProps) {
+  const client = useEventManageClient();
   /** Which tier's editor is open: a tier id, "__new__", EVENT_FORM, or null. */
   const [editingTier, setEditingTier] = useState<string | null>(null);
 
@@ -292,8 +293,7 @@ export function PricingView({
     if (!canEdit || !donationDirty || savingDonation) return;
     setSavingDonation(true);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/donations`,
+      const res = await client.fetch("event.setDonations", { communityTag, eventId },
         {
           method: "PUT",
           headers: jsonHeaders(),
@@ -329,7 +329,7 @@ export function PricingView({
   useEffect(() => {
     if (!canRead || editingTier !== null || !eventId) return;
     let cancelled = false;
-    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${eventId}/shared-form`, { headers: authHeaders() })
+    client.fetch("event.sharedForm", { communityTag, eventId }, { headers: authHeaders() })
       .then(async (r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data || typeof data !== "object" || !("formData" in data)) return;
@@ -354,7 +354,7 @@ export function PricingView({
   useEffect(() => {
     if (!canRead || editingTier !== null || !(event?.id ?? eventId)) return;
     let cancelled = false;
-    fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/capacity`, { headers: authHeaders() })
+    client.fetch("event.capacity", { communityTag, eventId: event?.id ?? eventId }, { headers: authHeaders() })
       .then(async (r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled || !d || typeof d !== "object" || !("eventCapacity" in d)) return;
@@ -377,7 +377,7 @@ export function PricingView({
     if (trimmed !== "" && (!Number.isInteger(n) || n < 1)) { showToast(tx("capacityInvalid")); return; }
     setSavingCap(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/capacity`, {
+      const res = await client.fetch("event.setCapacity", { communityTag, eventId: event?.id ?? eventId }, {
         method: "PUT",
         headers: jsonHeaders(),
         body: JSON.stringify({ eventCapacity: trimmed === "" ? null : n }),
@@ -408,11 +408,10 @@ export function PricingView({
   const memberPricingScope = event?.communityId ? "community" : "seller";
   const tim = useEventT(ITEM_MEMBER_PRICES_NS);
   const itemEndpoint = {
-    apiBaseUrl,
+    client,
     communityTag,
     // The event's ID, never `eventId`: the page is often opened by its slug.
     eventId: event?.id ?? eventId,
-    headers: () => jsonHeaders(),
   };
   const [segments, setSegments] = useState<CommunitySegment[] | null>(null);
   const [itemPrices, setItemPrices] = useState<ItemMemberPrice[] | null>(null);
@@ -421,8 +420,10 @@ export function PricingView({
   useEffect(() => {
     if (!memberPricingOn) return;
     let cancelled = false;
-    const path = memberPricingScope === "seller" ? "member-pricing/segments" : "member-pricing/segments?scope=community";
-    fetch(`${apiBaseUrl}/api/communities/${communityTag}/${path}`, { headers: authHeaders() })
+    client.fetch("memberPricing.segments", { communityTag, eventId: event?.id ?? eventId }, {
+      headers: authHeaders(),
+      query: memberPricingScope === "seller" ? undefined : { scope: "community" },
+    })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!cancelled) setSegments(Array.isArray(d) ? d : []); })
       .catch(() => { if (!cancelled) setSegments([]); });
@@ -455,8 +456,7 @@ export function PricingView({
     if (next === tierPrice(tiers[0]).currency) { setCurrencyOpen(false); return; }
     setSavingCurrency(true);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event?.id ?? eventId}/currency`,
+      const res = await client.fetch("event.setCurrency", { communityTag, eventId: event?.id ?? eventId },
         { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ currency: next }) },
       );
       if (!res.ok) {

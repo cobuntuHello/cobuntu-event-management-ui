@@ -1,5 +1,6 @@
 import * as React from "react";
-import { useEventManagementConfig } from "../config";
+import { useEventManageClient } from "../config";
+import type { HttpMethod } from "../client/eventManageClient";
 
 /*
  * The Integrations tab's calls. The response shapes are the backend's
@@ -121,58 +122,61 @@ export class IntegrationsApiError extends Error {
 }
 
 export function useIntegrationsApi(communityTag: string, eventId: string) {
-  const config = useEventManagementConfig();
   // Through a ref: a host that writes authHeaders inline hands a new function
-  // on every render, which would rebuild the client and refetch forever.
-  const ref = React.useRef(config);
-  ref.current = config;
+  // on every render, which would rebuild the API and refetch forever.
+  const client = useEventManageClient();
+  const ref = React.useRef(client);
+  ref.current = client;
 
   return React.useMemo(() => {
-    const call = async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
-      const c = ref.current;
-      const res = await fetch(`${c.apiBaseUrl ?? ""}${path}`, {
+    /*
+     * Every call names its operation, so the same tab runs on the Cobuntu app
+     * (its own routes) and on a partner site (the v1 contract). Connecting an
+     * account (Shotgun, Google Calendar) has no partner route: there it
+     * answers NOT_SUPPORTED, which the tab shows as "connect it in Cobuntu".
+     */
+    type Op = "integrations.tab" | "integrations.communityPlatforms" | "integrations.myAccount";
+    const call = async <T,>(op: Op, method: HttpMethod, path: string, body?: unknown): Promise<T> => {
+      const res = await ref.current.fetch(op, { communityTag, eventId, path }, {
         method,
-        headers: { "Content-Type": "application/json", ...c.authHeaders() },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const data = (await res.json().catch(() => ({}))) as any;
       if (!res.ok) throw new IntegrationsApiError(res.status, data?.code ?? "FAILED", data?.error ?? "");
       return data as T;
     };
-    const tag = encodeURIComponent(communityTag);
-    const tab = `/api/communities/${tag}/events/${encodeURIComponent(eventId)}/integrations`;
-    const platforms = `/api/communities/${tag}/event-platforms`;
-    const me = "/api/users/me/integrations";
+    const tab = <T,>(method: HttpMethod, path: string, body?: unknown) => call<T>("integrations.tab", method, path, body);
+    const account = <T,>(owner: "community" | "user", method: HttpMethod, path: string, body?: unknown) =>
+      call<T>(owner === "community" ? "integrations.communityPlatforms" : "integrations.myAccount", method, path, body);
 
     return {
-      view: () => call<TabView>("GET", tab),
-      connectLuma: (apiKey: string) => call<{ accountName: string | null }>("POST", `${tab}/luma/connect`, { apiKey }),
-      setScope: (scope: "all" | "chosen") => call("PUT", `${tab}/luma/scope`, { scope }),
-      createPreview: () => call<CreatePreview>("GET", `${tab}/luma/create-preview`),
-      createOnLuma: () => call<{ outcome: "linked" | "on_publish" }>("POST", `${tab}/luma/create`, {}),
-      keepOff: (keptOff: boolean) => call("POST", `${tab}/luma/keep-off`, { keptOff }),
-      candidates: () => call<{ events: LinkCandidate[] }>("GET", `${tab}/luma/candidates`),
-      candidate: (externalId: string) => call<CandidateDetail>("GET", `${tab}/luma/candidates/${encodeURIComponent(externalId)}`),
+      view: () => tab<TabView>("GET", ""),
+      connectLuma: (apiKey: string) => tab<{ accountName: string | null }>("POST", "/luma/connect", { apiKey }),
+      setScope: (scope: "all" | "chosen") => tab("PUT", "/luma/scope", { scope }),
+      createPreview: () => tab<CreatePreview>("GET", "/luma/create-preview"),
+      createOnLuma: () => tab<{ outcome: "linked" | "on_publish" }>("POST", "/luma/create", {}),
+      keepOff: (keptOff: boolean) => tab("POST", "/luma/keep-off", { keptOff }),
+      candidates: () => tab<{ events: LinkCandidate[] }>("GET", "/luma/candidates"),
+      candidate: (externalId: string) => tab<CandidateDetail>("GET", `/luma/candidates/${encodeURIComponent(externalId)}`),
       link: (externalId: string, matches: Array<{ ticketTypeId: string; tierId: string }>) =>
-        call("POST", `${tab}/luma/link`, { externalId, matches }),
-      unlink: () => call("POST", `${tab}/luma/unlink`, {}),
-      setDetails: (platform: TabPlatform, paused: boolean) => call("POST", `${tab}/${platform}/details`, { paused }),
-      check: (platform: TabPlatform) => call("POST", `${tab}/${platform}/check`, {}),
-      history: (platform: TabPlatform) => call<{ entries: HistoryEntry[] }>("GET", `${tab}/${platform}/history`),
+        tab("POST", "/luma/link", { externalId, matches }),
+      unlink: () => tab("POST", "/luma/unlink", {}),
+      setDetails: (platform: TabPlatform, paused: boolean) => tab("POST", `/${platform}/details`, { paused }),
+      check: (platform: TabPlatform) => tab("POST", `/${platform}/check`, {}),
+      history: (platform: TabPlatform) => tab<{ entries: HistoryEntry[] }>("GET", `/${platform}/history`),
 
       // Shotgun and Google Calendar are connected on the account itself: the
       // community's own routes, or the signed-in person's.
       shotgunPreview: (owner: "community" | "user", creds: { organizerId: string; key: string }) =>
-        call<{ organizerName: string | null; events: ShotgunNight[] }>(
-          "POST", owner === "community" ? `${platforms}/shotgun/preview` : `${me}/shotgun/preview`, creds),
+        account<{ organizerName: string | null; events: ShotgunNight[] }>(owner, "POST", "/shotgun/preview", creds),
       connectShotgun: (owner: "community" | "user", creds: { organizerId: string; key: string }, settings: Record<string, unknown>) =>
-        call("POST", owner === "community" ? `${platforms}/shotgun` : `${me}/shotgun`, { ...creds, settings }),
+        account(owner, "POST", "/shotgun", { ...creds, settings }),
       startGoogle: (which: "house" | "mine", returnPath: string, from: "app" | "admin") =>
         which === "house"
-          ? call<{ authUrl: string }>("POST", `${platforms}/google-calendar/start`, { returnPath, from })
-          : call<{ authUrl: string }>("POST", `${me}/google-calendar/start`, { communityTag, returnPath, from }),
+          ? account<{ authUrl: string }>("community", "POST", "/google-calendar/start", { returnPath, from })
+          : account<{ authUrl: string }>("user", "POST", "/google-calendar/start", { communityTag, returnPath, from }),
       confirmGoogle: (which: "house" | "mine", code: string, state: string) =>
-        call("POST", which === "house" ? `${platforms}/google-calendar/confirm` : `${me}/google-calendar/confirm`, { code, state }),
+        account(which === "house" ? "community" : "user", "POST", "/google-calendar/confirm", { code, state }),
     };
   }, [communityTag, eventId]);
 }

@@ -15,7 +15,7 @@ import {
   type ListHereCommunity,
   type ListHereTransport,
 } from "@cobuntu/management-ui-shared";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { eventDateLocale, getEventStatus } from "../helpers";
 import { tierPrice } from "../tierFacts";
@@ -181,6 +181,7 @@ interface Props {
 }
 
 export function CommunitiesView({ event, communityTag, onUpdate, showToast, listHere, canEdit = true, reviewerMode, onReviewerBack }: Props) {
+  const client = useEventManageClient();
   const t = useEventT("eventsUi.manageUi.communitiesView");
   const tp = useEventT("eventsUi.manageUi.pauseListings");
   const canListings = useCan("listings");
@@ -195,7 +196,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, list
     if (!event?.id || reviewerMode) return;
     let cancelled = false;
     setState((s) => (s === "ready" ? s : "loading"));
-    fetch(`${apiBaseUrl}/api/events/${event.id}/overview`, { headers: authHeaders() })
+    client.fetch("event.overview", { communityTag, eventId: event.id }, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: OverviewRead) => { if (!cancelled) { setData(d); setState("ready"); } })
       .catch(() => { if (!cancelled) setState("failed"); });
@@ -392,6 +393,7 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, list
       {pausing && (
         <PauseListingsModal
           eventId={event.id}
+          communityTag={communityTag}
           listings={onSale.map((r) => ({ id: r.listingId, name: r.communityName, isOwner: r.communityId === ownerCommunityId }))}
           onClose={() => setPausing(false)}
           showToast={showToast}

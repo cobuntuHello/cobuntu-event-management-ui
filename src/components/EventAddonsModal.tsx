@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ActionDialog } from "./ActionDialog";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 
 /**
@@ -59,6 +59,7 @@ function formatCents(cents: number, currency = "EUR"): string {
 }
 
 export function EventAddonsModal({ event, communityTag, onClose }: Props) {
+  const client = useEventManageClient();
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
   const jsonHeaders = useJsonHeaders();
   const t = useEventT("eventsUi.manageUi.eventAddonsModal");
@@ -81,8 +82,8 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
     setError(null);
     try {
       const [offersRes, selectionsRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/api/communities/${communityTag}/my-addons?contentType=EVENT`, { headers: authHeaders() }),
-        fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/addons`, { headers: authHeaders() }),
+        client.fetch("event.offeredAddons", { communityTag, eventId: event.id }, { headers: authHeaders() }),
+        client.fetch("event.addons", { communityTag, eventId: event.id }, { headers: authHeaders() }),
       ]);
       if (!offersRes.ok) throw new Error((await offersRes.json().catch(() => ({})))?.error || t("errLoadFailed"));
       if (!selectionsRes.ok) throw new Error((await selectionsRes.json().catch(() => ({})))?.error || t("errLoadFailed"));
@@ -114,8 +115,7 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/addons`,
+      const res = await client.fetch("event.setAddons", { communityTag, eventId: event.id },
         { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ addonIds: Array.from(chosenIds) }) },
       );
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || t("errSaveFailed"));
@@ -132,8 +132,7 @@ export function EventAddonsModal({ event, communityTag, onClose }: Props) {
     setPaying(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/addons/checkout`,
+      const res = await client.fetch("event.addonsCheckout", { communityTag, eventId: event.id },
         {
           method: "POST",
           headers: jsonHeaders(),

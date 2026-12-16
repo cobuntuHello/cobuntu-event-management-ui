@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ScanLine, Search, X } from "lucide-react";
 import { useEventT } from "../create-wizard/i18n";
-import { useEventManagementConfig } from "../config";
+import { useEventManageClient } from "../config";
 import { BRAND, PAGE_BG, TEXT, tone } from "../components/manageTable";
 import { theme } from "../shared/theme";
 import { checkInApi, CheckInApiError, type CheckInApi } from "./api";
@@ -58,10 +58,10 @@ export function DoorMode({
   api?: CheckInApi;
 }) {
   const t = useEventT("eventsUi.manageUi.door");
-  const config = useEventManagementConfig();
+  const client = useEventManageClient();
   const api = useMemo(
-    () => apiOverride ?? checkInApi({ apiBaseUrl: config.apiBaseUrl, authHeaders: config.authHeaders, communityTag, eventId: event.id }),
-    [apiOverride, config.apiBaseUrl, config.authHeaders, communityTag, event.id],
+    () => apiOverride ?? checkInApi({ client, communityTag, eventId: event.id }),
+    [apiOverride, client, communityTag, event.id],
   );
 
   // Local truth for check-ins: starts from the event's rows, then every tick,

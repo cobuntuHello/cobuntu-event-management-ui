@@ -21,7 +21,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEventManagementConfig, useJsonHeaders } from "../../../config";
+import { useEventManagementConfig, useEventManageClient, useJsonHeaders } from "../../../config";
 import type { DraftTier } from "../types";
 import {
   fieldTypeMeta,
@@ -91,10 +91,11 @@ type SubView =
  * user's redesign feedback ("Add a question should open its own step").
  */
 export function FormStep({ t, communityTag, showToast, draftMode, onDraftFormChange, formUrl: formUrlProp, onSaved }: FormStepProps) {
-  const { apiBaseUrl, authHeaders } = useEventManagementConfig();
+  const { authHeaders } = useEventManagementConfig();
+  const client = useEventManageClient();
   const formUrl = formUrlProp !== undefined
     ? formUrlProp
-    : t.id ? `${apiBaseUrl}/api/communities/${communityTag}/tiers/${t.id}/form` : null;
+    : t.id ? client.url("tier.form", { communityTag, tierId: t.id }) : null;
   // `t` is the tier draft here, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.formStep");
   const jsonHeaders = useJsonHeaders();

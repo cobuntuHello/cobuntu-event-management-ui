@@ -140,6 +140,7 @@ export function AttendeesView({
 
             <PromoteAttendeeModal
                 eventId={event?.id || eventId}
+                communityTag={communityTag}
                 eligibleAttendees={(event?.attendees || []).filter(canPromote)}
                 preselected={promotePreselected}
                 open={promotePreselected !== null}

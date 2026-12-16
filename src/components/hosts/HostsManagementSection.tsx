@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useEventManagementConfig } from "../../config";
+import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import type { Host } from "./HostChip";
 import { AddMemberAsHostModal } from "./AddMemberAsHostModal";
@@ -121,6 +121,7 @@ export function HostsManagementSection({
     attendees = NO_ATTENDEES,
     hostViews = BASE_HOST_VIEWS,
 }: HostsManagementSectionProps) {
+    const client = useEventManageClient();
     const config = useEventManagementConfig();
     const tx = useEventT("eventsUi.manageUi.hostsManagementSection");
     const tr = useEventT("eventsUi.manageUi.itemRoles");
@@ -164,7 +165,7 @@ export function HostsManagementSection({
         setError(null);
         try {
             const headers = config.authHeaders();
-            const hostsRes = await fetch(`${config.apiBaseUrl}/api/events/${event.id}/hosts`, { headers });
+            const hostsRes = await client.fetch("hosts.list", { communityTag, eventId: event.id }, { headers });
             if (!hostsRes.ok) throw new Error(tx("failedToLoad"));
             const hostsData = await hostsRes.json();
             setHosts(Array.isArray(hostsData) ? hostsData : hostsData?.hosts || []);
@@ -239,7 +240,7 @@ export function HostsManagementSection({
         setRemoveError(null);
         setRole(role); // optimistic; put back if the server says no
         try {
-            const res = await fetch(`${config.apiBaseUrl}/api/events/${event.id}/hosts/${host.userId}`, {
+            const res = await client.fetch("hosts.setRole", { communityTag, eventId: event.id, hostUserId: host.userId }, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json", ...config.authHeaders() },
                 body: JSON.stringify({ role }),
@@ -271,8 +272,7 @@ export function HostsManagementSection({
         const before = hosts;
         setHosts((curr) => curr.filter((h) => h.id !== host.id));
         try {
-            const res = await fetch(
-                `${config.apiBaseUrl}/api/events/${event.id}/hosts/${host.userId}`,
+            const res = await client.fetch("hosts.remove", { communityTag, eventId: event.id, hostUserId: host.userId },
                 { method: "DELETE", headers: config.authHeaders() },
             );
             if (!res.ok) {
@@ -466,6 +466,7 @@ export function HostsManagementSection({
 
             <PromoteAttendeeModal
                 eventId={event.id}
+                communityTag={communityTag}
                 eligibleAttendees={eligibleAttendees as any}
                 open={promoteOpen}
                 onClose={() => setPromoteOpen(false)}

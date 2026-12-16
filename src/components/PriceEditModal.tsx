@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/sortable";
 import { ModalShell } from "../ui/modal-shell";
 import { ModalShell as SharedModalShell, useV2Window } from "@cobuntu/management-ui-shared";
-import { useEventManagementConfig, useJsonHeaders } from "../config";
+import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../config";
 // `useStripeStatus` / `StripeRequiredWarning` deliberately not imported —
 // see the gate-removal comment further down. stripe-status.tsx itself stays.
 import {
@@ -247,6 +247,7 @@ export function PriceEditModal({
   openEventForm,
   itemMemberPricing,
 }: PriceEditModalProps) {
+  const client = useEventManageClient();
   // `t` names a tier draft throughout this file, so the translator is `tx`.
   const tx = useEventT("eventsUi.manageUi.priceEditModal");
   const tim = useEventT(ITEM_MEMBER_PRICES_NS);
@@ -305,7 +306,7 @@ export function PriceEditModal({
   const [eventFormOn, setEventFormOn] = useState<boolean>(!!draftMode && initialDraftSharedForm !== undefined);
   const [eventFormView, setEventFormView] = useState(false);
   const sharedFormUrl = !draftMode && event?.id
-    ? `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/shared-form`
+    ? client.url("event.sharedForm", { communityTag, eventId: event.id })
     : null;
 
   // Three-level navigation state. Each non-null value escalates the
@@ -443,17 +444,17 @@ export function PriceEditModal({
     (async () => {
       try {
         const [tierRes, vatRes, capRes, sharedRes] = await Promise.all([
-          fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers`, { headers: authHeaders() }),
+          client.fetch("tiers.list", { communityTag, eventId: event.id }, { headers: authHeaders() }),
           // Seller VAT (backend docs/features/seller-vat.md). A failure only
           // hides the VAT section; it never blocks editing tiers.
-          fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/vat-options`, { headers: authHeaders() })
+          client.fetch("event.vatOptions", { communityTag, eventId: event.id }, { headers: authHeaders() })
             .catch(() => null),
           // Event capacity: a failure only hides its card, like VAT.
-          fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/capacity`, { headers: authHeaders() })
+          client.fetch("event.capacity", { communityTag, eventId: event.id }, { headers: authHeaders() })
             .catch(() => null),
           // The event's own form (T-421). A failure (or an older core) keeps
           // every form per ticket, as before.
-          fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/shared-form`, { headers: authHeaders() })
+          client.fetch("event.sharedForm", { communityTag, eventId: event.id }, { headers: authHeaders() })
             .catch(() => null),
         ]);
         const shared: { formData: SignupForm | null; ownFormTierIds?: string[] } | null =
@@ -475,7 +476,7 @@ export function PriceEditModal({
           // we fetch /tiers/:id/form individually. 200 with a body = linked,
           // 404 or empty = not linked.
           const formChecks = await Promise.all(
-            tiers.map(t => fetch(`${apiBaseUrl}/api/communities/${communityTag}/tiers/${t.id}/form`, { headers: authHeaders() })
+            tiers.map(t => client.fetch("tier.form", { communityTag, tierId: t.id }, { headers: authHeaders() })
               .then(async r => r.ok ? await r.json().catch(() => null) : null)
               .catch(() => null)),
           );
@@ -559,13 +560,10 @@ export function PriceEditModal({
         // who may create and price events (EVENTS_MANAGE / MARKETPLACE_MANAGE / LEARNING_MANAGE)
         // often lacks, so the section said "No segments configured yet" to
         // them (2026-11-12).
-        const path = memberPricingScope === "seller"
-          ? "member-pricing/segments"
-          : "member-pricing/segments?scope=community";
-        const res = await fetch(
-          `${apiBaseUrl}/api/communities/${communityTag}/${path}`,
-          { headers: authHeaders() },
-        );
+        const res = await client.fetch("memberPricing.segments", { communityTag, eventId: event?.id }, {
+          headers: authHeaders(),
+          query: memberPricingScope === "seller" ? undefined : { scope: "community" },
+        });
         if (cancelled || !res.ok) return;
         const segments: CommunitySegment[] = await res.json();
         setMemberPricingSegments(segments);
@@ -618,8 +616,7 @@ export function PriceEditModal({
       const currency = tier?.currency ?? "EUR";
       (async () => {
         try {
-          const res = await fetch(
-            `${apiBaseUrl}/api/communities/${communityTag}/tiers/${tierId}/member-pricing`,
+          const res = await client.fetch("tier.memberPricing", { communityTag, tierId },
             { headers: authHeaders() },
           );
           const overrides: any[] = res.ok ? await res.json() : [];
@@ -666,8 +663,7 @@ export function PriceEditModal({
     if (!tier.id) return; // unsaved → persists when the tier is first saved
     setPublishToggling(true);
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers/${tier.id}`,
+      const res = await client.fetch("tiers.update", { communityTag, eventId: event.id, tierId: tier.id },
         { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ publishedAt: nextPublishedAt }) },
       );
       if (!res.ok) {
@@ -766,7 +762,7 @@ export function PriceEditModal({
     if (persistedTierIds.length < 2) return;
 
     try {
-      const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers/reorder`, {
+      const res = await client.fetch("tiers.reorder", { communityTag, eventId: event.id }, {
         method: "PUT",
         headers: jsonHeaders(),
         body: JSON.stringify({ tierIds: persistedTierIds }),
@@ -972,18 +968,18 @@ export function PriceEditModal({
       // backend honors it on); skip it for create/delete.
       for (const t of drafts) {
         if (t.deleted && t.id) {
-          const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers/${t.id}`, { method: "DELETE", headers: authHeaders() });
+          const res = await client.fetch("tiers.delete", { communityTag, eventId: event.id, tierId: t.id }, { method: "DELETE", headers: authHeaders() });
           if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || tx("failedToDeleteTier", { name: t.name })); }
         } else if (t.id) {
           const orig = originalTiers.get(t.id);
           const vatChanged = (t.vatCategory ?? null) !== (orig?.vatCategory ?? null)
             || (t.vatPriceEntry ?? "INCLUDED") !== (orig?.vatPriceEntry ?? "INCLUDED");
           const body = buildTierBody(t, { notifyAttendees, vatRate: vatRateFor(vatOptions, t.vatCategory), vatChanged });
-          const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers/${t.id}`, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(body) });
+          const res = await client.fetch("tiers.update", { communityTag, eventId: event.id, tierId: t.id }, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(body) });
           if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(describeSaveError(e, tx("failedToUpdateTier", { name: t.name }), isPersonalEvent)); }
         } else if (!t.deleted) {
           const body = buildTierBody(t, { vatRate: vatRateFor(vatOptions, t.vatCategory), vatChanged: !!t.vatCategory });
-          const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/tiers`, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(body) });
+          const res = await client.fetch("tiers.create", { communityTag, eventId: event.id }, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(body) });
           if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(describeSaveError(e, tx("failedToCreateTier", { name: t.name }), isPersonalEvent)); }
         }
       }
@@ -1020,8 +1016,7 @@ export function PriceEditModal({
         for (const r of dirtyRows) {
           // Disabled an existing override → DELETE.
           if (r.initial?.enabled && !r.enabled && r.initial.id) {
-            const res = await fetch(
-              `${apiBaseUrl}/api/communities/${communityTag}/tiers/${tierId}/member-pricing/${r.initial.id}`,
+            const res = await client.fetch("tier.deleteMemberPricing", { communityTag, tierId, pricingId: r.initial.id },
               { method: "DELETE", headers: authHeaders() },
             );
             if (!res.ok) {
@@ -1035,8 +1030,7 @@ export function PriceEditModal({
           // (tierId, segmentId).
           if (r.enabled) {
             const body = buildUpsertBody(r, currency);
-            const res = await fetch(
-              `${apiBaseUrl}/api/communities/${communityTag}/tiers/${tierId}/member-pricing`,
+            const res = await client.fetch("tier.addMemberPricing", { communityTag, tierId },
               { method: "POST", headers: jsonHeaders(), body: JSON.stringify(body) },
             );
             if (!res.ok) {
@@ -1055,8 +1049,7 @@ export function PriceEditModal({
         if (!t.id || t.deleted || t.memberPricingSource === undefined) continue;
         const was = originalTiers.get(t.id)?.memberPricingSource;
         if (was === t.memberPricingSource) continue;
-        const res = await fetch(
-          `${apiBaseUrl}/api/communities/${communityTag}/tiers/${t.id}/member-pricing-source`,
+        const res = await client.fetch("tier.setMemberPricingSource", { communityTag, tierId: t.id },
           { method: "PUT", headers: jsonHeaders(), body: JSON.stringify({ source: t.memberPricingSource }) },
         );
         if (!res.ok) {
@@ -1082,7 +1075,7 @@ export function PriceEditModal({
       // PUT receives null when disabled so the backend clears server state.
       if (donationDirty) {
         const donationBody = buildDonationBody(donation, drafts[0]?.currency || "EUR");
-        const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/donations`, {
+        const res = await client.fetch("event.setDonations", { communityTag, eventId: event.id }, {
           method: "PUT",
           headers: jsonHeaders(),
           body: JSON.stringify(donationBody),
@@ -1095,7 +1088,7 @@ export function PriceEditModal({
 
       // Event capacity (T-422): its own endpoint, like donations; only when changed.
       if (eventCap && eventCapDirty) {
-        const res = await fetch(`${apiBaseUrl}/api/communities/${communityTag}/events/${event.id}/capacity`, {
+        const res = await client.fetch("event.setCapacity", { communityTag, eventId: event.id }, {
           method: "PUT",
           headers: jsonHeaders(),
           body: JSON.stringify({ eventCapacity: eventCap.value.trim() === "" ? null : Number(eventCap.value) }),
@@ -1199,9 +1192,9 @@ export function PriceEditModal({
     }
     try {
       const res = mode === "event"
-        ? await fetch(`${apiBaseUrl}/api/communities/${communityTag}/tiers/${d.id}/form/follow-event`, { method: "PUT", headers: jsonHeaders() })
+        ? await client.fetch("tier.followEventForm", { communityTag, tierId: d.id }, { method: "PUT", headers: jsonHeaders() })
         : copy
-          ? await fetch(`${apiBaseUrl}/api/communities/${communityTag}/tiers/${d.id}/form`, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(copy) })
+          ? await client.fetch("tier.setForm", { communityTag, tierId: d.id }, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(copy) })
           : null;
       if (res && !res.ok) throw new Error(String(res.status));
       patch(mode === "event"
