@@ -4,6 +4,7 @@
  * Three groups, the same rows and words as products and courses:
  *
  *   Who can find it   Visibility, Access
+ *   Privacy           Guest list, Location (moved here from the creation wizard, 16 Dec 2026)
  *   Where people go   Landing page, After checkout
  *   How you sell      Approval, Refund policy
  *
@@ -398,6 +399,87 @@ describe("Approval", () => {
         const dialog = await screen.findByTestId("approval-modal");
         await userEvent.click(within(dialog).getByText("Confirm instantly"));
         expect(screen.getByTestId("approval-strand-note")).toHaveTextContent("3 people are already waiting.");
+    });
+});
+
+describe("Privacy: guest list and location", () => {
+    const withAddress = (o: Record<string, unknown> = {}) => communityEvent({ physicalLocation: "Rua do Alecrim 12, Lisboa", ...o });
+
+    it("sits between Who can find it and Where people go, with both rows", () => {
+        renderWithConfig(<SettingsDrawer {...props(withAddress())} />);
+        const privacy = group("privacy");
+        expect(within(privacy).getByText("Privacy")).toBeInTheDocument();
+        expect(within(privacy).getByText("Guest list")).toBeInTheDocument();
+        expect(within(privacy).getByText("Location")).toBeInTheDocument();
+        const ids = screen.getAllByTestId(/^settings-group-(?!locked)/).map((g) => g.getAttribute("data-testid"));
+        expect(ids.indexOf("settings-group-find")).toBeLessThan(ids.indexOf("settings-group-privacy"));
+        expect(ids.indexOf("settings-group-privacy")).toBeLessThan(ids.indexOf("settings-group-go"));
+    });
+
+    it("reads the values off the event, Everyone when none is set", () => {
+        renderWithConfig(<SettingsDrawer {...props(withAddress({ attendeeVisibility: "COUNT_ONLY", locationVisibility: "ATTENDEES_ONLY" }))} />);
+        expect(row("privacy-guests")).toHaveTextContent("Just the number");
+        expect(row("privacy-location")).toHaveTextContent("Attendees only");
+    });
+
+    it("defaults to Everyone on an event that predates the columns", () => {
+        renderWithConfig(<SettingsDrawer {...props(withAddress())} />);
+        expect(row("privacy-guests")).toHaveTextContent("Everyone");
+        expect(row("privacy-location")).toHaveTextContent("Everyone");
+    });
+
+    it("saves the guest list choice as attendeeVisibility, and nothing else", async () => {
+        const fetchMock = mockFetch([{ method: "PUT", url: "/api/communities/pbn/events/evt-1", body: {} }]);
+        const p = props(withAddress());
+        renderWithConfig(<SettingsDrawer {...p} />);
+        await userEvent.click(row("privacy-guests"));
+        expect(await screen.findByText("Who can see the guest list")).toBeInTheDocument();
+        // Nothing is saved until Save, and Save waits for a change.
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        await userEvent.click(screen.getByRole("radio", { name: /Attendees only/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+        expect(JSON.parse(put[1].body)).toEqual({ attendeeVisibility: "ATTENDEES_ONLY" });
+        expect(p.showToast).toHaveBeenCalledWith("Guest list visibility updated");
+    });
+
+    it("saves the location choice as locationVisibility", async () => {
+        const fetchMock = mockFetch([{ method: "PUT", url: "/api/communities/pbn/events/evt-1", body: {} }]);
+        const p = props(withAddress());
+        renderWithConfig(<SettingsDrawer {...p} />);
+        await userEvent.click(row("privacy-location"));
+        expect(await screen.findByText("Who can see the location")).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("radio", { name: /Attendees only/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+        expect(JSON.parse(put[1].body)).toEqual({ locationVisibility: "ATTENDEES_ONLY" });
+    });
+
+    it("Cancel leaves the event as it was", async () => {
+        const fetchMock = mockFetch([{ method: "PUT", url: "/api/communities/pbn/events/evt-1", body: {} }]);
+        const p = props(withAddress());
+        renderWithConfig(<SettingsDrawer {...p} />);
+        await userEvent.click(row("privacy-guests"));
+        await userEvent.click(await screen.findByRole("radio", { name: /Nobody/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+        expect(p.onSaved).not.toHaveBeenCalled();
+    });
+
+    it("greys out Location on an online-only event: there is no address to hide", async () => {
+        renderWithConfig(<SettingsDrawer {...props(communityEvent({ physicalLocation: "" }))} />);
+        expect(row("privacy-location")).toHaveTextContent("No physical address");
+        await userEvent.click(row("privacy-location"));
+        expect(screen.queryByText("Who can see the location")).toBeNull();
+    });
+
+    it("is not locked for a host who cannot configure the community's access rows", async () => {
+        renderWithConfig(<SettingsDrawer {...props(withAddress({ viewerCanConfigureAccess: false }))} />);
+        expect(row("privacy-guests")).not.toHaveAttribute("data-locked");
+        await userEvent.click(row("privacy-guests"));
+        expect(await screen.findByText("Who can see the guest list")).toBeInTheDocument();
     });
 });
 
