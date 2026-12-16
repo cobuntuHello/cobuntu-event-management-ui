@@ -33,21 +33,21 @@ describe("EventForm — page split", () => {
 
   it("default (page='all') shows the details, the pricing group, and approval", () => {
     renderWithConfig(<EventForm communityTag="c-1" />);
-    expect(screen.getByPlaceholderText("Event Name")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Give your event a name")).toBeTruthy();
     expect(screen.getByText("Add ticket tier")).toBeTruthy();
     expect(screen.getByText(/Require Approval/)).toBeTruthy();
   });
 
   it("page='listing' shows details, hides the pricing group + approval", () => {
     renderWithConfig(<EventForm communityTag="c-1" page="listing" />);
-    expect(screen.getByPlaceholderText("Event Name")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Give your event a name")).toBeTruthy();
     expect(screen.queryByText("Add ticket tier")).toBeNull();
     expect(screen.queryByText(/Require Approval/)).toBeNull();
   });
 
   it("page='commerce' is tickets + donations only — no approval, no visibility", () => {
     renderWithConfig(<EventForm communityTag="c-1" page="commerce" />);
-    expect(screen.queryByPlaceholderText("Event Name")).toBeNull();
+    expect(screen.queryByPlaceholderText("Give your event a name")).toBeNull();
     expect(screen.getByText("Add ticket tier")).toBeTruthy();
     // Moved to "Policies & access".
     expect(screen.queryByText(/Require Approval/)).toBeNull();

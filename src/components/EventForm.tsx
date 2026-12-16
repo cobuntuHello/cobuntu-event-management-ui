@@ -1446,14 +1446,43 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
 
           {/* Event name */}
           <div>
+            {page === "details" ? (
+              /*
+               * In the wizard the name is the one field people skipped: it read as a
+               * pale heading, not an input. It now has a label, a visible box and an
+               * ink border on focus, and it takes the cursor on load. A press of Next
+               * with no name shows the red line (showErrors) and the form scrolls here.
+               */
+              <>
+                <div className="mb-2 flex items-baseline justify-between">
+                  <label htmlFor="ev-name" className="text-[13px] font-semibold text-zinc-900">{tf("nameLabel")}</label>
+                  <span className="text-xs text-zinc-500">{tf("nameRequiredTag")}</span>
+                </div>
+                <input
+                  id="ev-name"
+                  autoFocus={!initialData?.name}
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder={tf("namePlaceholder")}
+                  aria-invalid={listingNameTooLong(name) || (showErrors && !name.trim()) || undefined}
+                  aria-required="true"
+                  className={`h-[60px] w-full rounded-xl border-2 bg-white px-4 text-[22px] font-semibold text-zinc-900 outline-none transition-shadow placeholder:font-medium placeholder:text-zinc-400 focus:shadow-[0_0_0_4px_rgba(24,24,27,0.08)] ${
+                    showErrors && !name.trim() ? "border-red-600" : "border-zinc-300 focus:border-zinc-900"
+                  }`}
+                />
+                {showErrors && !name.trim() ? (
+                  <p className="mt-2 text-[13px] font-medium text-red-600" role="alert">{tf("nameRequiredShort")}</p>
+                ) : (
+                  <p className="mt-2 text-[13px] text-zinc-500">{tf("nameHelper")}</p>
+                )}
+              </>
+            ) : (
+              <>
             <input value={name} onChange={e => setName(e.target.value)}
               placeholder={tf("namePlaceholder")}
               aria-invalid={listingNameTooLong(name) || undefined}
               className="w-full text-[28px] font-bold text-zinc-900 placeholder:text-zinc-300 bg-transparent border-none outline-none p-0 leading-tight" />
             {showErrors && !name.trim() && (
-              // Soft rounded-pill treatment, matching the row-badge language
-              // used elsewhere in this form (rounded-full tinted icon chip)
-              // rather than a sharp triangle-and-plain-text warning.
               <p className="mt-2 flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-[13px] text-amber-700">
                 <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -1464,6 +1493,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 </span>
                 {tf("nameRequired")}
               </p>
+            )}
+              </>
             )}
             {/*
               * Silent until it is nearly relevant, then a countdown, then a

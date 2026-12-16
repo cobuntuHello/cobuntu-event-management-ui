@@ -904,6 +904,13 @@ function WizardInner({
          * needs the banner.
          */
         if (formDataRef.current?.name?.trim()) setError(v);
+        else if (typeof document !== "undefined") {
+          // The skipped field: bring it into view and put the cursor in it, so the
+          // red line under it is what the host is looking at.
+          const field = document.getElementById("ev-name");
+          field?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+          field?.focus();
+        }
         return;
       }
     }
