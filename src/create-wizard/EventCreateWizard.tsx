@@ -36,6 +36,7 @@ import { OwnershipToggle } from "./OwnershipToggle";
 import { FirstTimeCreatorModal } from "./FirstTimeCreatorModal";
 import { FormErrorBanner, FormNoticeBanner } from "./banners";
 import { Breadcrumb, HowItWorksButton } from "./chrome";
+import { CLEAN_LOOK_CSS } from "./cleanLook";
 import { THEME_ADAPTER_CSS, THEMED_PORTAL_CSS, THEMED_ROOT_CSS } from "./theme";
 import type {
   EventCreateWizardProps,
@@ -125,6 +126,12 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
   // stylesheet and a host theme reach them. The app keeps document.body.
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const themed = !!theme;
+  // The app mounts its windows on <body>, outside this root, so the clean look
+  // is also switched on there for as long as the wizard is mounted.
+  useEffect(() => {
+    document.body.classList.add("cw2-clean");
+    return () => document.body.classList.remove("cw2-clean");
+  }, []);
 
   const body = ready ? (
     <WizardInner
@@ -139,7 +146,8 @@ export function EventCreateWizard(props: EventCreateWizardProps) {
   ) : null;
 
   return (
-    <div className={themed ? "cbt-event-wizard cbt-event-wizard--themed" : "cbt-event-wizard"} style={themeVars(theme)}>
+    <div className={(themed ? "cbt-event-wizard cbt-event-wizard--themed" : "cbt-event-wizard") + " cw2-clean"} style={themeVars(theme)}>
+      <style dangerouslySetInnerHTML={{ __html: CLEAN_LOOK_CSS }} />
       {themed && <style dangerouslySetInnerHTML={{ __html: THEMED_ROOT_CSS + THEMED_PORTAL_CSS }} />}
       <WizardCopyProvider copy={copy}>
         <WizardNavProvider value={nav}>

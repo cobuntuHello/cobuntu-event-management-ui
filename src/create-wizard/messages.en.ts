@@ -81,6 +81,8 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "stepResumeTitle": "Continue where you left off",
       "stepResumeSubtitle": "You have unfinished events. Pick one up, or start something new.",
       "draftLeftOn": "Left on {step}",
+      "draftContinue": "Continue",
+      "draftProgress": "{done} of {total} stages done",
       "noteDrafts": "Drafts are private. They stay here until you finish them.",
       "noPackagesNote": "{community} has not published terms for your tier, so there is nothing to pick. Your request goes in without one and they will propose the commission when they review it.",
       "notePickArrangement": "Pick an arrangement above to list it, or Create keeps it to yourself.",

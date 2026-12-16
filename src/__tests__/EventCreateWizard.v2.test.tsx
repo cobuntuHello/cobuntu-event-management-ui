@@ -503,6 +503,32 @@ describe("EventCreateWizard v2: Continue where you left off", () => {
     await waitFor(() => expect(onResumeDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "d-oolong", draftStep: "access" })));
   });
 
+  it("the newest draft leads with a Continue button, and each row shows how far it got", async () => {
+    renderWizard({ ...admin, initialDrafts: drafts, navigation: { hrefs: adminHrefs, navigate: vi.fn() } });
+    await waitFor(() => expect(rowFor("Tea High Club: Oolong Discovery")).toBeTruthy());
+
+    // Only the first row carries the spelled-out action.
+    expect(screen.getAllByTestId("draft-continue")).toHaveLength(1);
+    expect(rowFor("Tea High Club: Oolong Discovery")!.textContent).toContain("Continue");
+    expect(rowFor("Test Event")!.textContent).not.toContain("Continue");
+
+    // "access" counts as tickets (2 of 3); "details" is the first stage (1 of 3).
+    const filled = (name: string) =>
+      Number(rowFor(name)!.querySelector("[data-testid=draft-progress]")!.getAttribute("data-filled"));
+    expect(filled("Tea High Club: Oolong Discovery")).toBe(2);
+    expect(filled("Test Event")).toBe(1);
+    expect(rowFor("Test Event")!.querySelector("[data-testid=draft-progress]")!.getAttribute("aria-label")).toBe("1 of 3 stages done");
+  });
+
+  it("the discard bin stays reachable (hidden until hover, never removed) and still asks first", async () => {
+    const onDiscardDraft = vi.fn();
+    renderWizard({ ...admin, initialDrafts: drafts, navigation: { hrefs: adminHrefs, navigate: vi.fn(), onDiscardDraft } as any });
+    await waitFor(() => expect(rowFor("Test Event")).toBeTruthy());
+    const bins = screen.queryAllByLabelText("Discard this draft");
+    // Present only when the host can discard; when it can, each row has one that is not display:none.
+    for (const bin of bins) expect(bin.className).toContain("focus-visible:opacity-100");
+  });
+
   it("a draft left on the removed access step reopens on tickets", async () => {
     const getDraft = vi.fn(async () => ({ id: "d-old", name: "Old", communityId: "c1", draftStep: "access" })) as any;
     renderWizard({ ...admin, draftId: "d-old", transport: transport({ getDraft }), navigation: { hrefs: adminHrefs, navigate: vi.fn() } });

@@ -836,7 +836,9 @@ describe("theme and portals", () => {
     const { container } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
     await screen.findByTestId("event-form");
     const root = container.querySelector(".cbt-event-wizard")!;
-    expect(root.className).toBe("cbt-event-wizard");
+    // cw2-clean is the clean look, which every event wizard wears; "themed" is a host theme.
+    expect(root.className).toBe("cbt-event-wizard cw2-clean");
+    expect(root.className).not.toContain("--themed");
     expect(root.querySelector(":scope > .cbt-wizard-portal")).not.toBeNull();
   });
 
