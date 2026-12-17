@@ -33,7 +33,7 @@ describe("event wizard clean look", () => {
   });
 
   it("styles the event name as a boxed field that outranks the generic input rule, and drops the title badge", () => {
-    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:2px solid #d4d4d8!important");
+    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:1px solid rgba(24,24,27,.16)!important");
     expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important");
     expect(CLEAN_LOOK_CSS).toContain(".cw2-clean .cw2 .cw2-badge{display:none!important}");
   });

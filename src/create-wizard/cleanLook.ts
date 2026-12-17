@@ -79,12 +79,13 @@ export const CLEAN_LOOK_CSS = `
 .cw2-clean .cw2-form .cw2-cal-page{animation:none!important;transform:none!important}
 
 
-/* The event name: a boxed field, a firm border, an ink border and a soft ring on focus. The generic input rule above would flatten it to a 10px-radius hairline, so this repeats the class to outrank it. */
-.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:2px solid #d4d4d8!important;border-radius:14px!important;background:#fff!important;color:#18181b!important;font-weight:600!important;
-  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(24,24,27,.06)!important}
-.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important;box-shadow:0 0 0 4px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.08)!important}
+/* The event name: a raised white field like the other cards, a hairline at rest, an ink border and a soft ring on focus. The generic input rule above would flatten it to a 10px-radius hairline, so this repeats the class to outrank it. */
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:1px solid rgba(24,24,27,.16)!important;border-radius:14px!important;background:${SURFACE}!important;color:#18181b!important;font-weight:600!important;
+  box-shadow:${RAISED}!important}
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important;box-shadow:0 0 0 1px #18181b,0 0 0 5px rgba(24,24,27,.08)!important}
 .cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name[aria-invalid=true]{border-color:#dc2626!important}
-.cw2-clean .cw2-shell input.cw2-name::placeholder{color:#a1a1aa!important;font-weight:500!important;opacity:1}
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name[aria-invalid=true]:focus{box-shadow:0 0 0 1px #dc2626,0 0 0 5px rgba(220,38,38,.10)!important}
+.cw2-clean .cw2-shell input.cw2-name::placeholder{color:#71717a!important;font-weight:500!important;opacity:1}
 
 
 /* No "New" badges anywhere */
