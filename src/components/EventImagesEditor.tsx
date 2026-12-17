@@ -119,6 +119,10 @@ export function EventImagesEditor({
       commit={commit}
       rules={upload && rules ? rules : null}
       disabled={disabled}
+      // The community's event card draws the cover at 4:3 (EventCard.tsx), so
+      // the cropper shows that crop beside the frame. Only what is known is
+      // previewed: the event page's hero is not listed here.
+      previews={[{ label: t("previewCard"), aspect: 4 / 3 }]}
       {...(upload && uploadVideo ? { addVideo } : {})}
     />
   );

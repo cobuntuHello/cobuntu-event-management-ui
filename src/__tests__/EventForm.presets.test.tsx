@@ -166,8 +166,11 @@ describe("EventForm — pricing presets", () => {
 
     // Hand-edit donations via the row below the presets — this is the "any
     // path other than a preset click" the spec calls out, so it must dirty.
-    const donationToggle = screen.getByRole("switch", { name: /donation/i });
-    await user.click(donationToggle);
+    // Since T-529 the switch lives in the donations window: open the row,
+    // turn it on, Save. Saving is a manual edit through the donations UI.
+    await user.click(screen.getByTestId("donations-row"));
+    await user.click(screen.getByRole("switch", { name: /enable donations/i }));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await user.click(screen.getByRole("button", { name: /Paid entry/ }));
 

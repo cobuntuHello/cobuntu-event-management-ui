@@ -36,7 +36,7 @@ import type { MemberPricingUpsert } from "./PriceEditModal/member-pricing";
 import { blankTier, blankDonation, formSummary, getSymbol, tierFormMode } from "./PriceEditModal/helpers";
 import { PresetPricesContext, presetAmount, isPresetAmount, type PresetPrices, type QuickTier } from "./PriceEditModal/presets";
 import { DonationsField } from "./PriceEditModal/DonationsField";
-import { StripeOwnerBanner, StripeOwnerProvider, type StripeOwnerValue } from "../ui/stripe-owner";
+import { StripeOwnerBanner, StripeOwnerPair, StripeOwnerProvider, type StripeOwnerValue } from "../ui/stripe-owner";
 import { V2Section } from "../ui/v2-section";
 import { EventCapacityWindow } from "./EventCapacityWindow";
 import { EventCurrencyWindow, currencyDisplayName, currencySymbolOf } from "./EventCurrencyWindow";
@@ -1742,10 +1742,22 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             </V2Section>
 
             <V2Section title={tf("sectionDonations")} sub={tf("sectionDonationsSub")}>
-              {/* Donations keep their own behaviour (switch + settings window,
-                  and the Stripe check); only the look comes from the board. */}
+              {/* One plain row, like capacity. It opens a window that holds the
+                  on/off switch and every setting (T-529); nothing expands here. */}
               <div className="cw2-don">
                 <DonationsField
+                  renderRow={(row) => (
+                    <V2Row
+                      icon={<Heart size={19} strokeWidth={1.9} />}
+                      tint="capacity"
+                      title={row.title}
+                      sub={row.sub}
+                      value={row.value}
+                      onClick={row.onOpen}
+                      testId="donations-row"
+                    />
+                  )}
+                  stripePair={stripeOwnerValue ? <StripeOwnerPair owner={stripeOwnerValue} size={36} ring="#fff" /> : undefined}
                   donation={donation}
                   onUpdate={(patch) => {
                     setPresetDirty(true);

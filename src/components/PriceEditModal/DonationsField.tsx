@@ -1,6 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { DonationsField as SharedDonationsField } from "@cobuntu/management-ui-shared";
+import type { DonationsRowProps } from "@cobuntu/management-ui-shared";
 import type { DonationDraft } from "./types";
 import { getSymbol } from "./helpers";
 import { ModalShell } from "../../ui/modal-shell";
@@ -13,6 +15,12 @@ export interface DonationsFieldProps {
   /** Can the host receive money now (Stripe taking charges)? Same shape as the
    *  shared editor's `receive`: not ready = "Connect Stripe" instead of a switch. */
   receive?: { ready: boolean; onConnect?: () => void };
+  /** Draws the row that opens the donations window in the caller's own chrome
+   *  (the clean wizard uses its V2Row). Omitted: the shared plain row. */
+  renderRow?: (row: DonationsRowProps) => ReactNode;
+  /** The Stripe tile with the owner's icon overlapped, shown on the window's
+   *  "connect Stripe" notice. Omitted: the plain Stripe tile. */
+  stripePair?: ReactNode;
 }
 
 /**

@@ -488,6 +488,8 @@ export const OVERVIEW_MESSAGES_EN = {
         imageFailed: "Failed to update image",
         imageTitle: "Event Image",
         videoFailed: "That video did not upload. Try again.",
+        /* The "Card" preview under the cropper: where the cover shows on the community's event cards. */
+        previewCard: "Card",
       },
       agendaView: {
         // T-320: shown instead of "Add item" while the event has no date.

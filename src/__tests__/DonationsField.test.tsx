@@ -1,24 +1,13 @@
 /**
- * Donations on the EVENT create-wizard pricing step.
+ * Donations on the EVENT create-wizard pricing step (T-529).
  *
- * Ported wholesale from cobuntu-product-management-ui, because these two
- * packages carry byte-identical copies of the donations editor and the
- * products one had already been fixed. The port is the point: the bug below
- * only ever existed on events because the fix was applied to one copy.
- * Consolidating the two is tracked separately.
+ * The editor lives in @cobuntu/management-ui-shared; this pins what is the
+ * EVENT's about it: the row, the window that holds the switch AND every
+ * setting, the ticket-tier wording, and the "when to ask" moments.
  *
- * The redesign this pins: the switch lives on the ROW, and the modal opens
- * only once there is something in it.
- *
- * Before, the row was a pure drill-in and the switch lived inside the dialog.
- * `DonationsSection` is a header plus `<Collapse open={enabled}>`, so with
- * donations off there was nothing to collapse open and the modal was one
- * switch with two different ways to close it. Every complaint about that
- * dialog followed from it being empty: the dead space, the ✕-plus-Close pair,
- * the right-aligned Close sitting where a primary action goes.
- *
- * It was also the odd one out on its own step, where "Require approval" and
- * "Can be bought more than once" are inline toggle rows.
+ * T-529 reversed the older design (switch on the row, window only once on):
+ * hosts found a card with a toggle confusing. Now the row is plain (state on
+ * the right, a chevron) and the window owns the on/off switch.
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -45,112 +34,59 @@ function setup(over: Partial<DonationDraft> = {}) {
   return { onUpdate, user: userEvent.setup() };
 }
 
-describe("DonationsField — the row owns the switch", () => {
-  it("enables donations from the row, without opening anything", async () => {
-    // The whole point: one tap, the same as the toggle rows beside it.
-    const { onUpdate, user } = setup();
+describe("DonationsField: the row is plain, the window owns the switch", () => {
+  it("has no switch on the row; nothing expands inline", () => {
+    setup();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.getByTestId("donations-row")).toBeInTheDocument();
+    expect(screen.queryByText(/how buyers give/i)).not.toBeInTheDocument();
+  });
 
+  it("states Off, and says what it is for", () => {
+    setup({ enabled: false });
+    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.getByText(/optional extra on top of any ticket tier price/i)).toBeInTheDocument();
+  });
+
+  it("opens the window even while off, with the switch inside", async () => {
+    const { user } = setup({ enabled: false });
+    await user.click(screen.getByTestId("donations-row"));
+    expect(screen.getByRole("switch", { name: /enable donations/i })).toBeInTheDocument();
+    expect(screen.queryByText(/how buyers give/i)).not.toBeInTheDocument();
+  });
+
+  it("turning it on in the window shows the settings, and Save sends one update", async () => {
+    const { onUpdate, user } = setup({ enabled: false });
+    await user.click(screen.getByTestId("donations-row"));
     await user.click(screen.getByRole("switch", { name: /enable donations/i }));
+    expect(screen.getByText(/how buyers give/i)).toBeInTheDocument();
+    expect(onUpdate).not.toHaveBeenCalled();
 
-    expect(onUpdate).toHaveBeenCalledWith({ enabled: true });
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(onUpdate.mock.calls[0][0]).toMatchObject({ enabled: true });
+  });
+
+  it("Cancel throws the draft away", async () => {
+    const { onUpdate, user } = setup({ enabled: false });
+    await user.click(screen.getByTestId("donations-row"));
+    await user.click(screen.getByRole("switch", { name: /enable donations/i }));
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(onUpdate).not.toHaveBeenCalled();
     expect(screen.queryByText(/how buyers give/i)).not.toBeInTheDocument();
   });
 
-  it("offers NO way into the modal while donations are off", async () => {
-    /*
-     * A chevron promises a destination. While this is off the only thing
-     * behind it is the switch the reader just walked past, so there must be
-     * no Edit affordance at all — that is the empty dialog, prevented at the
-     * source rather than styled around.
-     */
-    setup({ enabled: false });
-    expect(screen.queryByRole("button", { name: /edit donation settings/i })).not.toBeInTheDocument();
-  });
-
-  it("states its STATE when off, rather than pitching the feature", () => {
-    // Its neighbours describe what they currently do; this row now matches.
-    setup({ enabled: false });
-    expect(screen.getByText(/^Off ·/)).toBeInTheDocument();
+  it("an event asks WHEN: both moments are offered", async () => {
+    const { user } = setup({ enabled: true, amounts: ["5"] });
+    await user.click(screen.getByTestId("donations-row"));
+    expect(screen.getByText(/when to ask/i)).toBeInTheDocument();
   });
 });
 
-describe("DonationsField — the modal, once there is something in it", () => {
-  it("opens from Edit and shows the real settings", async () => {
-    const { user } = setup({ enabled: true, amounts: ["5", "10"] });
-
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-
-    expect(screen.getByText(/how buyers give/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^suggested amounts$/i })).toBeInTheDocument();
-  });
-
-  it("does not repeat the row that opened it", async () => {
-    /*
-     * The section renders its own header + switch for the manage page. In this
-     * modal that would be a duplicate of the row behind it, and a SECOND
-     * control for the same value — so it is suppressed via `hideHeader`.
-     */
-    const { user } = setup({ enabled: true, amounts: ["5"] });
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-
-    const dialogSwitches = screen.getAllByRole("switch", { name: /enable donations/i });
-    expect(dialogSwitches).toHaveLength(1);
-  });
-
-  it("has the X at the top right and a Close at the bottom, like every window", async () => {
-    /*
-     * Every window has the same two dismissals (shared's window standard): the
-     * X chip in its header and a muted secondary in its footer. This one is no
-     * exception, even though it saves as it goes.
-     */
-    const { user } = setup({ enabled: true, amounts: ["5"] });
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-
-    const closes = screen.getAllByRole("button", { name: /^close$/i });
-    expect(closes).toHaveLength(2);
-    // The footer one is a filled button, never a full-bleed bar.
-    expect(closes[1].className).not.toContain("w-[calc(100%+2.5rem)]");
-  });
-
-  it("closes on Close", async () => {
-    const { user } = setup({ enabled: true, amounts: ["5"] });
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-    expect(screen.getByText(/how buyers give/i)).toBeInTheDocument();
-
-    await user.click(screen.getAllByRole("button", { name: /^close$/i })[1]);
-    expect(screen.queryByText(/how buyers give/i)).not.toBeInTheDocument();
-  });
-
-  it("turning donations OFF while the editor is open closes it", async () => {
-    /*
-     * Otherwise the reader is stranded in a dialog whose body has just
-     * collapsed to nothing — the very state this redesign removes.
-     */
-    const onUpdate = vi.fn();
-    const user = userEvent.setup();
-    const { rerender } = render(
-      <DonationsField donation={draft({ enabled: true, amounts: ["5"] })} onUpdate={onUpdate} defaultCurrency="EUR" />,
-    );
-
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-    expect(screen.getByText(/how buyers give/i)).toBeInTheDocument();
-
-    await user.click(screen.getAllByRole("switch", { name: /enable donations/i })[0]);
-    expect(onUpdate).toHaveBeenCalledWith({ enabled: false });
-
-    // The parent re-renders with the new value; the editor must be gone.
-    rerender(
-      <DonationsField donation={draft({ enabled: false })} onUpdate={onUpdate} defaultCurrency="EUR" />,
-    );
-    expect(screen.queryByText(/how buyers give/i)).not.toBeInTheDocument();
-  });
-});
-
-describe("DonationsField — the row summarises the live config", () => {
-  it("lists the suggested amounts", () => {
+describe("DonationsField: the row summarises the live config", () => {
+  it("says On and lists the suggested amounts", () => {
     setup({ enabled: true, amounts: ["5", "10", "25"] });
-    // Since the "when to ask" redesign (2026-11-08) the row leads with the moment:
-    // "At sign-up and after · €5 · €10 · €25". The amounts are what this pins.
+    expect(screen.getByText("On")).toBeInTheDocument();
     expect(screen.getByText(/€5 · €10 · €25$/)).toBeInTheDocument();
   });
 
@@ -165,34 +101,53 @@ describe("DonationsField — the row summarises the live config", () => {
   });
 });
 
-describe("DonationsField — the copy is an EVENT's copy", () => {
-  /*
-   * The products package says "variant"; an event sells TICKET TIERS. Both
-   * copies of this component said "variant" before the port, because the file
-   * was duplicated verbatim and the noun was never localised — which is the
-   * duplication problem showing up as a user-visible wording bug rather than a
-   * behavioural one.
-   *
-   * Pinned so the next person who copies the file across notices.
-   */
-  it("never says variant on the row", () => {
-    /*
-     * The off-state row summarises the STATE ("Off - buyers can add a
-     * contribution at checkout") and names no tier noun at all, so this only
-     * asserts the absence. The positive assertion belongs to the modal below,
-     * where the explainer actually lives.
-     */
-    setup({ enabled: false });
-    expect(screen.queryByText(/variant/i)).not.toBeInTheDocument();
+describe("DonationsField: Stripe not connected", () => {
+  function noStripe(over: Partial<DonationDraft> = {}, onConnect = vi.fn()) {
+    const onUpdate = vi.fn();
+    render(
+      <DonationsField donation={draft(over)} onUpdate={onUpdate} defaultCurrency="EUR" receive={{ ready: false, onConnect }} />,
+    );
+    return { onUpdate, onConnect, user: userEvent.setup() };
+  }
+
+  it("the row says Needs Stripe", () => {
+    noStripe();
+    expect(screen.getByText("Needs Stripe")).toBeInTheDocument();
+    expect(screen.getByText(/connect stripe first/i)).toBeInTheDocument();
   });
 
-  it("never says variant inside the modal", async () => {
-    // The "when to ask" redesign (2026-11-08) replaced the intro that named the
-    // tier noun ("for every ticket tier") with "Let people support you, on top
-    // of any price." What still matters for an event: no "variant" anywhere.
+  it("the window shows the notice, locks the switch and blocks Save", async () => {
+    const { onConnect, user } = noStripe();
+    await user.click(screen.getByTestId("donations-row"));
+    expect(screen.getByTestId("donations-stripe-notice")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /enable donations/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
+    // The row's own text also says "Connect Stripe first", so scope to the notice.
+    await user.click(within(screen.getByTestId("donations-stripe-notice")).getByRole("button", { name: /connect stripe/i }));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the owner pair the wizard hands it", async () => {
+    const onUpdate = vi.fn();
+    render(
+      <DonationsField
+        donation={draft()}
+        onUpdate={onUpdate}
+        defaultCurrency="EUR"
+        receive={{ ready: false, onConnect: vi.fn() }}
+        stripePair={<span data-testid="owner-pair" />}
+      />,
+    );
+    await userEvent.setup().click(screen.getByTestId("donations-row"));
+    expect(screen.getByTestId("owner-pair")).toBeInTheDocument();
+  });
+});
+
+describe("DonationsField: the copy is an EVENT's copy", () => {
+  it("never says variant, on the row or in the window", async () => {
     const { user } = setup({ enabled: true, amounts: ["5"] });
-    await user.click(screen.getByRole("button", { name: /edit donation settings/i }));
-    expect(screen.getByText(/Let people support you/i)).toBeInTheDocument();
+    expect(screen.queryByText(/variant/i)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("donations-row"));
     expect(screen.queryByText(/variant/i)).not.toBeInTheDocument();
   });
 });
