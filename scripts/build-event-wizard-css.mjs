@@ -26,6 +26,9 @@
  *
  *   TAILWIND_HOME=../cobuntu-community-app node scripts/build-event-wizard-css.mjs
  *
+ * (add SHARED_HOME=<shared checkout at the pinned commit> when the installed
+ * @cobuntu/management-ui-shared is not the pinned one).
+ *
  * Re-run and commit the output whenever the wizard's markup changes; a test
  * fails when a class used by the wizard is missing from the built file.
  */
@@ -42,8 +45,14 @@ const postcss = req("postcss");
 const tailwind = req("@tailwindcss/postcss");
 
 const ROOT = ".cbt-event-wizard";
-// Its main is src/index.ts; the package root is two levels up.
-const shared = path.resolve(path.dirname(createRequire(path.join(pkg, "package.json")).resolve("@cobuntu/management-ui-shared")), "..");
+// Its main is src/index.ts; the package root is two levels up. SHARED_HOME
+// points at a checkout of the shared package at the commit this release pins,
+// when the installed copy is older (an agent worktree links node_modules to a
+// shared checkout that may lag): the build must see the classes the pinned
+// shared code uses, or a partner site gets an unstyled photo manager.
+const shared = process.env.SHARED_HOME
+  ? path.resolve(process.env.SHARED_HOME)
+  : path.resolve(path.dirname(createRequire(path.join(pkg, "package.json")).resolve("@cobuntu/management-ui-shared")), "..");
 const twDir = path.dirname(req.resolve("tailwindcss/package.json"));
 
 const input = `
