@@ -25,7 +25,7 @@ describe("event wizard clean look", () => {
   });
 
   it("turns the form rows' tinted discs into neutral wells and the date block into a grey panel that does not swing", () => {
-    for (const tint of ["green", "amber", "purple", "indigo"]) expect(CLEAN_LOOK_CSS).toContain(`.rounded-full.bg-${tint}-100`);
+    for (const tint of ["green", "amber", "purple", "indigo", "emerald"]) expect(CLEAN_LOOK_CSS).toContain(`.rounded-full.bg-${tint}-100`);
     expect(CLEAN_LOOK_CSS).toContain(".cw2-datepanel{background:#f4f4f5!important");
     expect(CLEAN_LOOK_CSS).toContain(".cw2-cal-page{animation:none!important");
   });

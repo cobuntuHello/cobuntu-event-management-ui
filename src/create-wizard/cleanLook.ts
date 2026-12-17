@@ -62,10 +62,10 @@ export const CLEAN_LOOK_CSS = `
 
 /* The form's detail rows (location, description, category, tags, registration form): the small tinted discs become the same embossed neutral wells,
    and an empty row's title reads like an answered one (dark, semibold) instead of a muted placeholder */
-.cw2-clean .cw2-form .rounded-full.bg-green-100,.cw2-clean .cw2-form .rounded-full.bg-amber-100,.cw2-clean .cw2-form .rounded-full.bg-purple-100,.cw2-clean .cw2-form .rounded-full.bg-indigo-100{
+.cw2-clean .cw2-form .rounded-full.bg-green-100,.cw2-clean .cw2-form .rounded-full.bg-amber-100,.cw2-clean .cw2-form .rounded-full.bg-purple-100,.cw2-clean .cw2-form .rounded-full.bg-indigo-100,.cw2-clean .cw2-form .rounded-full.bg-emerald-100{
   width:32px!important;height:32px!important;background:linear-gradient(180deg,#fff,#f1f1f2)!important;color:#52525b!important;
   box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.10)!important}
-.cw2-clean .cw2-form .rounded-full.bg-green-100 svg,.cw2-clean .cw2-form .rounded-full.bg-amber-100 svg,.cw2-clean .cw2-form .rounded-full.bg-purple-100 svg,.cw2-clean .cw2-form .rounded-full.bg-indigo-100 svg{
+.cw2-clean .cw2-form .rounded-full.bg-green-100 svg,.cw2-clean .cw2-form .rounded-full.bg-amber-100 svg,.cw2-clean .cw2-form .rounded-full.bg-purple-100 svg,.cw2-clean .cw2-form .rounded-full.bg-indigo-100 svg,.cw2-clean .cw2-form .rounded-full.bg-emerald-100 svg{
   width:16px!important;height:16px!important;color:#52525b!important}
 .cw2-clean .cw2-form button.rounded-2xl.bg-zinc-50 .flex-1>.block.text-sm{color:#18181b!important;font-weight:600!important}
 
