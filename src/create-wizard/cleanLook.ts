@@ -71,8 +71,18 @@ export const CLEAN_LOOK_CSS = `
 
 
 /* The date block: a neutral grey panel (the calendar page stays white on it), and the page no longer swings */
-.cw2-clean .cw2-form .cw2-datepanel{background:#f4f4f5!important;border:1px solid rgba(24,24,27,.06)!important}
+.cw2-clean .cw2-form .cw2-datepanel{background:#f4f4f5!important;border:1px solid rgba(24,24,27,.06)!important;border-radius:14px!important;padding:14px 16px!important}
+.cw2-clean .cw2-form .cw2-datepanel [class*="bg-zinc-50"]{background:#e9e9eb!important}
+.cw2-clean .cw2-form .cw2-datepanel .text-zinc-700{color:#18181b!important}
 .cw2-clean .cw2-form .cw2-cal-page{animation:none!important;transform:none!important}
+
+
+/* The event name: a boxed field, a firm border, an ink border and a soft ring on focus. The generic input rule above would flatten it to a 10px-radius hairline, so this repeats the class to outrank it. */
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:2px solid #d4d4d8!important;border-radius:14px!important;background:#fff!important;color:#18181b!important;font-weight:600!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(24,24,27,.06)!important}
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important;box-shadow:0 0 0 4px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.08)!important}
+.cw2-clean .cw2-shell input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name[aria-invalid=true]{border-color:#dc2626!important}
+.cw2-clean .cw2-shell input.cw2-name::placeholder{color:#a1a1aa!important;font-weight:500!important;opacity:1}
 
 
 /* No "New" badges anywhere */
@@ -91,6 +101,9 @@ export const CLEAN_LOOK_CSS = `
 .cw2-clean .cw2 .cw2-badge{background:linear-gradient(180deg,#fff,#f1f1f2)!important;color:#27272a!important;border-radius:14px!important;transform:none!important;animation:none!important;
   box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 2px 6px rgba(24,24,27,.10)!important}
 .cw2-clean .cw2 .cw2-badge .cw2-twinkle{display:none!important}
+
+/* The step title stands alone, as in the mock: no icon tile beside it */
+.cw2-clean .cw2 .cw2-badge{display:none!important}
 .cw2-clean .cw2 h2{font-weight:600}
 
 /* Progress: a thin track, an ink fill, no riding knob, no shine */

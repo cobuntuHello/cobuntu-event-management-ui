@@ -71,6 +71,17 @@ describe("form area without a host translator", () => {
     expect(screen.getByText("Start")).toBeInTheDocument();
   });
 
+  it("the creation wizard's details step is the approved mock: boxed name field, flat Start/End panel, no orientation banner", async () => {
+    renderWithConfig(<EventForm communityTag="c-1" page="details" />);
+    const name = await screen.findByPlaceholderText("Give your event a name");
+    expect(name).toHaveClass("cw2-name");
+    // The flat Start/End rows with the timezone tile, not the tear-off calendar page.
+    expect(screen.getByText("Start")).toBeInTheDocument();
+    expect(screen.getByText("End")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/change start date/i)).toBeNull();
+    expect(screen.queryByText("Let's start with the basics")).toBeNull();
+  });
+
   it("formats plurals and placeholders in the English defaults", async () => {
     renderWithConfig(
       <EventForm

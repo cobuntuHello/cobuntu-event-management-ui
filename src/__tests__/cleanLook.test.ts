@@ -30,6 +30,12 @@ describe("event wizard clean look", () => {
     expect(CLEAN_LOOK_CSS).toContain(".cw2-cal-page{animation:none!important");
   });
 
+  it("styles the event name as a boxed field that outranks the generic input rule, and drops the title badge", () => {
+    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:2px solid #d4d4d8!important");
+    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important");
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-clean .cw2 .cw2-badge{display:none!important}");
+  });
+
   it("stops the playful motion: no bounce, tilt or twinkle", () => {
     expect(CLEAN_LOOK_CSS).not.toMatch(/cubic-bezier\(\.3,1\.[0-9]/);
     expect(CLEAN_LOOK_CSS).not.toMatch(/rotate\(-?[1-9]/);
