@@ -1565,6 +1565,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           <div className={page === "details" ? "" : "rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden"}>
             <EventTimestamps
               flat
+              clean={page === "details"}
               startDate={startDate}
               endDate={endDate}
               startTime={startTime}

@@ -43,4 +43,12 @@ describe("event wizard clean look", () => {
     expect(CLEAN_LOOK_CSS).not.toMatch(/rotate\(-?[1-9]/);
     expect(CLEAN_LOOK_CSS).toContain(".cw2-new{display:none!important}");
   });
+  it("styles the date, time and timezone pickers as raised popovers that become bottom sheets on a phone (T-532)", () => {
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-clean .cw2-pop{");
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-clean .cw2-raised{");
+    expect(CLEAN_LOOK_CSS).toMatch(/@media \(max-width:639px\)\{[\s\S]*\.cw2-sheet\{[^}]*border-radius:22px 22px 0 0/);
+    expect(CLEAN_LOOK_CSS).toContain(":has(>.cw2-sheet)");
+    // Neutral only: a picker never reads the community's brand.
+    expect(CLEAN_LOOK_CSS.slice(CLEAN_LOOK_CSS.indexOf("T-532"))).not.toMatch(/var\(--brand/);
+  });
 });

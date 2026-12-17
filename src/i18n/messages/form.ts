@@ -288,6 +288,12 @@ export const FORM_MESSAGES_EN = {
         searchTimezone: "Search timezone...",
         searchResults: "Search Results",
         allTimezones: "All Timezones",
+        // T-532: the wizard's picker design.
+        calendarToday: "Today",
+        calendarEnds: "Ends {when}",
+        calendarStarts: "Starts {when}",
+        yourTimezone: "Your timezone",
+        commonTimezones: "Common",
         noTimezones: "No timezones found",
         tzLisbon: "Lisbon",
         tzLondon: "London",
