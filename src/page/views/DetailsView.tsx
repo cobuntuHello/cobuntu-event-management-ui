@@ -23,7 +23,6 @@ import { EventImagesDialog } from "../../components/EventImagesDialog";
 // Sections
 import { EventCard } from "../sections/EventCard";
 import { DescriptionSection } from "../sections/DescriptionSection";
-import { DonationsSummaryCard } from "../../components/DonationsSummaryCard";
 import { useCan, useCanCurate } from "../../lib/manageAccess";
 import { CategoryEditModal } from "../../components/CategoryEditModal";
 import type { CategoryOption } from "../../components/CategoryPickerRow";
@@ -184,9 +183,9 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
         onSaved={onUpdate}
       />
 
-      <DonationsSummaryCard communityTag={communityTag} eventId={eventId} eventSlug={event?.slug ?? null} />
-
-      {/* AttendeesAndInvitationsSection moved to the Attendees tab
+      {/* Donations live on the Pricing tab only (its Donations tile), not
+          here: Details is what the event is, not how it sells.
+          AttendeesAndInvitationsSection moved to the Attendees tab
           (attendees-unified) and EventListingsSection to its own Listings
           tab. The revenue tiles (paid attendees, revenue, fees, net) were
           removed from Details on purpose, not moved: they are not details. */}
