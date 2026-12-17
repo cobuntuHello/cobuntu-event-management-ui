@@ -1,6 +1,7 @@
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EventForm, type EventFormData } from "../components/EventForm";
 import { CategoryPickerRow } from "../components/CategoryPickerRow";
 import { LocationAddButtons, locationRowError, makeLocation } from "../ui/event-locations-field";
@@ -80,6 +81,10 @@ describe("form area without a host translator", () => {
     expect(screen.getByText("End")).toBeInTheDocument();
     expect(screen.queryByLabelText(/change start date/i)).toBeNull();
     expect(screen.queryByText("Let's start with the basics")).toBeNull();
+    // The 100-character limit is on screen from the first keystroke, not only near the end.
+    expect(screen.getByTestId("name-count")).toHaveTextContent("0/100");
+    await userEvent.type(name, "Long Table Dinner");
+    expect(screen.getByTestId("name-count")).toHaveTextContent("17/100");
   });
 
   it("formats plurals and placeholders in the English defaults", async () => {

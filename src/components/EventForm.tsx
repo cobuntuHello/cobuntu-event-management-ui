@@ -1493,15 +1493,25 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   placeholder={tf("namePlaceholder")}
                   aria-invalid={listingNameTooLong(name) || (showErrors && !name.trim()) || undefined}
                   aria-required="true"
-                  className={`cw2-name h-[60px] w-full rounded-xl border-2 bg-white px-4 text-[22px] font-semibold text-zinc-900 outline-none transition-shadow placeholder:font-medium placeholder:text-zinc-400 focus:shadow-[0_0_0_4px_rgba(24,24,27,0.08)] ${
+                  className={`cw2-name h-[60px] w-full rounded-xl border bg-white px-4 text-[20px] font-semibold text-zinc-900 outline-none transition-shadow placeholder:font-medium placeholder:text-zinc-500 ${
                     showErrors && !name.trim() ? "border-red-600" : "border-zinc-300 focus:border-zinc-900"
                   }`}
                 />
-                {showErrors && !name.trim() ? (
-                  <p className="mt-2 text-[13px] font-medium text-red-600" role="alert">{tf("nameRequiredShort")}</p>
-                ) : (
-                  <p className="mt-2 text-[13px] text-zinc-500">{tf("nameHelper")}</p>
-                )}
+                {/* The limit is always on screen (n/100), not a surprise in the last 20 characters. */}
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  {showErrors && !name.trim() ? (
+                    <p className="m-0 text-[13px] font-medium text-red-600" role="alert">{tf("nameRequiredShort")}</p>
+                  ) : (
+                    <p className="m-0 text-[13px] text-zinc-500">{tf("nameHelper")}</p>
+                  )}
+                  <span
+                    data-testid="name-count"
+                    aria-live="polite"
+                    className={`shrink-0 text-[13px] tabular-nums ${listingNameTooLong(name) ? "font-medium text-red-600" : "text-zinc-500"}`}
+                  >
+                    {name.trim().length}/{LISTING_NAME_MAX}
+                  </span>
+                </div>
               </>
             ) : (
               <>
@@ -1529,7 +1539,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               * edit drawer have capped this at 100 all along; creation is only
               * now honouring it. See lib/listingNameLimit.
               */}
-            {LISTING_NAME_MAX - name.trim().length <= NAME_COUNTER_FROM && (
+            {(page === "details" ? listingNameTooLong(name) : LISTING_NAME_MAX - name.trim().length <= NAME_COUNTER_FROM) && (
               <p className={`mt-2 text-[13px] tabular-nums ${listingNameTooLong(name) ? "text-red-600 font-medium" : "text-zinc-400"}`}>
                 {listingNameTooLong(name)
                   ? tf("nameTooLong", { over: name.trim().length - LISTING_NAME_MAX })
