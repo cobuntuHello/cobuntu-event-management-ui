@@ -487,6 +487,7 @@ export const OVERVIEW_MESSAGES_EN = {
         imageRemoved: "Image removed",
         imageFailed: "Failed to update image",
         imageTitle: "Event Image",
+        videoFailed: "That video did not upload. Try again.",
       },
       agendaView: {
         // T-320: shown instead of "Add item" while the event has no date.

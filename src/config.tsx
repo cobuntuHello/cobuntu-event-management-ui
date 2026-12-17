@@ -5,6 +5,7 @@ import { setGoogleMapsApiKey } from "./lib/google-maps";
 import { WizardCopyProvider, useEventT, type DeepPartial, type EventCreateWizardCopy, type WizardTranslate, type WizardTranslateRich } from "./create-wizard/i18n";
 import type { EVENT_MANAGEMENT_MESSAGES_EN } from "./i18n/messages.en";
 import { eventImageAspectOf, readEventImageRules, type EventImageRules, type UploadEventImage, type UploadedEventImage } from "./lib/eventImages";
+import { uploadEventVideoWith, type UploadEventVideo } from "./lib/eventVideos";
 import { partnerClient, platformClient, type EventManageClient } from "./client/eventManageClient";
 
 /**
@@ -162,6 +163,12 @@ export interface EventManagementConfig {
    * event images then stay the single inline cover (EventImagesEditor).
    */
   uploadEventImage?: UploadEventImage | null;
+  /**
+   * Uploads one gallery video (lib/eventVideos.ts). Unset, the page uses the
+   * community's video routes (the app's, or the partner contract's
+   * me/event-videos on a partner site); `null` turns gallery videos off.
+   */
+  uploadEventVideo?: UploadEventVideo | null;
   /**
    * The community's rules for event images (its storefront config's
    * eventImageRules, see readEventImageRules), or null for none.
@@ -362,6 +369,34 @@ export function useUploadEventImage(communityTag?: string | null): UploadEventIm
       return body as UploadedEventImage;
     };
   }, [uploadEventImage, client, communityTag]);
+}
+
+/**
+ * The gallery-video upload to use: the host's `uploadEventVideo`; none when it
+ * said `null`, or where no photo can be uploaded either (a video only joins a
+ * gallery that photos can); else the community's two video routes, through
+ * the client, so the app and a partner site each reach their own. Errors
+ * carry the backend's message ("This video is 4 minutes long…") and `code`.
+ */
+export function useUploadEventVideo(communityTag?: string | null): UploadEventVideo | undefined {
+  const { uploadEventVideo } = useEventManagementConfig();
+  const client = useEventManageClient();
+  const uploadImage = useUploadEventImage(communityTag);
+  return React.useMemo(() => {
+    if (uploadEventVideo) return uploadEventVideo;
+    if (uploadEventVideo === null || !uploadImage || !communityTag) return undefined;
+    if (!client.supports("community.eventVideoSession") || !client.supports("community.eventVideoComplete")) return undefined;
+    const call = async (name: "community.eventVideoSession" | "community.eventVideoComplete", body: Record<string, unknown>) => {
+      const res = await client.fetch(name, { communityTag }, { body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.error || "Upload failed"), { code: data.code });
+      return data;
+    };
+    return (file, opts) => uploadEventVideoWith({
+      session: (body) => call("community.eventVideoSession", body),
+      complete: (body) => call("community.eventVideoComplete", body),
+    }, file, opts);
+  }, [uploadEventVideo, uploadImage, client, communityTag]);
 }
 
 /**

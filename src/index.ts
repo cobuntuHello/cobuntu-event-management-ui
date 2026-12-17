@@ -11,6 +11,7 @@ export {
   useJsonHeaders,
   useUpdateEvent,
   useUploadEventImage,
+  useUploadEventVideo,
   useEventImageRules,
   useEventImageAspect,
   type EventManagementConfig,
@@ -213,6 +214,8 @@ export {
   MAX_EVENT_IMAGES, DEFAULT_EVENT_IMAGE_ASPECT, eventImageAspectOf, readEventImageRules, meetsMinEdge, hasAiGeneratedLabel, fileHasAiGeneratedLabel, imageSizeOf,
   type EventImageRules, type UploadedEventImage, type UploadEventImage,
 } from "./lib/eventImages";
+// A short video in the gallery (docs/features/event-gallery.md "Video").
+export { isGalleryVideoUrl, posterFor, videoTypeOf, type UploadEventVideo, type UploadedEventVideo } from "./lib/eventVideos";
 // The name cap, exported so a consumer's own submit gate reads the same number
 // the form's counter does rather than hard-coding a second copy of it.
 export { LISTING_NAME_MAX, listingNameTooLong } from "./lib/listingNameLimit";

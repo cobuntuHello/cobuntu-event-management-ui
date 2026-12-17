@@ -52,7 +52,11 @@ const CONTRACT: string[] = [
   // finances (modules/api-public/routes.ts)
   "GET /sales", "POST /sales/refund-order", "POST /sales/:saleId/refund",
 ];
-const OUTSIDE_MANAGE = ["GET /events/:eventSlug/donations/summary", "GET /me/profile"];
+const OUTSIDE_MANAGE = [
+  "GET /events/:eventSlug/donations/summary", "GET /me/profile",
+  // core's v1 embed routes for a gallery video (EmbedEventWizardController)
+  "POST /me/event-videos/upload-session", "POST /me/event-videos/upload-complete",
+];
 
 const PARAMS = {
   communityTag: "tejahouse", eventId: "ev-1", eventSlug: "the-dinner", tierId: "t-1", pricingId: "mp-1",

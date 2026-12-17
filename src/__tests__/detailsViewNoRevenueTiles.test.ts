@@ -12,4 +12,11 @@ describe("Details tab", () => {
     const src = readFileSync(join(process.cwd(), "src/page/views/DetailsView.tsx"), "utf8");
     expect(src).not.toContain("<EventRevenueKPIs");
   });
+
+  it("does not render a donations card: donations live on the Pricing tab's tile", () => {
+    const details = readFileSync(join(process.cwd(), "src/page/views/DetailsView.tsx"), "utf8");
+    expect(details).not.toContain("DonationsSummaryCard");
+    const pricing = readFileSync(join(process.cwd(), "src/page/views/PricingView.tsx"), "utf8");
+    expect(pricing).toContain('testId="pricing-tile-donations"');
+  });
 });
