@@ -68,7 +68,8 @@ describe("what a gallery video is", () => {
   });
 
   it("the cover stays a photo: a video at the front moves behind the first photo", () => {
-    const v = { key: "v", video: true }, a = { key: "a" }, b = { key: "b" };
+    const v: { key: string; video?: boolean } = { key: "v", video: true };
+    const a: { key: string; video?: boolean } = { key: "a" }, b: { key: string; video?: boolean } = { key: "b" };
     expect(photoFirst([v, a, b])).toEqual([a, v, b]);
     expect(photoFirst([a, v, b])).toEqual([a, v, b]);
     expect(photoFirst([v])).toEqual([v]);
@@ -92,7 +93,7 @@ function EditorHarness({ uploadVideo, onChange }: { uploadVideo?: any; onChange?
 describe("EventImagesEditor with videos", () => {
   it("a video shows as uploading at once, then becomes its hosted address with its poster", async () => {
     let done!: (v: unknown) => void;
-    const uploadVideo = vi.fn(() => new Promise((r) => { done = r; }));
+    const uploadVideo = vi.fn((_file: File, _opts: { confirmed: boolean }) => new Promise((r) => { done = r; }));
     const onChange = vi.fn();
     render(<EditorHarness uploadVideo={uploadVideo} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: "add video" }));
