@@ -340,7 +340,7 @@ export function EventTimestamps({
   }
 
   return (
-    <div className={cn("bg-zinc-50/30 rounded-lg px-2 py-2 sm:px-4 sm:py-3", className)}>
+    <div className={cn("cw2-datepanel bg-zinc-50/30 rounded-lg px-2 py-2 sm:px-4 sm:py-3", className)}>
       {/* Always a row — Start/End + timezone used to stack below `sm`
           (flex-col), which is what dropped the timezone box onto its own
           line under the date/time inputs. Desktop's single-row layout is

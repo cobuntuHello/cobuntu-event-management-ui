@@ -1461,11 +1461,15 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               tells a host what this step is for before the name field asks
               for anything. Lavender rather than FormNoticeBanner's amber: this
               is not a warning, there's nothing to fix here. */}
-          <InfoBanner
-            title={tf("basicsTitle")}
-            body={tf("basicsBody")}
-            icon={<PenLine className="h-[12px] w-[12px]" strokeWidth={2.6} />}
-          />
+          {/* Not in the creation wizard: the approved mock goes straight from the step title to the name field,
+              and the name field's own label and helper line already say what this step is for. */}
+          {page !== "details" && (
+            <InfoBanner
+              title={tf("basicsTitle")}
+              body={tf("basicsBody")}
+              icon={<PenLine className="h-[12px] w-[12px]" strokeWidth={2.6} />}
+            />
+          )}
 
           {/* Event name */}
           <div>
@@ -1489,7 +1493,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   placeholder={tf("namePlaceholder")}
                   aria-invalid={listingNameTooLong(name) || (showErrors && !name.trim()) || undefined}
                   aria-required="true"
-                  className={`h-[60px] w-full rounded-xl border-2 bg-white px-4 text-[22px] font-semibold text-zinc-900 outline-none transition-shadow placeholder:font-medium placeholder:text-zinc-400 focus:shadow-[0_0_0_4px_rgba(24,24,27,0.08)] ${
+                  className={`cw2-name h-[60px] w-full rounded-xl border-2 bg-white px-4 text-[22px] font-semibold text-zinc-900 outline-none transition-shadow placeholder:font-medium placeholder:text-zinc-400 focus:shadow-[0_0_0_4px_rgba(24,24,27,0.08)] ${
                     showErrors && !name.trim() ? "border-red-600" : "border-zinc-300 focus:border-zinc-900"
                   }`}
                 />
@@ -1547,7 +1551,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             aspect={eventImageAspect}
           />
 
-          {/* Schedule — compact, inline (v2's details step: the calendar page, its own card) */}
+          {/* Schedule — compact, inline (the creation wizard shows the approved flat Start/End panel with the timezone tile) */}
           <div className={page === "details" ? "" : "rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 overflow-hidden"}>
             <EventTimestamps
               flat
@@ -1564,7 +1568,6 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               errors={formErrors}
               tba={dateTba}
               onTbaChange={setDateTba}
-              calendar={page === "details"}
             />
           </div>
 
