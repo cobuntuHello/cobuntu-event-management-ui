@@ -295,6 +295,10 @@ export const OPERATIONS = {
   "community.stripeConnected": op("GET", (p) => `${C(p)}/stripe/connected`, null),
   "viewer.stripeStatus": op("GET", () => "/api/users/me/stripe/status", null),
   "community.uploadEventImage": op("POST", (p) => `${C(p)}/event-images`, null),
+  // A gallery video (lib/eventVideos.ts): both places have these two, outside
+  // the event's manage prefix, like the photo upload is on the app.
+  "community.eventVideoSession": op("POST", (p) => `${C(p)}/event-videos/upload-session`, () => "/me/event-videos/upload-session"),
+  "community.eventVideoComplete": op("POST", (p) => `${C(p)}/event-videos/upload-complete`, () => "/me/event-videos/upload-complete"),
   "community.eventImageRules": op("GET", (p) => `${C(p)}/event-image-rules`, null),
   "tags.search": op("GET", () => "/api/events/search-tags", null),
   "tags.create": op("POST", () => "/api/tags", null),

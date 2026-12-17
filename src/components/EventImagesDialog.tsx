@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { SharedModalShell } from "../ui/modal-shell";
 import { MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 import { useEventT } from "../i18n";
-import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEventImage } from "../config";
+import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEventImage, useUploadEventVideo } from "../config";
+import { isGalleryVideoUrl, posterFor } from "../lib/eventVideos";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
 import { Images } from "lucide-react";
 
@@ -36,7 +37,7 @@ export function EventImagesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   communityTag: string;
-  event: { id: string; bannerUrl?: string | null; gallery?: Array<{ url: string }> | null };
+  event: { id: string; bannerUrl?: string | null; gallery?: Array<{ url: string; type?: string | null; posterUrl?: string | null }> | null };
   onSaved: () => void;
   showToast: (msg: string) => void;
 }) {
@@ -44,6 +45,7 @@ export function EventImagesDialog({
   const tButtons = useEventT("eventsUi.manageUi.bannerCropModal");
   const tView = useEventT("eventsUi.manageUi.detailsView");
   const upload = useUploadEventImage(communityTag);
+  const uploadVideo = useUploadEventVideo(communityTag);
   const updateEvent = useUpdateEvent();
   const rules = useEventImageRules(communityTag);
   const aspect = useEventImageAspect();
@@ -55,7 +57,10 @@ export function EventImagesDialog({
     if (!open) return;
     setImages([
       ...(event.bannerUrl ? [{ url: event.bannerUrl, key: imageKey() }] : []),
-      ...(event.gallery ?? []).map((g) => ({ url: g.url, key: imageKey() })),
+      ...(event.gallery ?? []).map((g) => {
+        const video = g.type === "video" || isGalleryVideoUrl(g.url);
+        return video ? { url: g.url, key: imageKey(), video: true, poster: g.posterUrl ?? posterFor(g.url) } : { url: g.url, key: imageKey() };
+      }),
     ]);
   }, [open, event.bannerUrl, event.gallery]);
 
@@ -64,10 +69,13 @@ export function EventImagesDialog({
   async function save() {
     setSaving(true);
     try {
+      // The cover is the first photo; a video is never the cover (an event of
+      // videos only keeps no cover), and every other item is the gallery.
+      const cover = images.find((i) => !i.video);
       await updateEvent(communityTag, event.id, {
-        bannerUrl: images[0]?.url ?? null,
+        bannerUrl: cover?.url ?? null,
         // Only with an upload route: without one there is no gallery to write.
-        ...(upload ? { media: images.slice(1).map((i) => i.url) } : {}),
+        ...(upload ? { media: images.filter((i) => i !== cover).map((i) => i.url) } : {}),
       });
       showToast(images.length ? tView("imageUpdated") : tView("imageRemoved"));
       onSaved();
@@ -108,6 +116,7 @@ export function EventImagesDialog({
         onChange={setImages}
         rules={rules ?? null}
         upload={upload}
+        uploadVideo={uploadVideo}
         disabled={saving || rules === undefined}
         aspect={aspect}
         allowStockPhotos
