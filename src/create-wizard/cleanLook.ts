@@ -139,5 +139,17 @@ export const CLEAN_LOOK_CSS = `
 /* Buttons: the secondary is a lifted white button, the primary is ink with a soft top highlight */
 .cw2-clean button[type=button].cursor-pointer.font-semibold{box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 2px 4px rgba(24,24,27,.22),0 8px 16px -8px rgba(24,24,27,.4)}
 
+/* Date, time and timezone pickers (T-532). The popovers portal to <body>, which carries .cw2-clean while the wizard is mounted. */
+.cw2-clean .cw2-raised{background:${SURFACE};border:${HAIR};box-shadow:${RAISED}}
+.cw2-clean .cw2-raised:hover{border-color:rgba(24,24,27,.22)}
+.cw2-clean .cw2-pop{background:#fff!important;border:${HAIR}!important;border-radius:16px!important;box-shadow:0 2px 6px rgba(24,24,27,.06),0 14px 36px rgba(24,24,27,.14)!important}
+.cw2-clean .cw2-form .cw2-datepanel [data-state=open][data-state=open]{border-color:${INK}!important;box-shadow:0 0 0 4px rgba(24,24,27,.08)!important}
+@media (max-width:639px){
+  /* On a phone the picker is a bottom sheet: pinned to the bottom edge, rounded on top, the page dimmed behind it by an oversized shadow (a tap on the dimmed page still dismisses it). */
+  .cw2-clean [data-radix-popper-content-wrapper]:has(>.cw2-sheet){position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;transform:none!important;width:100%!important;min-width:0!important;z-index:260!important}
+  .cw2-clean .cw2-sheet{width:100%!important;max-width:100%!important;max-height:82vh;overflow-y:auto;border-radius:22px 22px 0 0!important;border-bottom:0!important;padding-bottom:max(18px,env(safe-area-inset-bottom))!important;box-shadow:0 0 0 100vmax rgba(24,24,27,.38),0 -8px 30px rgba(24,24,27,.16)!important}
+  .cw2-clean .cw2-sheet::before{content:"";display:block;width:40px;height:5px;border-radius:999px;background:#d4d4d8;margin:0 auto 12px}
+}
+
 @media (prefers-reduced-motion:reduce){.cw2-clean *,.cw2-clean *::before,.cw2-clean *::after{animation:none!important;transition:none!important}}
 `;
