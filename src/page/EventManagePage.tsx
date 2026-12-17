@@ -18,7 +18,7 @@ import { IntegrationsTab } from "../integrations/IntegrationsTab";
 import { getEventManagementConfig } from "../config";
 import { PartnerSharedRoutes } from "../client/PartnerSharedRoutes";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
-import { ManageAccessGrid } from "@cobuntu/management-ui-shared";
+import { ManageAccessGrid, MANAGE_DEPTH_CLASS, MANAGE_DEPTH_CSS } from "@cobuntu/management-ui-shared";
 import { eventManageAccess, eventManageState } from "./manageAccess";
 import { eventHeaderMeta } from "./headerMeta";
 import { ManageAccessProvider, useCanCheckIn } from "../lib/manageAccess";
@@ -529,7 +529,9 @@ export function EventManagePage({
       endedOnly={canEdit && hasEnded && !staff}
       serverCanDelete={typeof event?.viewerCanDelete === "boolean" ? event.viewerCanDelete : null}
     >
-      <div>
+      {/* T-533: the raised look. Scoped to this root; windows mount on <body>, outside it. */}
+      <div className={MANAGE_DEPTH_CLASS}>
+        <style>{MANAGE_DEPTH_CSS}</style>
         {/*
           * The shared header carries the event's state, owner, when and where,
           * filled in here from the event so the apps need not compute them.
