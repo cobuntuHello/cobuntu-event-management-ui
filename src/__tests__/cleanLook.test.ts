@@ -18,9 +18,16 @@ describe("event wizard clean look", () => {
   });
 
   it("never reads the community's brand colour: depth is neutral greys and ink only", () => {
-    expect(CLEAN_LOOK_CSS).not.toContain("--brand-color");
-    expect(CLEAN_LOOK_CSS).not.toContain("--cw2-accent:var(--brand");
+    // It may PIN the brand variables to ink (so the form's own calendar header, pills and checks go neutral) but never read them.
+    expect(CLEAN_LOOK_CSS).not.toMatch(/var\(--brand/);
+    expect(CLEAN_LOOK_CSS).toContain("--brand-color:#18181b");
     expect(CLEAN_LOOK_CSS).not.toMatch(/#cc8450|#ce8147|#2563eb/i);
+  });
+
+  it("turns the form rows' tinted discs into neutral wells and the date block into a grey panel that does not swing", () => {
+    for (const tint of ["green", "amber", "purple", "indigo"]) expect(CLEAN_LOOK_CSS).toContain(`.rounded-full.bg-${tint}-100`);
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-datepanel{background:#f4f4f5!important");
+    expect(CLEAN_LOOK_CSS).toContain(".cw2-cal-page{animation:none!important");
   });
 
   it("stops the playful motion: no bounce, tilt or twinkle", () => {

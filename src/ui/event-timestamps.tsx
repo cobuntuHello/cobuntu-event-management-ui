@@ -212,7 +212,8 @@ export function EventTimestamps({
   if (calendar) {
     const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 disabled:opacity-50";
     const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, #fff)" };
-    const timePill = { background: "#f6f2ee" };
+    // --cw2-pill: the clean wizard sets a neutral grey here (white label); everywhere else keeps the warm tone.
+    const timePill = { background: "var(--cw2-pill, #f6f2ee)" };
     // Accent-coloured icons on the pale pills: --brand-text when the host set one (TJ-090).
     const accentIcon = { color: "var(--brand-text, color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000))" };
     const runs = durationLabel(startDate, startTime, endDate, endTime, t);
@@ -225,7 +226,7 @@ export function EventTimestamps({
       </div>
     );
     return (
-      <div className={cn("rounded-[14px] border border-black/[.08] bg-white px-[18px] pb-3 pt-4", className)}>
+      <div className={cn("cw2-datepanel rounded-[14px] border border-black/[.08] bg-white px-[18px] pb-3 pt-4", className)}>
         {!tba && (
           <div className="flex flex-wrap items-center gap-5">
             {/* The page opens the start date (anchored to the Starts date pill). */}

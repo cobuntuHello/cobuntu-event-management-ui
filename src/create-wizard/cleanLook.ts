@@ -31,7 +31,9 @@ const SURFACE = "linear-gradient(180deg,#fff 0%,#fafafa 100%)";
 const HAIR = "1px solid rgba(24,24,27,.10)";
 
 export const CLEAN_LOOK_CSS = `
-.cw2-clean{--primary-btn-bg:#18181b;--brand-contrast:#fff;--cw2-accent:${INK};--cw2-edge:${INK};--cw2-wash:#fafafa;--cw2-line:rgba(24,24,27,.10)}
+.cw2-clean{--primary-btn-bg:#18181b;--brand-contrast:#fff;--cw2-accent:${INK};--cw2-edge:${INK};--cw2-wash:#fafafa;--cw2-line:rgba(24,24,27,.10);
+  /* The form's own pieces (calendar page header, date pills, "done" checks) read these. Pinned to ink so a community's brand never reaches the wizard. */
+  --brand-color:#18181b;--brand-on:#fff;--brand-text:#18181b;--cw2-pill:#e9e9eb}
 
 /* Page: white, no wash, no drifting aura */
 .cw2-clean .cw2-shell{background:#fff!important}
@@ -57,6 +59,21 @@ export const CLEAN_LOOK_CSS = `
   box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.10)!important;transform:none!important}
 .cw2-clean .cw2 .cw2-row:hover .cw2-bub,.cw2-clean .cw2 .cw2-pick:hover .cw2-bub{transform:none!important}
 .cw2-clean .cw2-form .emui-ib-ico,.cw2-clean .cw2-form .emui-tip-ico{box-shadow:0 0 0 1px rgba(24,24,27,.06)!important}
+
+/* The form's detail rows (location, description, category, tags, registration form): the small tinted discs become the same embossed neutral wells,
+   and an empty row's title reads like an answered one (dark, semibold) instead of a muted placeholder */
+.cw2-clean .cw2-form .rounded-full.bg-green-100,.cw2-clean .cw2-form .rounded-full.bg-amber-100,.cw2-clean .cw2-form .rounded-full.bg-purple-100,.cw2-clean .cw2-form .rounded-full.bg-indigo-100{
+  width:32px!important;height:32px!important;background:linear-gradient(180deg,#fff,#f1f1f2)!important;color:#52525b!important;
+  box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(24,24,27,.08),0 1px 2px rgba(24,24,27,.10)!important}
+.cw2-clean .cw2-form .rounded-full.bg-green-100 svg,.cw2-clean .cw2-form .rounded-full.bg-amber-100 svg,.cw2-clean .cw2-form .rounded-full.bg-purple-100 svg,.cw2-clean .cw2-form .rounded-full.bg-indigo-100 svg{
+  width:16px!important;height:16px!important;color:#52525b!important}
+.cw2-clean .cw2-form button.rounded-2xl.bg-zinc-50 .flex-1>.block.text-sm{color:#18181b!important;font-weight:600!important}
+
+
+/* The date block: a neutral grey panel (the calendar page stays white on it), and the page no longer swings */
+.cw2-clean .cw2-form .cw2-datepanel{background:#f4f4f5!important;border:1px solid rgba(24,24,27,.06)!important}
+.cw2-clean .cw2-form .cw2-cal-page{animation:none!important;transform:none!important}
+
 
 /* No "New" badges anywhere */
 .cw2-clean .cw2 .cw2-new{display:none!important}
