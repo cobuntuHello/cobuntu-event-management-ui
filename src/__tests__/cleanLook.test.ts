@@ -26,7 +26,9 @@ describe("event wizard clean look", () => {
 
   it("turns the form rows' tinted discs into neutral wells and the date block into a grey panel that does not swing", () => {
     for (const tint of ["green", "amber", "purple", "indigo", "emerald"]) expect(CLEAN_LOOK_CSS).toContain(`.rounded-full.bg-${tint}-100`);
-    expect(CLEAN_LOOK_CSS).toContain(".cw2-datepanel{background:#f4f4f5!important");
+    // A raised white card like the other cards, and its buttons raised like the clickable cards (not a flat grey fill).
+    expect(CLEAN_LOOK_CSS).toMatch(/\.cw2-datepanel\{background:linear-gradient\(180deg,#fff 0%,#fafafa 100%\)!important/);
+    expect(CLEAN_LOOK_CSS).toMatch(/\.cw2-datepanel \[class\*="bg-zinc-50"\]\{background:linear-gradient/);
     expect(CLEAN_LOOK_CSS).toContain(".cw2-cal-page{animation:none!important");
   });
 
