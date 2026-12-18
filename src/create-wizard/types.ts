@@ -431,6 +431,11 @@ export interface EventCreateWizardProps {
    * Only steps whose form state is already valid untouched may go: "commerce"
    * seeds a free, published "Standard" tier, so an event created without the
    * step is a plain free RSVP event, exactly what an untouched step submits.
+   * "settings" (Policies) qualifies too: every value on it starts at the
+   * server's own default (approval off, listed, attendee list and address
+   * public, the standard refund window). The create sends the first four
+   * as those defaults when the step is never shown, and sends no refund
+   * policy at all, which the server reads as the standard one.
    * "details" can never be hidden (it is the event), and the host's own
    * `extraSteps` are not built-in steps. Read on every render, so it may change
    * while the wizard is mounted (a choice made before it, for instance).
@@ -449,6 +454,23 @@ export interface EventCreateWizardProps {
    * them. Off by default.
    */
   eventWideRows?: boolean;
+  /**
+   * v1 flow, for host apps (TEJÁ): what the pricing ("commerce") step draws.
+   *
+   * "presets" (default): the classic step, three entry-type cards over the
+   * ticket list, exactly as before.
+   *
+   * "sections": the v2 tickets step's sections in its place: Tickets,
+   * Donations, Registration (the event's capacity, its own sign-up form,
+   * approval) and Ticket extras (member prices, "What buyers get"). Same form
+   * state and the same create body as the classic step; the event's capacity
+   * and sign-up form are sent with the create as with `eventWideRows`, and
+   * member prices are offered whatever `ownershipMode` says, with their
+   * "amount off larger than a ticket" check holding Next on this step.
+   *
+   * flow="v2" ignores it: v2 always draws its own tickets step.
+   */
+  ticketsLayout?: "presets" | "sections";
   /** v1 flow, for host apps (TEJÁ): a price box on each ticket card of the pricing step. Off by default. */
   inlineTierPrice?: boolean;
   /**

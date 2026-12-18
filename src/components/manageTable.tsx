@@ -42,7 +42,9 @@ export const ROW_HOVER = "hover:bg-[rgba(128,128,128,0.05)] focus-visible:bg-[rg
 /** The list card. `overflow-hidden` keeps the row hover inside the rounded corners. */
 export function ManageCard({ children, className = "", ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={`overflow-hidden ${className}`} style={cardStyle}>
+    // data-emui="card": a stable hook for a host stylesheet (tejahouse.com),
+    // which cannot rely on the inline style or utility classes staying put.
+    <div data-emui="card" {...rest} className={`overflow-hidden ${className}`} style={cardStyle}>
       {children}
     </div>
   );

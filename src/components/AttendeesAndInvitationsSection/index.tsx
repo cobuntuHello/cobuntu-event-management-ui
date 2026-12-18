@@ -852,6 +852,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         type="button"
         data-testid="door-cell"
         data-state="none"
+        data-variant="outline"
         disabled={busy}
         onClick={(e) => { e.stopPropagation(); void doorSet(left, true); }}
         className={`${p.className} h-11 px-3.5 font-semibold`}
@@ -862,6 +863,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     );
   }
 
+  // Every button below also says which of these it wears (data-variant), a
+  // stable hook for a host stylesheet that cannot match the utility classes.
   const outline = pill("outline");
   const outlineSmUp = pill("outline", { phone: false });
   const primary = pill("primary");
@@ -885,6 +888,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       type="button"
       onClick={onCheckInClick}
       data-testid="attendees-check-in"
+      data-variant={doorDay ? "primary" : "outline"}
       className={`${(doorDay ? primary : outline).className} ${doorDay ? "order-first" : ""}`}
       style={(doorDay ? primary : outline).style}
     >
@@ -897,7 +901,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
       {canExport && (
         // ExportMenu takes classes but no style, so this span wears the
         // outline pill (border, page colour, radius) around its trigger.
-        <span className="hidden border sm:inline-flex" style={outline.style}>
+        <span className="hidden border sm:inline-flex" style={outline.style} data-variant="outline">
           <ExportMenu
             onExport={exportAttendees}
             data-testid="attendees-export"
@@ -912,13 +916,13 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         </span>
       )}
       {showAddInvite && (
-        <button type="button" onClick={openAdd} disabled={!isPublished} className={outline.className} style={outline.style}>
+        <button type="button" onClick={openAdd} disabled={!isPublished} className={outline.className} style={outline.style} data-variant="outline">
           {tx("add")}
         </button>
       )}
       {!doorDay && doorButton}
       {showGift && (
-        <button type="button" onClick={onGiftClick} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style}>
+        <button type="button" onClick={onGiftClick} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style} data-variant="outline">
           {tx("gift")}
         </button>
       )}
@@ -926,11 +930,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         // On the event day Check in is the main action; Invite steps back
         // (and, on a phone, into the more menu).
         doorDay && showDoorButton ? (
-          <button type="button" onClick={openInvite} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style}>
+          <button type="button" onClick={openInvite} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style} data-variant="outline">
             {tx("invite")}
           </button>
         ) : (
-          <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style}>
+          <button type="button" onClick={openInvite} disabled={!isPublished} className={`${primary.className} order-first sm:order-none`} style={primary.style} data-variant="primary">
             {tx("invite")}
           </button>
         )
@@ -1092,6 +1096,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
         {(current.total > 0 || q) && (
           <label
+            data-emui="search"
             className={`flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 ${filterable ? "sm:w-[240px]" : "sm:w-[280px]"}`}
             style={{ background: PAGE_BG, borderColor: tone(14), borderRadius: PILL_RADIUS, color: tone(50) }}
           >
@@ -1599,11 +1604,11 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           <>
             <button type="button" onClick={onApprove} disabled={loading || isPast}
               title={isPast ? tx("approveDisabledPast") : undefined}
-              className={`${approveBtn.className} md:h-9 md:px-4 md:text-[12.5px]`} style={approveBtn.style}>
+              className={`${approveBtn.className} md:h-9 md:px-4 md:text-[12.5px]`} style={approveBtn.style} data-variant="primary">
               {tx("approve")}
             </button>
             <button type="button" onClick={onReject} disabled={loading}
-              className={`${rejectBtn.className} md:h-9 md:text-[12.5px]`} style={rejectBtn.style}>
+              className={`${rejectBtn.className} md:h-9 md:text-[12.5px]`} style={rejectBtn.style} data-variant="outline">
               {tx("reject")}
             </button>
           </>
@@ -2012,6 +2017,7 @@ function MoreMenu({ label, items }: {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
+        data-variant="outline"
         className="inline-flex h-11 w-11 items-center justify-center border cursor-pointer"
         style={{ background: PAGE_BG, color: TEXT, borderColor: tone(14), borderRadius: PILL_RADIUS }}
       >

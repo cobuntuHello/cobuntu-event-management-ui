@@ -220,7 +220,7 @@ type InnerProps = Omit<EventCreateWizardProps, "initialDrafts" | "canCreateForCo
 
 function WizardInner({
   community, viewer, transport, navigation, extraSteps = [], extraStepsAfter, hideArrangementStep, hideSteps, disableNextOnInvalidExtraStep, ownershipMode = "choice",
-  eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers,
+  eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers, ticketsLayout = "presets",
   isLeader: isLeaderHere, drafts: myDrafts, draftId, draftStepFromUrl,
   syncStepToUrl = true, onLocalResume, sellerPremium, flow = "v1", onItemPricesNotSaved,
 }: InnerProps) {
@@ -230,6 +230,14 @@ function WizardInner({
   const t = useWizardT("eventsUi.createEventClient");
   const sc = useSharedT("shared.managementUi.createV2");
   const { apiBaseUrl, authHeaders } = useEventManagementConfig();
+  /*
+   * ticketsLayout "sections" (v1 host apps): the pricing step is v2's tickets
+   * step. Three things follow from that and are read below: the form is shown
+   * page="tickets" on "commerce"; its capacity and sign-up form go with the
+   * create (that step always offers them); and the member-price check holds
+   * Next there, as it does on v2's tickets step.
+   */
+  const ticketsSections = flow !== "v2" && ticketsLayout === "sections";
 
   /*
    * The event's member prices (T-448) staged on the tickets step. The create
@@ -451,6 +459,8 @@ function WizardInner({
   const flowRef = useRef(flow);
   const skipOwnershipRef = useRef(skipOwnershipStep);
   skipOwnershipRef.current = skipOwnershipStep;
+  const hideStepsRef = useRef(hideSteps);
+  hideStepsRef.current = hideSteps;
   draftIdRef.current = draftId;
   leaderRef.current = isLeaderHere;
   stepFromUrlRef.current = draftStepFromUrl;
@@ -485,14 +495,28 @@ function WizardInner({
           const leader = leaderRef.current;
           const owned = draftOwnership(row);
           if (leader) setOwnership(owned);
-          const steps = resolveCreateSteps({
+          const allSteps = resolveCreateSteps({
             canChooseOwnership: leader,
             ownership: leader ? owned : "personal",
             withCommerceStep: true,
             withSettingsStep: true,
             withMembersStep: false,
           });
-          const target = resumeStep(stepFromUrlRef.current ?? row.draftStep ?? null, steps);
+          /*
+           * The steps this flow SHOWS. A draft saved on a step the host has
+           * since hidden (hideSteps) would otherwise reopen on a step the rail
+           * does not have, which clampStep turns into the LAST one. It reopens
+           * on the nearest earlier step that is still shown instead: the
+           * person got at least that far.
+           */
+          const hidden = hideStepsRef.current ?? [];
+          const steps = allSteps.filter((s) => s === "details" || !hidden.includes(s));
+          let reopenAt: string | null = stepFromUrlRef.current ?? row.draftStep ?? null;
+          if (reopenAt && !steps.includes(reopenAt as CreateStepId) && allSteps.includes(reopenAt as CreateStepId)) {
+            const idx = allSteps.indexOf(reopenAt as CreateStepId);
+            reopenAt = allSteps.slice(0, idx).reverse().find((s) => steps.includes(s)) ?? steps[0] ?? null;
+          }
+          const target = resumeStep(reopenAt, steps);
           if (flowRef.current === "v2") {
             // A draft left on "Who is hosting" reopens on the first step this
             // flow really has: clampStep would send a missing id to the LAST
@@ -881,12 +905,12 @@ function WizardInner({
       ...(d.valueLines && d.valueLines.length > 0 ? { valueLines: d.valueLines } : {}),
       // T-440: the event's places, set on the tickets step (v2), or on the
       // v1 pricing step when a host app turns on eventWideRows. "" clears.
-      ...((v2 || eventWideRows) && fromForm.eventCapacity !== undefined
+      ...((v2 || eventWideRows || ticketsSections) && fromForm.eventCapacity !== undefined
         ? { eventCapacity: fromForm.eventCapacity.trim() === "" ? null : Number(fromForm.eventCapacity) }
         : {}),
       // T-421: the event's own sign-up form (v2). The server copies it onto
       // every ticket sent without a form of its own. Omitted when it asks nothing.
-      ...((v2 || eventWideRows) && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
+      ...((v2 || eventWideRows || ticketsSections) && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,
@@ -944,7 +968,8 @@ function WizardInner({
      * because there isn't one.
      */
     // v2's ids ride the v1 type (see v2Steps), so "tickets" compares as a string.
-    if (step === "members" || (step as string) === "tickets") {
+    // ticketsLayout "sections": v1's pricing step is that same tickets step.
+    if (step === "members" || (step as string) === "tickets" || (ticketsSections && step === "commerce")) {
       // EventForm's memberPricingError: an amount off for the whole event
       // larger than a paid ticket's price (T-448). The backend would refuse
       // it, so stay on the step that shows it and say which ticket.
@@ -989,10 +1014,12 @@ function WizardInner({
       if (d?.name?.trim()) setError(v);
       return;
     }
-    // The step that shows the member-price problem: v2's tickets, v1's members.
+    // The step that shows the member-price problem: v2's tickets, v1's members,
+    // or v1's pricing step when it is drawn as the tickets step ("sections").
     const pricingStep: CreateStepId | null = steps.includes("tickets" as CreateStepId)
       ? ("tickets" as CreateStepId)
-      : steps.includes("members") ? "members" : null;
+      : steps.includes("members") ? "members"
+        : ticketsSections && steps.includes("commerce") ? "commerce" : null;
     if (d?.memberPricingError && pricingStep) {
       setShowErrors(true);
       setError(d.memberPricingError);
@@ -1434,7 +1461,7 @@ function WizardInner({
                 key={draftRow?.id ?? "fresh"}
                 page={v2
                   ? (V2_FORM.has(at) ? (at as "details" | "tickets") : "details")
-                  : step === "commerce" ? "commerce" : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
+                  : step === "commerce" ? (ticketsSections ? "tickets" : "commerce") : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}
                 // v1 host-app options (TEJÁ); v2 draws its own tickets step.
                 {...(!v2 ? { eventWideRows, inlineTierPrice, presetPrices, quickTiers } : {})}
                 membershipTiers={membershipTiers}
@@ -1456,9 +1483,11 @@ function WizardInner({
                    discount for this community's members (its public tiers),
                    approved with the listing. Off on a personal-only surface
                    (an embed site with no community listing), where there is
-                   no community to price for. See user-owned-member-pricing.md
-                   in the backend repo. */
-                showMemberPricing={effectiveOwnership === "community" || ownershipMode !== "personalOnly"}
+                   no community to price for, unless the host draws the
+                   pricing step as sections: that layout carries the Ticket
+                   extras section, whose member prices are the host's to
+                   offer. See user-owned-member-pricing.md in the backend repo. */
+                showMemberPricing={ticketsSections || effectiveOwnership === "community" || ownershipMode !== "personalOnly"}
                 memberPricingScope={effectiveOwnership === "community" ? "community" : "seller"}
                 communityName={communityName}
                 initialData={draftInitial}

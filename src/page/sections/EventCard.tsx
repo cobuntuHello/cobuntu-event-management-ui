@@ -44,6 +44,12 @@ interface Props {
   onEditCategory?: () => void;
   /** Held elsewhere (a venue booking): the date and place rows lock, and this note says where they change. */
   dateAndPlaceHeld?: ReactNode;
+  /**
+   * The "Event is published" line. Default true. False drops only that line
+   * (a host app whose header already says the event is live); "Not published
+   * yet" and its list of what is missing still show, since they ask for work.
+   */
+  publishedNote?: boolean;
 }
 
 export function EventCard({
@@ -55,6 +61,7 @@ export function EventCard({
   category,
   onEditCategory,
   dateAndPlaceHeld,
+  publishedNote = true,
 }: Props) {
   // A field that cannot change any more: past, or not this viewer's to change.
   const locked = readOnly || isPast;
@@ -250,9 +257,10 @@ export function EventCard({
 
             {/* Publish status. Nothing once the event has ended: the header's
                 state already says Ended, and a greyed eye repeating it read as
-                one more field (Dec 2026). */}
-            {!isPast && (
-            <div className="flex items-start gap-3 rounded-lg py-1">
+                one more field (Dec 2026). A published event also drops it
+                when the host turns publishedNote off. */}
+            {!isPast && (!isPublished || publishedNote) && (
+            <div className="flex items-start gap-3 rounded-lg py-1" data-testid="event-publish-status">
               <div className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center bg-black/[.06]">
                 {isPublished ? (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-black/[.64]"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
