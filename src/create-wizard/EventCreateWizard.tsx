@@ -511,12 +511,12 @@ function WizardInner({
            */
           const hidden = hideStepsRef.current ?? [];
           const steps = allSteps.filter((s) => s === "details" || !hidden.includes(s));
-          let stored = stepFromUrlRef.current ?? row.draftStep ?? null;
-          if (stored && !steps.includes(stored as CreateStepId) && allSteps.includes(stored as CreateStepId)) {
-            const idx = allSteps.indexOf(stored as CreateStepId);
-            stored = allSteps.slice(0, idx).reverse().find((s) => steps.includes(s)) ?? steps[0] ?? null;
+          let reopenAt: string | null = stepFromUrlRef.current ?? row.draftStep ?? null;
+          if (reopenAt && !steps.includes(reopenAt as CreateStepId) && allSteps.includes(reopenAt as CreateStepId)) {
+            const idx = allSteps.indexOf(reopenAt as CreateStepId);
+            reopenAt = allSteps.slice(0, idx).reverse().find((s) => steps.includes(s)) ?? steps[0] ?? null;
           }
-          const target = resumeStep(stored, steps);
+          const target = resumeStep(reopenAt, steps);
           if (flowRef.current === "v2") {
             // A draft left on "Who is hosting" reopens on the first step this
             // flow really has: clampStep would send a missing id to the LAST
