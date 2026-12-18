@@ -62,6 +62,7 @@ const PARAMS = {
   communityTag: "tejahouse", eventId: "ev-1", eventSlug: "the-dinner", tierId: "t-1", pricingId: "mp-1",
   agendaItemId: "ag-1", broadcastId: "b-1", attendanceId: "at-1", invitationId: "in-1", hostUserId: "u-1",
   listingId: "l-1", productId: "p-1", saleId: "s-1", action: "approve", path: "", usertag: "zoe",
+  linkId: "rl-1", reviewId: "rv-1",
 };
 
 const ok = () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
@@ -84,6 +85,27 @@ describe("platform client: the app's own routes, unchanged", () => {
     expect(client.url("listing.list", PARAMS)).toBe("https://api.test/api/event-listings/event/ev-1");
     expect(client.url("hosts.add", PARAMS)).toBe("https://api.test/api/events/ev-1/hosts");
     expect(client.url("checkIn.scan", PARAMS)).toBe("https://api.test/api/communities/tejahouse/events/ev-1/check-in/scan");
+  });
+
+  it("the exported panels' reads and writes are byte-identical to the app's own calls", () => {
+    // LedgerSlot, ReferralsSlot, ManageReviewsPanel and lib/event-reviews.ts in the community app.
+    const app: Array<[EventManageOp, string, string]> = [
+      ["event.overview", "GET", "/api/events/ev-1/overview"],
+      ["event.ledger", "GET", "/api/events/ev-1/ledger"],
+      ["referrals.list", "GET", "/api/communities/tejahouse/referrals/events/ev-1"],
+      ["referrals.create", "POST", "/api/communities/tejahouse/referrals/events/ev-1"],
+      ["referrals.disable", "DELETE", "/api/communities/tejahouse/referrals/events/ev-1/rl-1"],
+      ["referrals.enable", "PATCH", "/api/communities/tejahouse/referrals/events/ev-1/rl-1/enable"],
+      ["reviews.list", "GET", "/api/events/ev-1/manage/reviews"],
+      ["reviews.update", "PATCH", "/api/events/ev-1/manage/reviews/rv-1"],
+      ["reviews.settings", "PATCH", "/api/events/ev-1/manage/reviews-settings"],
+      ["event.setDonations", "PUT", "/api/communities/tejahouse/events/ev-1/donations"],
+      ["listing.request", "POST", "/api/event-listings/request"],
+    ];
+    for (const [name, method, path] of app) {
+      expect(OPERATIONS[name].method).toBe(method);
+      expect(client.url(name, PARAMS)).toBe(`https://api.test${path}`);
+    }
   });
 
   it("supports every operation", () => {
@@ -125,6 +147,23 @@ describe("partner client: only the v1 contract", () => {
     expect(client.url("event.read", PARAMS)).toBe("/api/cobuntu/tejahouse/me/events/ev-1/manage/event");
     expect(client.url("sales.list", PARAMS)).toBe("/api/cobuntu/tejahouse/me/events/ev-1/manage/sales");
     expect(client.url("event.donationsSummary", PARAMS)).toBe("/api/cobuntu/tejahouse/events/the-dinner/donations/summary");
+  });
+
+  it("the exported panels reach the contract's Money, Referral links and Reviews routes", () => {
+    // core services/core/src/entrypoints/v1/me-events.ts
+    const m = "/api/cobuntu/tejahouse/me/events/ev-1/manage";
+    expect(client.url("event.overview", PARAMS)).toBe(`${m}/overview`);
+    expect(client.url("event.ledger", PARAMS)).toBe(`${m}/ledger`);
+    expect(client.url("referrals.list", PARAMS)).toBe(`${m}/referrals`);
+    expect(client.url("referrals.create", PARAMS)).toBe(`${m}/referrals`);
+    expect(client.url("referrals.disable", PARAMS)).toBe(`${m}/referrals/rl-1`);
+    expect(client.url("referrals.enable", PARAMS)).toBe(`${m}/referrals/rl-1/enable`);
+    expect(client.url("reviews.list", PARAMS)).toBe(`${m}/reviews`);
+    expect(client.url("reviews.update", PARAMS)).toBe(`${m}/reviews/rv-1`);
+    expect(client.url("reviews.settings", PARAMS)).toBe(`${m}/reviews-settings`);
+    expect(client.url("event.setDonations", PARAMS)).toBe(`${m}/donations`);
+    // Asking a community to carry the event is Cobuntu-app work.
+    expect(client.supports("listing.request")).toBe(false);
   });
 
   it("answers NOT_SUPPORTED without a request for what the contract does not have", async () => {
