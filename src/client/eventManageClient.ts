@@ -51,6 +51,10 @@ export interface OpParams {
   path?: string;
   /** Someone's @usertag, for people.byTag. */
   usertag?: string;
+  /** An affiliate link, for referrals.disable / referrals.enable. */
+  linkId?: string;
+  /** One review, for reviews.update. */
+  reviewId?: string;
 }
 
 interface Operation {
@@ -256,6 +260,33 @@ export const OPERATIONS = {
   /** Refunds: the app's need Manage payouts in the community; the partner's are scoped to this event's sales. */
   "sales.refund": op("POST", (p) => `${C(p)}/sales/${need(p.saleId, "saleId")}/refund`, (p) => `${M(p)}/sales/${need(p.saleId, "saleId")}/refund`),
   "sales.refundOrder": op("POST", (p) => `${C(p)}/sales/refund-order`, (p) => `${M(p)}/sales/refund-order`),
+  /** The Ledger tab: every money movement of this event (EventLedgerPanel). */
+  "event.ledger": op("GET", (p) => `/api/events/${need(p.eventId, "eventId")}/ledger`, (p) => `${M(p)}/ledger`),
+
+  // ── Affiliate links (EventReferralsPanel) ──────────────────────────────
+  // The app keys them by community and event; the partner by its own event.
+  "referrals.list": op("GET", (p) => `${C(p)}/referrals/events/${need(p.eventId, "eventId")}`, (p) => `${M(p)}/referrals`),
+  /** Body { ownerUserId, commissionPct, label } in both. */
+  "referrals.create": op("POST", (p) => `${C(p)}/referrals/events/${need(p.eventId, "eventId")}`, (p) => `${M(p)}/referrals`),
+  "referrals.disable": op(
+    "DELETE",
+    (p) => `${C(p)}/referrals/events/${need(p.eventId, "eventId")}/${need(p.linkId, "linkId")}`,
+    (p) => `${M(p)}/referrals/${need(p.linkId, "linkId")}`,
+  ),
+  "referrals.enable": op(
+    "PATCH",
+    (p) => `${C(p)}/referrals/events/${need(p.eventId, "eventId")}/${need(p.linkId, "linkId")}/enable`,
+    (p) => `${M(p)}/referrals/${need(p.linkId, "linkId")}/enable`,
+  ),
+
+  // ── Reviews (EventReviewsPanel) ────────────────────────────────────────
+  "reviews.list": op("GET", (p) => `/api/events/${need(p.eventId, "eventId")}/manage/reviews`, (p) => `${M(p)}/reviews`),
+  "reviews.update": op(
+    "PATCH",
+    (p) => `/api/events/${need(p.eventId, "eventId")}/manage/reviews/${need(p.reviewId, "reviewId")}`,
+    (p) => `${M(p)}/reviews/${need(p.reviewId, "reviewId")}`,
+  ),
+  "reviews.settings": op("PATCH", (p) => `/api/events/${need(p.eventId, "eventId")}/manage/reviews-settings`, (p) => `${M(p)}/reviews-settings`),
 
   // ── Where the event is listed ──────────────────────────────────────────
   "listing.list": op("GET", (p) => `/api/event-listings/event/${need(p.eventId, "eventId")}`, (p) => `${M(p)}/listing`),

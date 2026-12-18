@@ -272,6 +272,27 @@ export { CategoryPickerRow, type CategoryOption } from "./components/CategoryPic
 export { EventManagePage, visibleViews, type EventManagePageProps, type ViewKey, type ExtraView, type ExtraViewKey } from "./page/EventManagePage";
 export { type CommunitiesListHere, eventPricedTiers } from "./page/views/CommunitiesView";
 /*
+ * The app's own Overview, Ledger, Affiliates and Reviews tabs, ready to pass as
+ * overviewSlot / ledgerSlot / referralsSlot / reviewsSlot. They fetch through
+ * the event manage client, so a partner site mounts the app's panels (restyled
+ * by its CSS, its words through `t`) instead of keeping copies that drift.
+ * Every Cobuntu link (Connect Stripe, settings, invoices) comes from props.
+ */
+export {
+  EventOverviewPanel,
+  EventLedgerPanel,
+  EventReferralsPanel,
+  EventReviewsPanel,
+  withReceipts,
+  panelTranslator,
+  type EventOverviewPanelProps,
+  type EventLedgerPanelProps,
+  type EventReferralsPanelProps,
+  type EventReviewsPanelProps,
+  type ReceiptHref,
+  type PanelT,
+} from "./page/panels";
+/*
  * The tab keys, exported so a host does not keep its OWN list.
  *
  * The admin app had one -- a hand-written VIEW_KEYS guarding ?view= -- and it
