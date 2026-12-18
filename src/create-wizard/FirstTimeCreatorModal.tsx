@@ -1,7 +1,7 @@
 "use client";
 
 import { useScrollLock } from "@cobuntu/management-ui-shared";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useWizardT } from "./i18n";
 import { WizardLink } from "./navigation";
 import { BookOpen } from "lucide-react";
@@ -43,8 +43,35 @@ export function FirstTimeCreatorModal({
 }) {
   const t = useWizardT("marketplaceUi.firstTimeCreatorModal");
   const [seen, setSeen] = useState<boolean | null>(null);
+  /*
+   * ON SCREEN, NOT MERELY MOUNTED (18 December 2026). A host app can mount
+   * the wizard before it is shown: tejahouse.com keeps it in a display:none
+   * area while the host picks a template and a date, so its autosave and
+   * steps are ready. This window then mounts inside that hidden area, 0 by 0
+   * pixels, and the T-450 lock below froze the page behind screens the host
+   * WAS looking at: on a phone, the lower templates and the hours could not
+   * be scrolled to. So the lock follows the window's own size: a ResizeObserver
+   * reports 0x0 while an ancestor is display:none and the real size once it
+   * shows. Without ResizeObserver (old browsers, jsdom) it counts as shown,
+   * the behaviour before this.
+   */
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  // starts hidden where it can be measured, so the lock never flashes on and off
+  const [shown, setShown] = useState(() => typeof ResizeObserver === "undefined");
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (seen !== false || !el || typeof ResizeObserver === "undefined") return;
+    const check = () => {
+      const r = el.getBoundingClientRect();
+      setShown(r.width > 0 && r.height > 0);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [seen]);
   // T-450: the page behind does not scroll while this is open (iOS included).
-  useScrollLock(seen === false);
+  useScrollLock(seen === false && shown);
 
   useEffect(() => {
     try {
@@ -67,6 +94,7 @@ export function FirstTimeCreatorModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)" }}
       role="dialog"
