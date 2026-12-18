@@ -149,6 +149,7 @@ export function CategoryPickerRow({
       <button
         type="button"
         onClick={openDialog}
+        data-emui="row"
         className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] cursor-pointer"
       >
         {/*
@@ -166,6 +167,7 @@ export function CategoryPickerRow({
           />
         ) : summary ? (
           <span
+            data-emui="row-icon"
             className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0"
             style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}
           >
@@ -176,7 +178,7 @@ export function CategoryPickerRow({
           // location/description rows on EventForm (lucide icon on a tinted
           // circle rather than flat gray), so the three detail rows read as
           // one family before any of them is filled in.
-          <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-purple-100 shrink-0">
+          <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-purple-100 shrink-0">
             <FolderTree className="h-[13px] w-[13px] text-purple-600" />
           </span>
         )}

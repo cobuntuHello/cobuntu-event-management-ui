@@ -202,6 +202,20 @@ export interface EventManagePageProps {
   dateAndPlaceHeld?: React.ReactNode;
 
   /**
+   * The Details card's "Event is published" line. Default true. False drops
+   * only that line, for a host app whose own header already says the event is
+   * live; "Not published yet" and what is missing still show.
+   */
+  publishedNote?: boolean;
+
+  /**
+   * The raised look (T-533): the page root's depth class and its stylesheet.
+   * Default true. False renders the page flat, for a host app that draws its
+   * own surfaces (tejahouse.com styles the cards through the data-emui hooks).
+   */
+  raised?: boolean;
+
+  /**
    * The shared header's inputs. Preferred over `header`: passing these gets
    * both apps the SAME breadcrumbs, icons and buttons, which is the whole
    * point — a slot per app is how the two headers diverged in the first place.
@@ -293,6 +307,8 @@ export function EventManagePage({
   onReviewerBack,
   extraViews,
   dateAndPlaceHeld,
+  publishedNote = true,
+  raised = true,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
   // loudly, rather than three views deep on a fetch.
@@ -394,6 +410,7 @@ export function EventManagePage({
           showToast={showToast}
           sellerMemberPricing={sellerMemberPricing}
           dateAndPlaceHeld={dateAndPlaceHeld}
+          publishedNote={publishedNote}
         />
       );
       break;
@@ -529,9 +546,12 @@ export function EventManagePage({
       endedOnly={canEdit && hasEnded && !staff}
       serverCanDelete={typeof event?.viewerCanDelete === "boolean" ? event.viewerCanDelete : null}
     >
-      {/* T-533: the raised look. Scoped to this root; windows mount on <body>, outside it. */}
-      <div className={MANAGE_DEPTH_CLASS}>
-        <style>{MANAGE_DEPTH_CSS}</style>
+      {/* T-533: the raised look. Scoped to this root; windows mount on <body>, outside it.
+          raised={false} leaves out both the class and the stylesheet, so nothing
+          on the page is lifted and a host's own surface styles apply unopposed.
+          data-emui="manage" is the stable scope for a host's stylesheet either way. */}
+      <div className={raised ? MANAGE_DEPTH_CLASS : undefined} data-emui="manage">
+        {raised && <style>{MANAGE_DEPTH_CSS}</style>}
         {/*
           * The shared header carries the event's state, owner, when and where,
           * filled in here from the event so the apps need not compute them.

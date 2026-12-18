@@ -728,6 +728,15 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
    * (eventWideRows, TEJÁ). Once on, both values ride every emit, as on v2.
    */
   const eventWide = !!eventWideRows;
+  /*
+   * A v1 host app that draws its pricing step as the tickets slice
+   * (EventCreateWizard's ticketsLayout "sections") flips page between
+   * "listing", "tickets" and "settings". Once the tickets slice has been on
+   * screen its two values ride every emit, as on v2; otherwise a change on the
+   * Policies step would emit without them and drop the event's places.
+   */
+  const ticketsShown = useRef(false);
+  if (page === "tickets") ticketsShown.current = true;
   // The event's own sign-up form (T-421). Edited inside the ticket editor.
   const [sharedForm, setSharedForm] = useState<{ fields: any[]; stepLabels?: string[] } | null>(initialData?.sharedForm ?? null);
   const [eventFormOpen, setEventFormOpen] = useState(false);
@@ -1223,7 +1232,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       buyTierIds: buyResolved.tierIds,
       requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, tiers: submittableTiers, tags,
       // v2's slices only; everywhere else the endpoints own them (T-422, T-421).
-      ...(v2Slices || eventWide ? { eventCapacity, sharedForm } : {}),
+      ...(v2Slices || eventWide || ticketsShown.current ? { eventCapacity, sharedForm } : {}),
       // Only when set: an untouched create must not send an empty list.
       ...(valueLines.length > 0 ? { valueLines } : {}),
       categoryId, subCategoryId,
@@ -1388,11 +1397,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
    */
   const valueLinesRow = (
     <button type="button" onClick={() => setIsValueLinesOpen(true)}
-      className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
+      data-emui="row" className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
       {valueLines.length > 0 ? (
-        <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+        <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
       ) : (
-        <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-emerald-100 shrink-0">
+        <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-emerald-100 shrink-0">
           <ListChecks className="h-[13px] w-[13px] text-emerald-600" />
         </span>
       )}
@@ -1585,14 +1594,14 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           {/* Detail rows — done-states (check + snippet) + hover motion */}
           <div className="space-y-2.5">
             <button type="button" onClick={() => setIsLocationOpen(true)}
-              className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
+              data-emui="row" className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {hasLocation ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
                 /* Colored badge only in the UNANSWERED state — the moment a
                    location is set, the brand-color checkmark above takes
                    over and this never shows again. */
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-green-100 shrink-0">
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-green-100 shrink-0">
                   <MapPin className="h-[13px] w-[13px] text-green-600" />
                 </span>
               )}
@@ -1608,11 +1617,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             </button>
 
             <button type="button" onClick={() => setIsDescriptionOpen(true)}
-              className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
+              data-emui="row" className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {descriptionPreview ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-amber-100 shrink-0">
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-amber-100 shrink-0">
                   <FileText className="h-[13px] w-[13px] text-amber-600" />
                 </span>
               )}
@@ -1637,11 +1646,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             />
 
             <button type="button" onClick={() => setIsTagsOpen(true)}
-              className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
+              data-emui="row" className="group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 ring-1 ring-zinc-100/0 px-4 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:ring-zinc-200 hover:shadow-[0_10px_22px_-16px_rgba(60,40,30,0.5)] active:translate-y-0 cursor-pointer">
               {tags.length > 0 ? (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-3 w-3" strokeWidth={3.5} /></span>
               ) : (
-                <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-purple-100 shrink-0">
+                <span data-emui="row-icon" className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-purple-100 shrink-0">
                   <TagIcon className="h-[13px] w-[13px] text-purple-600" />
                 </span>
               )}
@@ -1709,7 +1718,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {/* No account to be paid into yet: say whose it is, with the pair of icons. */}
             {stripeBannerOwner && <StripeOwnerBanner owner={stripeBannerOwner} />}
 
-            <V2Section first title={tf("sectionTickets")} sub={tf("sectionTicketsSub")}>
+            <V2Section first title={tf("sectionTickets")} sub={tf("sectionTicketsSub")} rowTestId="v2-ticket-row">
               {visibleTiers.map((t) => {
                 const published = t.publishedAt !== null && t.publishedAt !== undefined;
                 const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
@@ -1795,7 +1804,12 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 tint="capacity"
                 title={tf("capacityRowTitle")}
                 sub={capacityOutcomeText}
-                value={eventCapNum != null && Number.isFinite(eventCapNum) ? tf("capacityPlaces", { count: eventCapNum }) : undefined}
+                /* A host app on the classic flow (eventWideRows) shows "Off" while
+                   unset, as its own capacity box did, so the row always holds a
+                   value. The v2 wizard keeps an empty value there. */
+                value={eventCapNum != null && Number.isFinite(eventCapNum)
+                  ? tf("capacityPlaces", { count: eventCapNum })
+                  : eventWide ? tf("capacityInputOff") : undefined}
                 onClick={() => setIsCapacityOpen(true)}
                 testId="event-capacity-row"
               />
@@ -1839,9 +1853,10 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   disabled
                   aria-disabled="true"
                   data-testid="item-member-prices-row"
+                  data-emui="row"
                   style={{ cursor: "default", background: "#fafafa", borderColor: "#f1eeea" }}
                 >
-                  <span aria-hidden className="cw2-bub" style={{ background: "#f4f4f5", color: "#a1a1aa" }}>
+                  <span aria-hidden className="cw2-bub" data-emui="row-icon" style={{ background: "#f4f4f5", color: "#a1a1aa" }}>
                     <BadgePercent size={19} strokeWidth={1.9} />
                   </span>
                   <span className="cw2-t">
@@ -1869,10 +1884,14 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               onConfirm={() => {
                 const url = pendingStripeLeaveUrl;
                 setPendingStripeLeaveUrl(null);
-                if (url) window.location.href = url;
+                if (!url) return;
+                // Same as the classic step's dialog: a host that opens Stripe in
+                // a new tab (connectStripeInNewTab) keeps this form where it is.
+                if (stripeStatusOverride?.connectInNewTab) window.open(url, "_blank", "noopener");
+                else window.location.href = url;
               }}
               title={stripeStatusOverride?.copy?.title ?? tf("connectStripePayments")}
-              message={stripeStatusOverride?.copy?.message ?? tf("stripeLeaveMessage")}
+              message={stripeStatusOverride?.copy?.message ?? tf(stripeStatusOverride?.connectInNewTab ? "stripeNewTabMessage" : "stripeLeaveMessage")}
               confirmLabel={stripeStatusOverride?.copy?.confirm ?? tf("continueToStripe")}
               cancelLabel={tf("notNow")}
             />
@@ -1997,6 +2016,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                   type="button"
                   onClick={() => handlePresetClick(c.key)}
                   aria-pressed={isSelected}
+                  data-emui="kind"
                   className={`relative h-full flex flex-col items-start text-left rounded-xl px-3.5 py-3 transition-colors cursor-pointer ${
                     c.locked ? "opacity-70" : ""
                   } ${
@@ -2071,10 +2091,11 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                     key={t.localId}
                     type="button"
                     onClick={() => openTierEditor(t.localId)}
+                    data-emui="row"
                     className="group w-full text-left rounded-xl bg-zinc-50 border border-zinc-100 hover:bg-zinc-100 hover:border-zinc-200 transition-all duration-150 cursor-pointer overflow-hidden"
                   >
                     <div className={`flex items-center gap-3 px-4 py-3${priceOnCard ? " pr-[156px]" : ""}`}>
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-zinc-200 text-zinc-600">
+                      <div data-emui="row-icon" className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-zinc-200 text-zinc-600">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                       </div>
                       <div className="flex-1 min-w-0">
@@ -2120,7 +2141,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                     <div key={t.localId} className="relative">
                       {card}
                       <label className={`absolute right-10 top-1.5 flex items-center h-11 w-[116px] rounded-lg border bg-white px-2.5 transition-colors focus-within:ring-2 focus-within:ring-zinc-900/15 ${blankPrice ? "border-amber-300" : "border-zinc-200 focus-within:border-zinc-400"}`}
-                        data-testid="tier-inline-price">
+                        data-testid="tier-inline-price" data-emui="num">
                         <span className="text-[13px] text-zinc-500 mr-1">{getSymbol(t.currency || "EUR")}</span>
                         <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00"
                           value={t.price}
@@ -2143,6 +2164,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             <button type="button" onClick={() => addAndEditTier()}
               onMouseEnter={e => { const b = "var(--brand-text, var(--brand-color, #b8336a))"; e.currentTarget.style.color = b; e.currentTarget.style.borderColor = "color-mix(in srgb, var(--brand-color, #b8336a) 35%, transparent)"; e.currentTarget.style.background = "color-mix(in srgb, var(--brand-color, #b8336a) 6%, transparent)"; }}
               onMouseLeave={e => { e.currentTarget.style.color = ""; e.currentTarget.style.borderColor = ""; e.currentTarget.style.background = ""; }}
+              data-emui="add"
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[13px] font-medium text-zinc-500 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-all duration-150">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {tf("addTicketTier")}
@@ -2157,7 +2179,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               return (
                 <div className="flex flex-wrap gap-2">
                   {quick.map((q) => (
-                    <button key={q.name} type="button" onClick={() => addAndEditTier(q)} data-testid="quick-tier"
+                    <button key={q.name} type="button" onClick={() => addAndEditTier(q)} data-testid="quick-tier" data-emui="add"
                       className="flex items-center justify-center gap-2 px-3 py-2 min-h-[44px] text-[13px] font-medium text-zinc-600 border border-dashed border-zinc-200 rounded-xl cursor-pointer transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-50">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                       {tf("quickTier", { name: q.name, price: formatPrice(q.price, "EUR") })}
@@ -2178,8 +2200,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-zinc-400" data-testid="whole-event-label">{tf("sectionWholeEvent")}</p>
                 <button type="button" onClick={() => { setEditTierLocalId(undefined); setEventFormOpen(true); setShowTierModal(true); }}
                   className="mt-2 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 hover:bg-zinc-100 cursor-pointer"
-                  data-testid="event-form-row">
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-indigo-100 text-indigo-700 shrink-0"><ClipboardList className="h-4 w-4" /></span>
+                  data-testid="event-form-row" data-emui="row">
+                  <span data-emui="row-icon" className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-indigo-100 text-indigo-700 shrink-0"><ClipboardList className="h-4 w-4" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-zinc-800">{tf("registrationForm")}</span>
                     <span className="block text-[12px] text-zinc-500 mt-0.5 truncate">
@@ -2192,15 +2214,15 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 {/* The event's places across every ticket (T-422/T-440). Typed
                     in place: one number does not need a window. Blank = off,
                     each ticket stops at its own limit. */}
-                <div className="mt-2 flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3" data-testid="event-capacity-row">
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-emerald-100 text-emerald-700 shrink-0"><Users className="h-4 w-4" /></span>
+                <div className="mt-2 flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3" data-testid="event-capacity-row" data-emui="row">
+                  <span data-emui="row-icon" className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-emerald-100 text-emerald-700 shrink-0"><Users className="h-4 w-4" /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-zinc-800">{tf("capacityRowTitle")}</span>
                     <span className="block text-[12px] text-zinc-500 mt-0.5">
                       {eventCapacity.trim() ? tf("capacityPlacesAll", { count: Number(eventCapacity) }) : tf("capacityOff")}
                     </span>
                   </span>
-                  <label className="flex items-center h-11 w-[92px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 transition-colors focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-zinc-900/15">
+                  <label data-emui="num" className="flex items-center h-11 w-[92px] shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 transition-colors focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-zinc-900/15">
                     <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder={tf("capacityInputOff")}
                       aria-label={tf("capacityRowTitle")}
                       value={eventCapacity}
@@ -2235,11 +2257,12 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {showItemPricesRow && (
               <button type="button" onClick={openItemPrices} disabled={!anyPaidTicket}
                 data-testid="item-member-prices-row"
+                data-emui="row"
                 className="mt-3 group w-full flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 text-left transition-colors duration-150 enabled:hover:bg-zinc-100 enabled:cursor-pointer disabled:opacity-60">
                 {itemPrices.length > 0 && anyPaidTicket ? (
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
+                  <span data-emui="row-icon" className="flex items-center justify-center w-[30px] h-[30px] rounded-full shrink-0" style={{ background: "var(--brand-color, #18181b)", color: "var(--brand-on, #fff)" }}><Check className="h-4 w-4" strokeWidth={3.5} /></span>
                 ) : (
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-amber-100 text-amber-600 shrink-0"><BadgePercent className="h-4 w-4" /></span>
+                  <span data-emui="row-icon" className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-amber-100 text-amber-600 shrink-0"><BadgePercent className="h-4 w-4" /></span>
                 )}
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm truncate font-medium text-zinc-800">{tim("row")}</span>
@@ -2257,7 +2280,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           because a donation applies to the whole event, not a single tier. Create takes
           no inline donationConfig, so the consumer PUTs `donation` to
           /communities/:tag/events/:id/donations after create. */}
-      <div className="mt-6">
+      <div className="mt-6" data-emui="donations">
         <DonationsField
           donation={donation}
           onUpdate={(patch) => {

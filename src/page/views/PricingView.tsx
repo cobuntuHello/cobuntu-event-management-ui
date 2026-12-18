@@ -120,6 +120,7 @@ function Well({ hue, size = 44, children }: { hue: string; size?: number; childr
   return (
     <span
       aria-hidden
+      data-emui="icon-well"
       className="flex shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5"
       style={{ width: size, height: size, borderRadius: size >= 44 ? 12 : 11, background: `color-mix(in srgb, ${hue} 11%, transparent)`, color: hue }}
     >
@@ -170,13 +171,13 @@ function Tile({ hue, icon, label, value, sub, onOpen, disabled, testId }: {
   const cls = `${CARD} group flex w-full min-h-[88px] items-center gap-3.5 px-5 py-4 text-left`;
   if (!onOpen) {
     return (
-      <div className={cls} style={LOCKED_CARD} data-testid={testId} data-locked="true">
+      <div className={cls} style={LOCKED_CARD} data-testid={testId} data-locked="true" data-emui="card">
         <span className="flex min-w-0 flex-1 items-center gap-3.5" style={LOCKED_BODY}>{inner}</span>
       </div>
     );
   }
   return (
-    <button type="button" onClick={onOpen} disabled={disabled} data-testid={testId}
+    <button type="button" onClick={onOpen} disabled={disabled} data-testid={testId} data-emui="card"
       className={`${cls} enabled:cursor-pointer enabled:hover:border-black/[.2] transition-colors duration-150 disabled:opacity-60`}>
       {inner}
     </button>
@@ -581,7 +582,7 @@ export function PricingView({
         />
 
         {tiers.length > 0 && (
-          <div className={`${CARD} overflow-hidden`} style={canEdit ? undefined : LOCKED_CARD} data-testid="pricing-ticket-list">
+          <div className={`${CARD} overflow-hidden`} style={canEdit ? undefined : LOCKED_CARD} data-testid="pricing-ticket-list" data-emui="card">
             {tiers.map((t: any, i: number) => {
               // Prices arrive in the SMALLEST UNIT. toDisplay is the same
               // conversion PriceEditModal applies when it loads these rows, so

@@ -13,8 +13,12 @@ const src = readFileSync(resolve(__dirname, "../page/EventManagePage.tsx"), "utf
 
 describe("event manage page depth", () => {
   it("puts the shared depth class on the page root and mounts the stylesheet once", () => {
-    expect(src).toContain("className={MANAGE_DEPTH_CLASS}");
+    expect(src).toContain("className={raised ? MANAGE_DEPTH_CLASS : undefined}");
     expect(src.match(/<style>\{MANAGE_DEPTH_CSS\}<\/style>/g)?.length).toBe(1);
+  });
+  it("is on by default and a host turns both off together with raised={false}", () => {
+    expect(src).toContain("raised = true,");
+    expect(src).toContain("{raised && <style>{MANAGE_DEPTH_CSS}</style>}");
   });
   it("takes both from the shared package", () => {
     expect(src).toMatch(/import \{[^}]*MANAGE_DEPTH_CLASS[^}]*MANAGE_DEPTH_CSS[^}]*\} from "@cobuntu\/management-ui-shared"/);

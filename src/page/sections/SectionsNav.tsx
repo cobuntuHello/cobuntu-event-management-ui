@@ -255,7 +255,9 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
      * hidden: a visible one on a phone is a desktop widget rendered at the
      * wrong size, and the fade is the affordance that replaces it.
      */
-    <div className="relative -mx-1 mb-6 border-b border-black/[.08]">
+    // data-emui="tabs" / "tab": stable hooks for a host stylesheet (tejahouse.com
+    // draws the strip as pills), so it never has to match these utilities.
+    <div className="relative -mx-1 mb-6 border-b border-black/[.08]" data-emui="tabs">
       <div
         ref={containerRef}
         className="relative flex items-center gap-[22px] overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -272,6 +274,7 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
             aria-disabled={disabled || undefined}
             title={disabled ? t("comingSoon") : undefined}
             aria-current={active ? "page" : undefined}
+            data-emui="tab"
             /*
              * Underline tabs: grey text, the current tab in ink with a 2px ink
              * underline that sits on the strip's hairline. 44px tall, the touch

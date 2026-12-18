@@ -62,9 +62,11 @@ interface Props {
   sellerMemberPricing?: boolean;
   /** Held elsewhere: the date and place rows lock, with this note (EventManagePage's dateAndPlaceHeld). */
   dateAndPlaceHeld?: ReactNode;
+  /** The card's "Event is published" line (EventManagePage's publishedNote). Default true. */
+  publishedNote?: boolean;
 }
 
-export function DetailsView({ event, communityTag, eventId, isPublished, onUpdate, onDelete, showToast, sellerMemberPricing, dateAndPlaceHeld }: Props) {
+export function DetailsView({ event, communityTag, eventId, isPublished, onUpdate, onDelete, showToast, sellerMemberPricing, dateAndPlaceHeld, publishedNote = true }: Props) {
   const router = useRouter();
   const [modal, setModalState] = useState<EventModal>(null);
   const [bannerCropOpen, setBannerCropOpenState] = useState(false);
@@ -166,6 +168,7 @@ export function DetailsView({ event, communityTag, eventId, isPublished, onUpdat
         category={categories.length > 0 ? { label: categoryLabel } : null}
         onEditCategory={() => setModal("category")}
         dateAndPlaceHeld={dateAndPlaceHeld}
+        publishedNote={publishedNote}
       />
 
       {/*

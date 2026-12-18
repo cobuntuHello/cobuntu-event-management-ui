@@ -62,7 +62,11 @@ const HUE = {
 const TEXT = "var(--text-color, #18181b)";
 const BG = "var(--bg-color, #fff)";
 const tone = (pct: number) => `color-mix(in srgb, var(--text-color, #18181b) ${pct}%, transparent)`;
-/* Muted fill, never a ghost word (the house rule for every secondary button). */
+/*
+ * Muted fill, never a ghost word (the house rule for every secondary button).
+ * Each button wearing one of these also carries data-variant ("muted" or
+ * "primary"), a stable hook for a host stylesheet that cannot match utilities.
+ */
 const MUTED_BTN = "inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium whitespace-nowrap cursor-pointer transition-[filter] hover:brightness-95";
 const MUTED_STYLE: React.CSSProperties = { background: tone(5), color: TEXT };
 const PRIMARY_BTN = "inline-flex h-11 items-center justify-center rounded-[10px] px-[18px] text-[14px] font-semibold whitespace-nowrap text-white cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-40";
@@ -72,6 +76,7 @@ function Well({ hue, size = 32, children }: { hue?: string; size?: number; child
   return (
     <span
       aria-hidden
+      data-emui="icon-well"
       className="flex shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4"
       style={{
         width: size, height: size, borderRadius: size >= 40 ? 11 : 9,
@@ -165,9 +170,12 @@ function ChoiceMenu<K extends string>({ icon, label, title, value, choices, onPi
   const close = React.useCallback(() => setOpen(false), []);
   useDismiss(open, ref, close);
   return (
-    <div ref={ref} className="relative flex-1 sm:flex-none">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open} data-testid={testId}
-        className={`${MUTED_BTN} w-full px-2.5 sm:w-auto sm:px-4`} style={MUTED_STYLE}>
+    // min-w-0 on the wrapper and the button: on a phone three toolbar buttons
+    // share one row, and without it the label's truncate never engages and the
+    // row runs off the screen. No change while everything fits.
+    <div ref={ref} className="relative min-w-0 flex-1 sm:flex-none">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open} data-testid={testId} data-variant="muted"
+        className={`${MUTED_BTN} w-full min-w-0 px-2.5 sm:w-auto sm:px-4`} style={MUTED_STYLE}>
         {icon}
         <span className="truncate">{label}</span>
       </button>
@@ -344,8 +352,8 @@ function FilterPanel<T>({ cfg, people, questions, value, onApply, onClose, words
       </div>
       {/* Sticky: always on screen, whatever the panel scrolls. */}
       <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 pb-5 pt-3 sm:px-5 sm:py-3.5" style={{ borderColor: tone(7) }}>
-        <button type="button" onClick={onClose} className={MUTED_BTN} style={MUTED_STYLE}>{t("cancel")}</button>
-        <button type="button" onClick={() => onApply(draft)} className={PRIMARY_BTN} style={PRIMARY_STYLE} data-testid="filter-apply">
+        <button type="button" onClick={onClose} className={MUTED_BTN} style={MUTED_STYLE} data-variant="muted">{t("cancel")}</button>
+        <button type="button" onClick={() => onApply(draft)} className={PRIMARY_BTN} style={PRIMARY_STYLE} data-testid="filter-apply" data-variant="primary">
           {t("show", { count: shown })}
         </button>
       </div>
@@ -447,9 +455,10 @@ export function PeopleFilterToolbar<T>({ cfg, people, questions, filters, onFilt
   const groupLabel: Record<GroupKey, string> = { none: t("groupNone"), option: t(cfg.optionWord), how: t("how"), buyer: t("groupBuyer") };
   return (
     <div className="relative flex w-full gap-2 sm:w-auto" data-testid="people-filter-toolbar">
-      <div className="flex-1 sm:flex-none">
-        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} data-testid="filter-open"
-          className={`${MUTED_BTN} w-full px-2.5 sm:w-auto sm:px-4`} style={MUTED_STYLE}>
+      {/* min-w-0: see ChoiceMenu, the same phone row. */}
+      <div className="min-w-0 flex-1 sm:flex-none">
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} data-testid="filter-open" data-variant="muted"
+          className={`${MUTED_BTN} w-full min-w-0 px-2.5 sm:w-auto sm:px-4`} style={MUTED_STYLE}>
           <ListFilter className="h-4 w-4" aria-hidden />
           {t("filter")}
           {n > 0 && (
@@ -578,7 +587,7 @@ export function NoFilterMatches({ cfg, onClear }: { cfg: PeopleFilterConfig; onC
       <Well size={44}><ListFilter /></Well>
       <p className="mt-3 text-[15px] font-semibold" style={{ color: TEXT }}>{t("noMatchTitle")}</p>
       <p className="mt-1 max-w-[42ch] text-[13px]" style={{ color: tone(55) }}>{t("noMatchBody")}</p>
-      <button type="button" onClick={onClear} className={`${MUTED_BTN} mt-4`} style={MUTED_STYLE}>{t("clearFilters")}</button>
+      <button type="button" onClick={onClear} className={`${MUTED_BTN} mt-4`} style={MUTED_STYLE} data-variant="muted">{t("clearFilters")}</button>
     </div>
   );
 }
