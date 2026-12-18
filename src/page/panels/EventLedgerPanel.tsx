@@ -25,8 +25,8 @@ export interface EventLedgerPanelProps {
   /** Platform and Stripe fees as one line in a movement's breakdown, under `ledgerFeeCobuntu`. */
   mergeProcessingFees?: boolean;
   /**
-   * The documents' links. The ledger read carries Cobuntu's own URLs
-   * (api.cobuntu.com), which a partner site's reader cannot open; null or
+   * The documents' links. The ledger read carries URLs on Cobuntu's own API
+   * host, which a partner site's reader cannot open; null or
    * absent hides "View invoice" and "View credit note".
    */
   receiptHref?: ReceiptHref | null;
