@@ -125,8 +125,9 @@ export const CLEAN_LOOK_CSS = `
 .cw2-clean .cw2-window{border-radius:16px!important;box-shadow:0 0 0 1px rgba(24,24,27,.06),0 24px 60px -12px rgba(24,24,27,.30)!important;padding:24px!important}
 .cw2-clean .cw2-window [data-slot=dialog-footer],.cw2-clean .cw2-window footer{margin:20px -24px -24px!important;padding:16px 24px!important;border-radius:0 0 16px 16px!important}
 .cw2-clean .cw2-window h2{font-size:20px!important;font-weight:600!important}
-.cw2-clean .cw2-shell input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]),.cw2-clean .cw2-shell textarea,.cw2-clean .cw2-shell select,
-.cw2-clean .cw2-window input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]),.cw2-clean .cw2-window textarea,.cw2-clean .cw2-window select{
+/* Not bare fields (.cw2-bare): their container draws them (the ticket's name box, the stub's big price). */
+.cw2-clean .cw2-shell input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]):not(.cw2-bare),.cw2-clean .cw2-shell textarea,.cw2-clean .cw2-shell select,
+.cw2-clean .cw2-window input:not([type=checkbox]):not([type=radio]):not([role=switch]):not([type=range]):not(.cw2-bare),.cw2-clean .cw2-window textarea,.cw2-clean .cw2-window select{
   border:1px solid rgba(24,24,27,.16)!important;border-radius:10px!important}
 .cw2-clean .cw2-shell input:focus,.cw2-clean .cw2-shell textarea:focus,.cw2-clean .cw2-shell select:focus,.cw2-clean .cw2-window input:focus,.cw2-clean .cw2-window textarea:focus,.cw2-clean .cw2-window select:focus{
   border-color:#18181b!important;box-shadow:0 0 0 3px rgba(24,24,27,.08)!important}

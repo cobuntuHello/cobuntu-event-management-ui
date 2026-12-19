@@ -51,4 +51,13 @@ describe("event wizard clean look", () => {
     // Neutral only: a picker never reads the community's brand.
     expect(CLEAN_LOOK_CSS.slice(CLEAN_LOOK_CSS.indexOf("T-532"))).not.toMatch(/var\(--brand/);
   });
+
+  it("its generic input style skips bare fields (the ticket's name box and the stub's big price draw their own)", () => {
+    // 19 Dec: this rule's !important border reached the ticket editor's bare
+    // name and price inputs: a box inside the name's box, a circled price.
+    const generic = /\.cw2-clean \.cw2-(shell|window) input:not\(\[type=checkbox\]\):not\(\[type=radio\]\):not\(\[role=switch\]\):not\(\[type=range\]\)/g;
+    const hits = [...CLEAN_LOOK_CSS.matchAll(generic)];
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(CLEAN_LOOK_CSS.slice(h.index! + h[0].length).startsWith(":not(.cw2-bare)")).toBe(true);
+  });
 });
