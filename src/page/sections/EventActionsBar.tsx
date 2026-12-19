@@ -67,9 +67,15 @@ interface Props {
   showToast: (msg: string) => void;
   /** The Share modal's QR code row (EventManagePage's `renderShareQr`). */
   renderShareQr?: RenderShareQr;
+  /**
+   * The event's group chat (tile, capacity notice, create window). Default
+   * true. False for a site without the app's chats: nothing is fetched or
+   * drawn, so a viewer who may not read the chat never waits on it.
+   */
+  groupChat?: boolean;
 }
 
-export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr }: Props) {
+export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr, groupChat: chatOn = true }: Props) {
   const client = useEventManageClient();
   const router = useRouter();
   const canEdit = useCanEdit();
@@ -115,11 +121,12 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
   // so the card offers "Create".
   const [groupChat, setGroupChat] = useState<GroupChatState | null>(null);
   const loadGroupChat = useCallback(() => {
+    if (!chatOn) return;
     client.fetch("event.groupChat", { communityTag, eventId: event.id }, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d) setGroupChat(d); })
       .catch(() => {});
-  }, [communityTag, event.id]);
+  }, [communityTag, event.id, chatOn]);
   useEffect(() => { loadGroupChat(); }, [loadGroupChat]);
 
   const status = getEventStatus(event, communityTag);
@@ -180,12 +187,12 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         onReopen={() => setModal("reopen")}
         onDelete={() => setModal("delete")}
         groupChatExists={!!groupChat?.conversationId}
-        onGroupChat={() => (groupChat?.conversationId ? openGroupChat() : setModal("groupChat"))}
+        onGroupChat={chatOn ? () => (groupChat?.conversationId ? openGroupChat() : setModal("groupChat")) : undefined}
         onPrivateHire={() => setModal("privateHire")}
         onEventAddons={() => setModal("eventAddons")}
       />
 
-      {groupChat?.conversationId && (
+      {chatOn && groupChat?.conversationId && (
         <EventChatCapacityNotice
           memberCount={groupChat.memberCount}
           maxMembers={groupChat.maxMembers}
@@ -197,7 +204,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
       {modal === "share" && <ShareModal event={event} communityTag={communityTag} onClose={close} renderQr={renderShareQr} />}
       {modal === "privateHire" && <PrivateHireModal event={event} communityTag={communityTag} onClose={close} />}
       {modal === "eventAddons" && <EventAddonsModal event={event} communityTag={communityTag} onClose={close} />}
-      {modal === "groupChat" && (
+      {chatOn && modal === "groupChat" && (
         <CreateGroupChatModal
           event={event}
           communityTag={communityTag}

@@ -209,6 +209,13 @@ export interface EventManagePageProps {
   publishedNote?: boolean;
 
   /**
+   * The event's group chat on the Overview (tile, capacity notice, create
+   * window). Default true. False for a host site without the app's chats
+   * (tejahouse.com): nothing is fetched or drawn.
+   */
+  groupChat?: boolean;
+
+  /**
    * The raised look (T-533): the page root's depth class and its stylesheet.
    * Default true. False renders the page flat, for a host app that draws its
    * own surfaces (tejahouse.com styles the cards through the data-emui hooks).
@@ -308,6 +315,7 @@ export function EventManagePage({
   extraViews,
   dateAndPlaceHeld,
   publishedNote = true,
+  groupChat = true,
   raised = true,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
@@ -589,6 +597,7 @@ export function EventManagePage({
           onDelete={() => { void onDelete(); }}
           showToast={showToast}
           renderShareQr={renderShareQr}
+          groupChat={groupChat}
         />
         <SectionsNav communityTag={communityTag} activeView={navActive} onViewChange={(v) => onViewChange(v)} visibleViews={allowed} lockedViews={lockedViews} extraViews={extraViews} />
         <ViewTransition viewKey={navActive}>

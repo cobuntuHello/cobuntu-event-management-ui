@@ -82,13 +82,15 @@ interface Props {
   onReopen: () => void;
   onDelete: () => void;
   /** Whether this event already has a linked group chat. */
-  groupChatExists: boolean;
+  groupChatExists?: boolean;
   /**
    * Group-chat card action. Parent decides the behavior by lifecycle:
    * no chat yet → open the create-group-chat modal; chat already exists
    * (card label "Group chat active") → open the chat in the community-app.
+   * Leave it out and there is no Group chat tile at all: a site without the
+   * app's chats (a partner site, EventManagePage groupChat={false}).
    */
-  onGroupChat: () => void;
+  onGroupChat?: () => void;
   /**
    * T-286 ("Packages v2") — opens PrivateHireModal. Visible on every
    * event for now, not gated on a feature flag or event type; see the
@@ -149,14 +151,16 @@ export function OverviewActionCards({
           disabled: readOnly || !rc.settings, onClick: onEdit,
         }]
       : []),
-    {
-      key: "chat",
-      label: groupChatExists ? t("groupChatActive") : t("groupChat"),
-      tone: "chat",
-      // Opening a chat that exists is reading; creating one is not.
-      disabled: (readOnly || !rc.createChat) && !groupChatExists,
-      onClick: onGroupChat,
-    },
+    ...(onGroupChat
+      ? [{
+          key: "chat",
+          label: groupChatExists ? t("groupChatActive") : t("groupChat"),
+          tone: "chat" as const,
+          // Opening a chat that exists is reading; creating one is not.
+          disabled: (readOnly || !rc.createChat) && !groupChatExists,
+          onClick: onGroupChat,
+        }]
+      : []),
     { key: "duplicate", label: t("duplicate"), tone: "duplicate", disabled: !rc.duplicate, onClick: onDuplicate },
     // Private hire and Add-ons are HIDDEN for now (T-503): not offered to hosts
     // yet. Their props, dialogs and endpoints stay, so bringing a tile back is
