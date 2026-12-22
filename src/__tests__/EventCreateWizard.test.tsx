@@ -138,6 +138,14 @@ describe("transport", () => {
     expect(tr.myPackages).toHaveBeenCalled();
   });
 
+  it("reads the viewer's tier packages for a leader up front, for the ownership card", async () => {
+    // A leader starts on "community" ownership, so the personal-only read has not
+    // run yet; the card still needs the commission to show before they pick it.
+    const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: true });
+    await screen.findByTestId("event-form");
+    await waitFor(() => expect(tr.myPackages).toHaveBeenCalled());
+  });
+
   it("skips those calls when the host knows the answers", async () => {
     const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
     await screen.findByTestId("event-form");

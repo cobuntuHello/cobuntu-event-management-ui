@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { OwnerAvatarV2, OwnerCardV2, formatFeePair, useOwnerFees } from "@cobuntu/management-ui-shared";
 import { useWizardT } from "./i18n";
+import { formatCommissionRange } from "./commissionRange";
 
 /**
  * Who hosts what a leader is about to create: the community, or themselves.
@@ -35,6 +36,7 @@ export function OwnershipToggle({
   communityTag,
   requiresReview,
   connectStripeHref,
+  tierPackages,
 }: {
   value: EventOwnership;
   onChange: (next: EventOwnership) => void;
@@ -44,6 +46,13 @@ export function OwnershipToggle({
   disabled?: boolean;
   /** What Cobuntu charges this community for events (0..1); undefined names the fee without a number. */
   platformFeeRate?: number;
+  /**
+   * The packages the VIEWER's membership tier is offered (what the community
+   * takes from their sales). The personal card's Commission row shows them as a
+   * range ("10-18%"), labelled with the community's name. Empty or undefined
+   * keeps the generic "Community's rate".
+   */
+  tierPackages?: { id: string; name: string; rate: number }[];
   copyNamespace?: string;
   /**
    * Shows only this card, with nothing to choose between — for a venue that
@@ -133,7 +142,9 @@ export function OwnershipToggle({
     const stripeFee = fees ? formatFeePair(fees.stripeRate, fees.stripeFixed) : feeFallback;
     const rowsFor = (key: EventOwnership) => [
       { label: t("rowPayouts"), value: key === "community" ? t("valCommunityStripe") : t("valYourStripe") },
-      { label: t("rowCommission"), value: key === "community" ? t("valNoCommission") : t("valCommunityRate") },
+      key === "personal" && tierPackages && tierPackages.length > 0
+        ? { label: t("rowCommissionPackages", { community: communityName }), value: formatCommissionRange(tierPackages.map((p) => p.rate)) }
+        : { label: t("rowCommission"), value: key === "community" ? t("valNoCommission") : t("valCommunityRate") },
       { label: t("rowCobuntuFee"), value: cobuntuFee[key] },
       { label: t("rowStripeFee"), value: stripeFee },
     ];
