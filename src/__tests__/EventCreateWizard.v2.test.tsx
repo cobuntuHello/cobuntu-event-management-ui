@@ -137,6 +137,29 @@ describe("EventCreateWizard v2: a member's own event", () => {
     expect((tr.createEvent as any).mock.calls[0][0].sharedForm).toBeUndefined();
   });
 
+  it("tickets soon: sends \"Sign-up opens later\" with the create", async () => {
+    const signup = { opensLater: true, opensAt: "2027-01-23T18:00:00.000Z", interestList: true };
+    h.fake = fake({ signup });
+    const { tr } = renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    expect((tr.createEvent as any).mock.calls[0][0].signup).toEqual(signup);
+  });
+
+  it("tickets soon: \"Now\" sends nothing, the server default", async () => {
+    h.fake = fake({ signup: { opensLater: false, opensAt: null, interestList: true } });
+    const { tr } = renderWizard();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    expect((tr.createEvent as any).mock.calls[0][0].signup).toBeUndefined();
+  });
+
   it("lists afterwards under a package the host picked; nothing is preselected", async () => {
     const { tr } = renderWizard();
     await waitFor(() => expect(page()).toBe("details"));

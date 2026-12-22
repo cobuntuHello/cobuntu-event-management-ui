@@ -911,6 +911,8 @@ function WizardInner({
       // T-421: the event's own sign-up form (v2). The server copies it onto
       // every ticket sent without a form of its own. Omitted when it asks nothing.
       ...((v2 || eventWideRows || ticketsSections) && d.sharedForm?.fields?.length ? { sharedForm: d.sharedForm } : {}),
+      // Tickets soon: only "Later" is sent; opening now is the server default.
+      ...(d.signup?.opensLater ? { signup: d.signup } : {}),
       communityOwnership: effectiveOwnership === "community",
       ownership: effectiveOwnership,
       communityId,

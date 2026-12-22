@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { BadgePercent, Banknote, ChevronDown, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
+import { BadgePercent, Banknote, CalendarClock, ChevronDown, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
 import { type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
@@ -21,6 +21,9 @@ import { ItemCurrencyContext } from "../../components/PriceEditModal/itemCurrenc
 import type { DonationDraft } from "../../components/PriceEditModal/types";
 import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../../config";
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
+import { SignupOpensWindow } from "../../signup/SignupOpensWindow";
+import { signupApi, type EventSignup, type SignupDraft } from "../../signup/api";
+import { formatOpensAt } from "../../signup/format";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
 import { ItemMemberPricesModal } from "../../components/ItemMemberPricesModal";
@@ -109,6 +112,7 @@ export interface PricingViewProps {
 /** One colour per meaning, the same as on the Overview tab. */
 export const PRICING_HUES = {
   people: "#16a34a",
+  signup: "#0891b2",
   form: "#2563eb",
   memberPrices: "#7c3aed",
   donations: "#e11d48",
@@ -200,10 +204,11 @@ function Col({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Published or draft: a dot and a word, never a pill. */
-function StatusDot({ published, label }: { published: boolean; label: string }) {
+function StatusDot({ published, label, waiting }: { published: boolean; label: string; waiting?: boolean }) {
+  // waiting: published, but the event's sign-up has not opened (tickets soon).
   return (
     <span className="inline-flex items-center gap-2 text-[14px] text-zinc-700 whitespace-nowrap">
-      <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: published ? "#16a34a" : "#d97706" }} />
+      <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: waiting ? "#a1a1aa" : published ? "#16a34a" : "#d97706" }} />
       {label}
     </span>
   );
@@ -278,6 +283,29 @@ export function PricingView({
   // Donations open in a window of their own from their tile; Cancel puts
   // back what the event has, so closing never leaves a half-edited draft.
   const [donationsOpen, setDonationsOpen] = useState(false);
+  // Tickets soon: the "Sign-up opens" tile and its window (board TsManagePricing).
+  const ts = useEventT("eventsUi.manageUi.signupOpens");
+  const signup = (event as { signup?: EventSignup } | null | undefined)?.signup;
+  const signupOn = !!signup && client.supports("signup.update");
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [signupSaving, setSignupSaving] = useState(false);
+  const [signupError, setSignupError] = useState<string | null>(null);
+  const saveSignup = async (next: SignupDraft) => {
+    if (!canEdit || signupSaving) return;
+    setSignupSaving(true);
+    setSignupError(null);
+    try {
+      // The event's ID, never `eventId`: the page is often opened by its slug.
+      await signupApi({ client, communityTag, eventId: event?.id ?? eventId }).update(next);
+      setSignupOpen(false);
+      showToast(signup?.opensLater && !next.opensLater ? ts("opened") : ts("saved"));
+      onUpdate();
+    } catch (e) {
+      setSignupError(e instanceof Error && e.message ? e.message : tc("failedToUpdate"));
+    } finally {
+      setSignupSaving(false);
+    }
+  };
   const cancelDonations = () => {
     setDonation(loadDonationFromEvent(event));
     setDonationDirty(false);
@@ -546,6 +574,13 @@ export function PricingView({
           )}
           <Tile testId="pricing-tile-donations" hue={PRICING_HUES.donations} icon={<Heart />} label={tx("donations")}
             value={donationWhen} sub={donationSub} onOpen={canEdit ? () => setDonationsOpen(true) : undefined} />
+          {signupOn && (
+            <Tile testId="pricing-tile-signup" hue={PRICING_HUES.signup} icon={<CalendarClock />} label={ts("title")}
+              value={!signup!.opensLater ? ts("rowValueNow") : signup!.opensAt ? formatOpensAt(signup!.opensAt, event?.timezone) : ts("rowValueLater")}
+              sub={!signup!.opensLater ? ts("rowSubNow")
+                : signup!.interestList ? ts("listCount", { count: signup!.interest?.total ?? 0 }) : ts("rowSubLaterNoList")}
+              onOpen={canEdit ? () => { setSignupError(null); setSignupOpen(true); } : undefined} />
+          )}
         </div>
       </section>
 
@@ -650,7 +685,8 @@ export function PricingView({
                           : hasForm ? tx("linked") : tx("notSet")}
                     </Col>
                     <span className="sm:w-[112px] sm:shrink-0 self-end sm:self-auto">
-                      <StatusDot published={published} label={published ? tx("published") : tx("draft")} />
+                      <StatusDot published={published} waiting={published && !!signup?.opensLater}
+                        label={published && signup?.opensLater ? ts("notOnSale") : published ? tx("published") : tx("draft")} />
                     </span>
                   </span>
                   {canEdit && <ChevronRight className="hidden h-[18px] w-[18px] shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400 sm:block" />}
@@ -700,6 +736,17 @@ export function PricingView({
 
       {/* The event capacity, in its own window: Save holds the change until
           pressed, so closing leaves the event as it was. */}
+      {signupOpen && signup && (
+        <SignupOpensWindow
+          value={{ opensLater: signup.opensLater, opensAt: signup.opensAt, interestList: signup.interestList }}
+          opening={signup.opensLater ? { listCount: signup.notifyList ? signup.interest?.total ?? 0 : 0 } : null}
+          saving={signupSaving}
+          error={signupError}
+          onSave={saveSignup}
+          onClose={() => setSignupOpen(false)}
+        />
+      )}
+
       {capOpen && eventCap && (
         <ModalShell onClose={() => setCapOpen(false)}>
           <ModalHeading onClose={() => setCapOpen(false)} icon={<Users />} title={tcapTitle("capacityRowTitle")} subtitle={tcap("help")} className="mb-4" />
