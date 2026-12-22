@@ -50,6 +50,9 @@ export interface ListingContext {
   communityName: string;
   communityIcon: string | null;
   ownerName: string;
+  /** The owner's photo (a member) or logo (an owning community), for the Owner cell. */
+  ownerImage: string | null;
+  ownerIsCommunity: boolean;
 }
 
 /** Which version of the row this viewer gets here, or null for none. Pure, so the rule is tested on its own. */
@@ -90,6 +93,8 @@ export function listingContextOf(event: any, communityTag: string | null | undef
     communityName: String(listing.community?.name ?? tag),
     communityIcon: typeof listing.community?.iconUrl === "string" && listing.community.iconUrl ? listing.community.iconUrl : null,
     ownerName: owner?.name ?? "",
+    ownerImage: owner ? (owner.kind === "community" ? owner.iconUrl : owner.profileImage) : null,
+    ownerIsCommunity: owner?.kind === "community",
   };
 }
 
@@ -203,27 +208,45 @@ export function ListingContextRow({ event, communityTag, viewer, onUpdate, showT
     ? { key: "remove", icon: ICON.close, label: t("remove", vars), hint: t("removeHint", vars), danger: true, onClick: () => choose("remove") }
     : { key: "withdraw", icon: ICON.close, label: t("withdraw", vars), hint: t("withdrawHint", vars), danger: true, onClick: () => choose("withdraw") });
 
-  const sub = ctx.side === "community"
-    ? t(ctx.paused ? "communityPaused" : "communityLive", vars)
-    : t(ctx.paused ? "ownerPaused" : "ownerLive", vars);
+  /*
+   * A facts strip in the page's own access-grid language (Owner | Listed on |
+   * what this side can do), not a notice: who owns the event and what the
+   * viewer may do here read in one glance, without a sentence to parse.
+   */
+  const initial = (name: string) => (name.trim().slice(0, 1) || "?").toUpperCase();
+  const canLabel = ctx.side === "community" ? t("communityCan", vars) : t("youCan");
+  const canValue = ctx.side === "community" ? t("communityCanValue") : t("ownerCanValue");
+  const canNote = ctx.side === "community" ? t("communityCanNote", vars) : t("ownerCanNote", vars);
 
   return (
     <>
       <style>{LISTING_ROW_CSS}</style>
       <div className="emui-lr" data-emui="listing-row" data-side={ctx.side} data-state={ctx.paused ? "paused" : "live"}>
-        {ctx.communityIcon
-          ? <img className="emui-lr-logo" src={ctx.communityIcon} alt="" />
-          : <span className="emui-lr-logo emui-lr-mono" aria-hidden="true">{ctx.communityName.slice(0, 1).toUpperCase()}</span>}
-        <div className="emui-lr-text">
-          <p className="emui-lr-t">
-            <span>{t("title", vars)}</span>
-            <span className="emui-lr-sep" aria-hidden="true" />
+        <div className="emui-lr-cell" data-cell="owner">
+          <span className="emui-lr-k">{t("ownerLabel")}</span>
+          <span className="emui-lr-v">
+            {ctx.ownerImage
+              ? <img className={`emui-lr-av${ctx.ownerIsCommunity ? " emui-lr-sq" : ""}`} src={ctx.ownerImage} alt="" />
+              : <span className={`emui-lr-av emui-lr-mono${ctx.ownerIsCommunity ? " emui-lr-sq" : ""}`} aria-hidden="true">{initial(ctx.ownerName)}</span>}
+            <span className="emui-lr-name">{ctx.side === "owner" && !ctx.ownerIsCommunity ? t("you") : ctx.ownerName}</span>
+          </span>
+        </div>
+        <div className="emui-lr-cell" data-cell="listed">
+          <span className="emui-lr-k">{t("listedOnLabel")}</span>
+          <span className="emui-lr-v">
+            {ctx.communityIcon
+              ? <img className="emui-lr-av emui-lr-sq" src={ctx.communityIcon} alt="" />
+              : <span className="emui-lr-av emui-lr-mono emui-lr-sq" aria-hidden="true">{initial(ctx.communityName)}</span>}
+            <span className="emui-lr-name">{ctx.communityName}</span>
             <span className="emui-lr-state"><span className={`emui-lr-dot${ctx.paused ? " is-paused" : ""}`} aria-hidden="true" />{ctx.paused ? t("paused") : t("live")}</span>
-          </p>
-          <p className="emui-lr-s">{sub}</p>
+          </span>
+        </div>
+        <div className="emui-lr-cell emui-lr-grow" data-cell="can">
+          <span className="emui-lr-k">{canLabel}</span>
+          <span className="emui-lr-v emui-lr-can"><span>{canValue}</span><span className="emui-lr-note">{canNote}</span></span>
         </div>
         <div className="emui-lr-menuwrap" ref={wrapRef}>
-          <button type="button" className="emui-lr-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="listing-row-menu">
+          <button type="button" className="emui-hd-btn emui-lr-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="listing-row-menu">
             {t("menu")}{ICON.chev}
           </button>
           {open && (
@@ -303,35 +326,61 @@ const ICON = {
   mail: svg(16, <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>),
 };
 
+/*
+ * The row wears the page's own card language: the raised surface, hairline and
+ * shadow of the access grid and the KPI card (management-ui-shared's
+ * manageDepth variables, with flat fallbacks where the raised look is off),
+ * the header's button for Listing ▾, and the quick actions' icon wells in the
+ * menu. Nothing is tinted: the state is a dot and a word, never a pill.
+ */
 export const LISTING_ROW_CSS = `
-.emui-lr{display:flex;align-items:center;gap:16px;border:1px solid rgba(21,21,21,.1);border-radius:16px;padding:14px 16px 14px 14px;background:#fff;margin:0 0 16px;position:relative}
-.emui-lr-logo{width:48px;height:48px;border-radius:12px;flex:none;object-fit:cover}
-.emui-lr-mono{display:flex;align-items:center;justify-content:center;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64);font-weight:600;font-size:18px}
-.emui-lr-text{flex:1;min-width:0}
-.emui-lr-t{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0;font-size:15px;font-weight:600;color:#18181b}
-.emui-lr-sep{width:1px;height:14px;background:rgba(21,21,21,.14)}
-.emui-lr-state{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:500;color:rgba(21,21,21,.7)}
-.emui-lr-dot{width:7px;height:7px;border-radius:50%;background:#22a447}
-.emui-lr-dot.is-paused{background:#a1a1aa}
-.emui-lr-s{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:rgba(21,21,21,.6)}
-.emui-lr-menuwrap{position:relative;flex:none}
-.emui-lr-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 16px;border:1px solid rgba(21,21,21,.14);border-radius:10px;background:#fff;color:#18181b;font:inherit;font-size:14.5px;font-weight:500;cursor:pointer}
-.emui-lr-btn:hover{background:rgba(21,21,21,.03)}
-.emui-lr-btn:focus-visible,.emui-lr-item:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:2px}
-.emui-lr-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:340px;max-width:calc(100vw - 32px);background:#fff;border:1px solid rgba(21,21,21,.1);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.12);padding:6px;box-sizing:border-box}
-.emui-lr-item{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:44px;padding:11px 12px;border:0;border-radius:10px;background:transparent;text-align:left;font:inherit;color:#18181b;cursor:pointer;box-sizing:border-box}
-.emui-lr-item:hover{background:rgba(21,21,21,.04)}
+.emui-lr{display:flex;align-items:stretch;margin:0 0 20px;border-radius:14px;background:var(--mg-surf,#fff);border:var(--mg-hair,1px solid rgba(24,24,27,.10));box-shadow:var(--mg-raised,none);position:relative}
+.emui-lr-cell{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:14px 22px;min-width:0;border-right:1px solid rgba(24,24,27,.08)}
+.emui-lr-grow{flex:1;border-right:0}
+.emui-lr-k{font-size:12.5px;font-weight:500;color:#a1a1aa;white-space:nowrap}
+.emui-lr-v{display:flex;align-items:center;gap:9px;min-width:0;font-size:15px;font-weight:600;color:#18181b;white-space:nowrap}
+.emui-lr-name{overflow:hidden;text-overflow:ellipsis}
+.emui-lr-av{width:26px;height:26px;border-radius:50%;flex:none;object-fit:cover;border:1px solid rgba(24,24,27,.08);background:#fff}
+.emui-lr-av.emui-lr-sq{border-radius:7px}
+.emui-lr-mono{display:inline-flex;align-items:center;justify-content:center;background:var(--mg-well,rgba(21,21,21,.05));color:#52525b;font-size:12px;font-weight:600}
+.emui-lr-state{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:400;color:#71717a}
+.emui-lr-dot{width:8px;height:8px;border-radius:50%;background:#22a447;box-shadow:0 0 0 3px rgba(34,164,71,.14)}
+.emui-lr-dot.is-paused{background:#a1a1aa;box-shadow:0 0 0 3px rgba(161,161,170,.18)}
+.emui-lr-can{font-weight:500;font-size:14.5px;white-space:normal;flex-wrap:wrap;gap:2px 8px}
+.emui-lr-note{font-weight:400;font-size:13.5px;color:#71717a}
+.emui-lr-note::before{content:"·";margin-right:8px;color:#d4d4d8}
+.emui-lr-menuwrap{position:relative;flex:none;display:flex;align-items:center;padding:0 14px 0 4px}
+.emui-lr-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 18px;border-radius:10px;font:inherit;font-size:14px;font-weight:500;color:#151515;cursor:pointer}
+.emui-lr-btn svg{color:#71717a;transition:transform .15s ease}
+.emui-lr-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.emui-lr-btn:focus-visible,.emui-lr-item:focus-visible{outline:2px solid var(--brand-color,#18181b);outline-offset:2px}
+.emui-lr-menu{position:absolute;right:14px;top:calc(100% + 4px);z-index:30;width:340px;max-width:calc(100vw - 32px);background:#fff;border:1px solid rgba(24,24,27,.10);border-radius:14px;box-shadow:0 1px 2px rgba(24,24,27,.06),0 16px 36px -12px rgba(24,24,27,.24);padding:6px;box-sizing:border-box}
+.emui-lr-item{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 10px;border:0;border-radius:10px;background:transparent;text-align:left;font:inherit;color:#18181b;cursor:pointer;box-sizing:border-box}
+.emui-lr-item:hover{background:rgba(24,24,27,.04)}
+.emui-lr-item.has-rule{margin-top:6px;position:relative}
+.emui-lr-item.has-rule::before{content:"";position:absolute;left:10px;right:10px;top:-4px;height:1px;background:rgba(24,24,27,.08)}
+.emui-lr-ico{width:36px;height:36px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fafafa,#ececee);color:#52525b;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(24,24,27,.08)}
 .emui-lr-item.is-danger{color:#b42318}
-.emui-lr-item.has-rule{border-top:1px solid rgba(21,21,21,.08);border-radius:0 0 10px 10px;margin-top:2px}
-.emui-lr-ico{display:flex;margin-top:1px;flex:none}
+.emui-lr-item.is-danger .emui-lr-ico{background:#fdecea;color:#b42318;box-shadow:none}
+.emui-lr-item.is-danger:hover{background:rgba(180,35,24,.05)}
 .emui-lr-il{display:block;font-size:14.5px;font-weight:600}
-.emui-lr-ih{display:block;margin-top:2px;font-size:13px;color:rgba(21,21,21,.55)}
+.emui-lr-ih{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:#71717a}
+.emui-lr-item.is-danger .emui-lr-ih{color:rgba(180,35,24,.7)}
 .emui-lr-notes{display:flex;flex-direction:column;gap:10px}
+@media (max-width:899px){
+  .emui-lr{flex-wrap:wrap}
+  .emui-lr-cell[data-cell="owner"],.emui-lr-cell[data-cell="listed"]{flex:1 1 50%;border-bottom:1px solid rgba(24,24,27,.08)}
+  .emui-lr-cell[data-cell="listed"]{border-right:0}
+  .emui-lr-grow{flex:1 1 0}
+}
 @media (max-width:639px){
-  .emui-lr{flex-wrap:wrap;align-items:flex-start}
-  .emui-lr-text{flex-basis:calc(100% - 64px)}
-  .emui-lr-menuwrap{flex-basis:100%}
+  .emui-lr{flex-direction:column}
+  .emui-lr-cell{border-right:0;border-bottom:1px solid rgba(24,24,27,.08);padding:12px 16px}
+  .emui-lr-cell[data-cell="owner"],.emui-lr-cell[data-cell="listed"]{flex:none}
+  .emui-lr-can{flex-direction:column;align-items:flex-start}
+  .emui-lr-note::before{display:none}
+  .emui-lr-menuwrap{padding:12px 16px 14px}
   .emui-lr-btn{width:100%;justify-content:center}
-  .emui-lr-menu{left:0;right:0;width:auto}
+  .emui-lr-menu{left:16px;right:16px;width:auto}
 }
 `;

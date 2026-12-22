@@ -552,6 +552,9 @@ export function EventManagePage({
   const rowViewer = headerProps?.viewer ?? (viewerUserId ? { viewerUserId, communityTag } : null);
   const listingSide = listingRow ? listingContextOf(event, communityTag, rowViewer)?.side ?? null : null;
 
+  const computedState = headerProps?.state ?? eventManageState(event);
+  const headerState = listingSide && (computedState === "live" || computedState === "paused") ? null : computedState;
+
   const openListings = headerProps?.onOpenListings ?? (allowed.includes("communities") ? () => onViewChange("communities") : undefined);
 
   return (
@@ -597,7 +600,13 @@ export function EventManagePage({
           <EventManageHeader
             {...headerProps}
             meta={headerProps.meta ?? eventHeaderMeta(event)}
-            state={headerProps.state ?? eventManageState(event)}
+            state={headerState}
+            /*
+             * The "Listed on" strip below names the owner and the listing's
+             * state; saying both again in the header was redundant. A state the
+             * strip does not show (draft, cancelled, ended) stays.
+             */
+            {...(listingSide ? { owner: null, relationship: null } : {})}
             accessGrid={accessGrid}
             accessGridOnOverview
             onOpenListings={openListings}
