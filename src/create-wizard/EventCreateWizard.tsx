@@ -375,16 +375,25 @@ function WizardInner({
    * without a question. With a real choice the step stays whatever this says,
    * because hiding it would create the item under a default nobody picked.
    */
-  const ownershipPinned = communityOnly || ownershipMode === "personalOnly";
+  /*
+   * A member (no EVENTS_MANAGE here) has nothing to pick, but in v2 still opens
+   * on "Who is hosting this?" with the one "You" card: it says what hosting
+   * here means (where the money lands, the commission, the review) before they
+   * fill anything in. So the step is pinned to "personal" for them, like
+   * personalOnly, and shown unless the host hides it.
+   */
+  const singlePersonal = ownershipMode === "personalOnly" || !isLeaderHere;
+  const ownershipPinned = communityOnly || singlePersonal;
   const skipOwnershipStep = v2 && ownershipPinned && !!hideSteps?.includes("ownership");
-  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: isLeaderHere && !skipOwnershipStep, ownership: effectiveOwnership, hasDrafts }) as unknown as CreateStepId[];
+  const showOwnershipStep = (v2 || isLeaderHere) && !skipOwnershipStep;
+  const v2Steps = resolveCreateStepsV2({ kind: "event", canChooseOwnership: showOwnershipStep, ownership: effectiveOwnership, hasDrafts }) as unknown as CreateStepId[];
   const activeSteps = v2 ? v2Steps : flowSteps;
   /*
    * Where a fresh wizard starts. Not hardcoded to "ownership": clampStep falls
    * back to the LAST step for an id the flow does not have, so opening on a
    * skipped ownership step would land on the confirmation.
    */
-  const firstStep: CreateStepId = isLeaderHere && !skipOwnershipStep ? "ownership" : "details";
+  const firstStep: CreateStepId = showOwnershipStep ? "ownership" : "details";
   // v2: nothing is picked on the ownership step until the host picks.
   const [ownershipChosen, setOwnershipChosen] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
@@ -526,7 +535,8 @@ function WizardInner({
             // flow really has: clampStep would send a missing id to the LAST
             // step, the confirmation, for an event that does not exist yet.
             const v2Target = v2StepFromStored(stepFromUrlRef.current ?? row.draftStep ?? null);
-            const hasOwnershipStep = leader && !skipOwnershipRef.current;
+            // Every v2 wizard has the step (a member's shows the one "You" card) unless the host hides it.
+            const hasOwnershipStep = !skipOwnershipRef.current;
             setStep((v2Target === "ownership" && !hasOwnershipStep ? "details" : v2Target) as CreateStepId);
           }
           else if (target) setStep(target);
@@ -1285,7 +1295,7 @@ function WizardInner({
     // the create button waits. Free tickets never do. (Option A, 16 Dec 2026: a host can
     // still set the price and save the draft; the create is what waits.)
     const stripeBlocksCreate = createsHere && paidIntent && !stripeOwnerReady && !stripeReadiness.loading;
-    const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && ownershipMode !== "personalOnly";
+    const pickPending = at === "ownership" && !ownershipChosen && !communityOnly && !singlePersonal;
     const hasBack = !!previousStepV2(activeSteps as unknown as CreateStepV2[], step as unknown as CreateStepV2);
     return {
       note: t(stripeBlocksCreate ? "v2NoteNeedStripe" : createsHere ? (effectiveOwnership === "community" ? "v2NoteAccessCommunity" : "v2NoteAccessPersonal") : "v2NoteForm"),
@@ -1453,7 +1463,7 @@ function WizardInner({
                 communityTag={communityTag}
                 connectStripeHref={hrefs.connectCommunityStripe}
                 requiresReview={memberRequireApproval === true || memberFeeModel === "DYNAMIC"}
-                {...(ownershipMode === "personalOnly"
+                {...(singlePersonal
                   ? { singleOption: "personal" as const, perksNote: community.ownershipPerksNote }
                   : communityOnly
                     ? {
