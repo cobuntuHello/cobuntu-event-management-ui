@@ -107,9 +107,10 @@ const actions = () => Array.from(document.querySelectorAll("[role=menuitem]")).m
 describe("the row, community side", () => {
   it("says whose event it is and lists Manage, Pause and Remove", () => {
     renderRow(avi);
-    expect(screen.getByText("Listed on TEJÁ House")).toBeInTheDocument();
-    expect(screen.getByText(/Egemen’s own event/)).toBeInTheDocument();
-    expect(screen.getByText(/only Egemen can cancel or delete/)).toBeInTheDocument();
+    const strip = document.querySelector("[data-emui=listing-row]") as HTMLElement;
+    expect(strip.querySelector("[data-cell=owner]")?.textContent).toContain("Egemen");
+    expect(strip.querySelector("[data-cell=listed]")?.textContent).toMatch(/TEJÁ House.*Live, on sale/);
+    expect(strip.querySelector("[data-cell=can]")?.textContent).toMatch(/TEJÁ House can.*Pause or remove the listing.*cancel and delete are Egemen’s/);
     openMenu();
     expect(actions()).toEqual(["manage", "pause", "remove"]);
     expect(screen.getByText("Remove from TEJÁ House").closest("button")?.className).toMatch(/is-danger/);
@@ -192,7 +193,9 @@ describe("the row, owner side", () => {
       { method: "PATCH", url: /\/l-teja\/status$/, body: {} },
     ]);
     renderRow(egemen);
-    expect(screen.getByText(/TEJÁ House carries your event/)).toBeInTheDocument();
+    const strip = document.querySelector("[data-emui=listing-row]") as HTMLElement;
+    expect(strip.querySelector("[data-cell=owner]")?.textContent).toContain("You");
+    expect(strip.querySelector("[data-cell=can]")?.textContent).toMatch(/You can.*Pause or withdraw this listing/);
     openMenu();
     expect(actions()).toEqual(["manage", "pause", "withdraw"]);
     fireEvent.click(screen.getByText("Withdraw from TEJÁ House"));

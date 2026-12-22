@@ -199,13 +199,17 @@ export const OVERVIEW_MESSAGES_EN = {
       // The "Listed on <community>" row: a member's event opened inside a
       // community that carries it (ListingContextRow).
       listingRow: {
-        title: "Listed on {community}",
         live: "Live, on sale",
         paused: "Paused",
-        communityLive: "{owner}’s own event. {community} manages its listing; only {owner} can cancel or delete the event.",
-        communityPaused: "Off {community}’s calendar for now. Nobody new can book through {community}.",
-        ownerLive: "{community} carries your event. You can pause or withdraw your listing any time.",
-        ownerPaused: "Off {community}’s calendar and off sale. Everyone going keeps their place.",
+        ownerLabel: "Owner",
+        you: "You",
+        listedOnLabel: "Listed on",
+        communityCan: "{community} can",
+        communityCanValue: "Pause or remove the listing",
+        communityCanNote: "cancel and delete are {owner}’s",
+        youCan: "You can",
+        ownerCanValue: "Pause or withdraw this listing",
+        ownerCanNote: "{community} sets its terms",
         menu: "Listing",
         manage: "Manage listing",
         manageHint: "Terms, commission and the listing chat",
