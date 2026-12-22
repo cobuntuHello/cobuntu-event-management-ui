@@ -295,7 +295,8 @@ export function PricingView({
     setSignupSaving(true);
     setSignupError(null);
     try {
-      await signupApi({ client, communityTag, eventId }).update(next);
+      // The event's ID, never `eventId`: the page is often opened by its slug.
+      await signupApi({ client, communityTag, eventId: event?.id ?? eventId }).update(next);
       setSignupOpen(false);
       showToast(signup?.opensLater && !next.opensLater ? ts("opened") : ts("saved"));
       onUpdate();
