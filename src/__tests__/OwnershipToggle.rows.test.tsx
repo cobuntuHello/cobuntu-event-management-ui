@@ -84,4 +84,30 @@ describe("OwnershipToggle playful rows", () => {
     renderToggle({ singleOption: "community" });
     expect(screen.queryByText("Stripe fee")).toBeNull();
   });
+
+  it("shows the viewer's tier packages as one range on the personal card", () => {
+    renderToggle({
+      tierPackages: [
+        { id: "p1", name: "Basic hosting", rate: 10 },
+        { id: "p2", name: "Premium hosting", rate: 18 },
+      ],
+    });
+    expect(screen.getByText("Orbis commission")).toBeInTheDocument();
+    expect(screen.getByText("10-18%")).toBeInTheDocument();
+    // Names stay in the package picker, not on the card.
+    expect(screen.queryByText("Basic hosting")).toBeNull();
+    // The community card keeps its own Commission row.
+    expect(screen.getByText("None")).toBeInTheDocument();
+  });
+
+  it("shows a single package as just its rate, as a percentage", () => {
+    renderToggle({ tierPackages: [{ id: "p1", name: "Standard", rate: 7.5 }] });
+    expect(screen.getByText("7.5%")).toBeInTheDocument();
+  });
+
+  it("keeps the generic line when the tier has no packages, or the prop is absent", () => {
+    renderToggle({ tierPackages: [] });
+    expect(screen.getByText("Community's rate")).toBeInTheDocument();
+    expect(screen.queryByText("Orbis commission")).toBeNull();
+  });
 });

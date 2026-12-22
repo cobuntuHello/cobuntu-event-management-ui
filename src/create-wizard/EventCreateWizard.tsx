@@ -304,6 +304,10 @@ function WizardInner({
    * community agrees terms per request, and the step says so.
    */
   const [packages, setPackages] = useState<EventFeePackage[]>([]);
+  // What the viewer's tier is offered, read for the ownership card. Separate from
+  // `packages` above: that one loads only once "personal" is chosen, but the card
+  // has to show the commission BEFORE the leader picks it.
+  const [cardPackages, setCardPackages] = useState<EventFeePackage[]>([]);
   const [packageId, setPackageId] = useState<string | null>(null);
 
   const [dismissedResume, setDismissedResume] = useState(false);
@@ -675,6 +679,18 @@ function WizardInner({
 
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Leaders only: they are the ones shown the two-card pick. A failed read
+    // leaves the card on its generic "Community's rate".
+    if (!isLeaderHere) return;
+    let cancelled = false;
+    transport.myPackages()
+      .then((list) => { if (!cancelled) setCardPackages(Array.isArray(list) ? list : []); })
+      .catch(() => { if (!cancelled) setCardPackages([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [communityTag, isLeaderHere]);
 
   useEffect(() => {
     /*
@@ -1433,6 +1449,7 @@ function WizardInner({
                 viewer={viewer}
                 disabled={creating}
                 platformFeeRate={platformFeeRate}
+                tierPackages={cardPackages}
                 communityTag={communityTag}
                 connectStripeHref={hrefs.connectCommunityStripe}
                 requiresReview={memberRequireApproval === true || memberFeeModel === "DYNAMIC"}

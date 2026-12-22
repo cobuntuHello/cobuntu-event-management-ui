@@ -154,6 +154,7 @@ export const EVENT_WIZARD_MESSAGES_EN = {
       "valYourStripe": "Your Stripe",
       "valNoCommission": "None",
       "valCommunityRate": "Community's rate",
+      "rowCommissionPackages": "{community} commission",
       "statusLive": "Goes live straight away",
       "statusReview": "Leaders review it first",
       "connectStripe": "Connect Stripe",
