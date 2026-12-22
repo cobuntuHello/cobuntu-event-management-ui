@@ -104,7 +104,7 @@ export function OpenSignupWindow({
             <span className="mb-1.5 block text-[13px] font-medium text-zinc-700">{t("dateLabel")}</span>
             <input type="datetime-local" value={at} min={toLocalInput(new Date().toISOString())}
               onChange={(e) => setAt(e.target.value)} data-testid="open-signup-at"
-              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-black/[.4]" />
+              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-zinc-400" />
             {at && badDate && <span className="mt-1.5 block text-[13px] text-[#b42318]">{t("datePast")}</span>}
           </label>
         )}
@@ -131,8 +131,8 @@ export function OpenSignupWindow({
               <p className="text-[13px] text-zinc-500">{t("previewFailed")}</p>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-black/[.08] bg-[#fff]">
-                <p className="truncate border-b border-black/[.06] px-4 py-2.5 text-[13.5px] font-semibold text-zinc-900">{preview.subject}</p>
-                <iframe title={preview.subject} srcDoc={preview.html} sandbox="" className="block h-[320px] w-full border-0" />
+                <p className="truncate border-b border-black/[.07] px-4 py-2.5 text-[13.5px] font-semibold text-zinc-900">{preview.subject}</p>
+                <iframe title={preview.subject} srcDoc={preview.html} sandbox="" className="block w-full border-0" style={{ height: 320 }} />
               </div>
             )}
             <p className="mx-0.5 mt-2 text-xs leading-relaxed text-zinc-500">{t("previewEdit")}</p>

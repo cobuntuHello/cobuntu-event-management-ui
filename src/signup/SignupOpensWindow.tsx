@@ -112,7 +112,7 @@ export function SignupOpensWindow({
               value={when}
               min={toLocalInput(new Date().toISOString())}
               onChange={(e) => setWhen(e.target.value)}
-              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-black/[.4]"
+              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-zinc-400"
             />
             {datePast && <span className="mt-1.5 block text-[13px] text-[#b42318]" data-testid="signup-opens-past">{t("datePast")}</span>}
           </label>
