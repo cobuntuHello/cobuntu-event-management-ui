@@ -226,8 +226,8 @@ export function ListingContextRow({ event, communityTag, viewer, onUpdate, showT
           <span className="emui-lr-k">{t("ownerLabel")}</span>
           <span className="emui-lr-v">
             {ctx.ownerImage
-              ? <img className={`emui-lr-av${ctx.ownerIsCommunity ? " is-sq" : ""}`} src={ctx.ownerImage} alt="" />
-              : <span className={`emui-lr-av emui-lr-mono${ctx.ownerIsCommunity ? " is-sq" : ""}`} aria-hidden="true">{initial(ctx.ownerName)}</span>}
+              ? <img className={`emui-lr-av${ctx.ownerIsCommunity ? " emui-lr-sq" : ""}`} src={ctx.ownerImage} alt="" />
+              : <span className={`emui-lr-av emui-lr-mono${ctx.ownerIsCommunity ? " emui-lr-sq" : ""}`} aria-hidden="true">{initial(ctx.ownerName)}</span>}
             <span className="emui-lr-name">{ctx.side === "owner" && !ctx.ownerIsCommunity ? t("you") : ctx.ownerName}</span>
           </span>
         </div>
@@ -235,8 +235,8 @@ export function ListingContextRow({ event, communityTag, viewer, onUpdate, showT
           <span className="emui-lr-k">{t("listedOnLabel")}</span>
           <span className="emui-lr-v">
             {ctx.communityIcon
-              ? <img className="emui-lr-av is-sq" src={ctx.communityIcon} alt="" />
-              : <span className="emui-lr-av emui-lr-mono is-sq" aria-hidden="true">{initial(ctx.communityName)}</span>}
+              ? <img className="emui-lr-av emui-lr-sq" src={ctx.communityIcon} alt="" />
+              : <span className="emui-lr-av emui-lr-mono emui-lr-sq" aria-hidden="true">{initial(ctx.communityName)}</span>}
             <span className="emui-lr-name">{ctx.communityName}</span>
             <span className="emui-lr-state"><span className={`emui-lr-dot${ctx.paused ? " is-paused" : ""}`} aria-hidden="true" />{ctx.paused ? t("paused") : t("live")}</span>
           </span>
@@ -341,7 +341,7 @@ export const LISTING_ROW_CSS = `
 .emui-lr-v{display:flex;align-items:center;gap:9px;min-width:0;font-size:15px;font-weight:600;color:#18181b;white-space:nowrap}
 .emui-lr-name{overflow:hidden;text-overflow:ellipsis}
 .emui-lr-av{width:26px;height:26px;border-radius:50%;flex:none;object-fit:cover;border:1px solid rgba(24,24,27,.08);background:#fff}
-.emui-lr-av.is-sq{border-radius:7px}
+.emui-lr-av.emui-lr-sq{border-radius:7px}
 .emui-lr-mono{display:inline-flex;align-items:center;justify-content:center;background:var(--mg-well,rgba(21,21,21,.05));color:#52525b;font-size:12px;font-weight:600}
 .emui-lr-state{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:400;color:#71717a}
 .emui-lr-dot{width:8px;height:8px;border-radius:50%;background:#22a447;box-shadow:0 0 0 3px rgba(34,164,71,.14)}

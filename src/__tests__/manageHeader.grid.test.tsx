@@ -231,6 +231,9 @@ describe("the page wiring", () => {
     expect(page).toMatch(/active === "overview" && \(accessGrid \|\| !reviewerMode\) \? \([\s\S]*?<ManageAccessGrid \{\.\.\.accessGrid\} onOpenListings=\{openListings\} \/>[\s\S]*?<OverviewCheckIn[\s\S]*?\{content\}/);
   });
   it("fills the chip over the title from the event", () => {
-    expect(page).toContain("state={headerProps.state ?? eventManageState(event)}");
+    // The state comes from the event unless the app passes one; the "Listed on"
+    // strip takes over live/paused when it shows (headerState).
+    expect(page).toContain("headerProps?.state ?? eventManageState(event)");
+    expect(page).toContain("state={headerState}");
   });
 });
