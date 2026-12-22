@@ -104,6 +104,14 @@ interface Props {
   onEventAddons: () => void;
   /** Tickets sold (one sale per ticket), for the hint on a Delete that sales block. */
   salesCount?: number;
+  /**
+   * Show the two that take the event down (Cancel event / Reopen, Delete).
+   * Default true. False for a community leader on a member's event listed on
+   * their community: those are the member's alone, so they are HIDDEN rather
+   * than greyed, and the leader's own actions sit in the "Listed on" row above
+   * (ListingContextRow).
+   */
+  ownerActions?: boolean;
 }
 
 /**
@@ -126,6 +134,7 @@ export function OverviewActionCards({
   // are unread while their tiles are hidden (T-503).
   groupChatExists, onGroupChat,
   salesCount,
+  ownerActions = true,
 }: Props) {
   const t = useEventT("eventsUi.manageUi.quickActions");
   const rail = useRailScroll();
@@ -169,7 +178,7 @@ export function OverviewActionCards({
     //   { key: "privateHire", label: t("privateHire"), tone: "privateHire", disabled: readOnly || !rc.publish, onClick: onPrivateHire },
     //   { key: "addons", label: t("addons"), tone: "addons", disabled: readOnly || !rc.publish, onClick: onEventAddons },
   ];
-  const takeDown: Card[] = [
+  const takeDown: Card[] = !ownerActions ? [] : [
     {
       key: isCancelled ? "reopen" : "cancel",
       label: isCancelled ? t("reopen") : t("cancelEvent"),
@@ -217,9 +226,11 @@ export function OverviewActionCards({
           <div className="emui-qa-g emui-qa-g1" role="group" aria-label={t("groupEveryday")}>
             {everyday.map(tile)}
           </div>
-          <div className="emui-qa-g emui-qa-g2" role="group" aria-label={t("groupTakeDown")}>
-            {takeDown.map(tile)}
-          </div>
+          {takeDown.length > 0 && (
+            <div className="emui-qa-g emui-qa-g2" role="group" aria-label={t("groupTakeDown")}>
+              {takeDown.map(tile)}
+            </div>
+          )}
         </nav>
         {rail.canPrev && (
           <button type="button" className="emui-qa-arrow emui-qa-prev" aria-label={t("scrollPrev")} onClick={() => rail.page(-1)}>

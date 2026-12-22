@@ -73,9 +73,15 @@ interface Props {
    * drawn, so a viewer who may not read the chat never waits on it.
    */
   groupChat?: boolean;
+  /**
+   * Cancel event / Reopen and Delete. Default true. EventManagePage passes
+   * false for a community leader on a member's event listed on their
+   * community: the "Listed on" row carries that leader's actions instead.
+   */
+  ownerActions?: boolean;
 }
 
-export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr, groupChat: chatOn = true }: Props) {
+export function EventActionsBar({ event, communityTag, isPublished, onUpdate, onDelete, showToast, renderShareQr, groupChat: chatOn = true, ownerActions = true }: Props) {
   const client = useEventManageClient();
   const router = useRouter();
   const canEdit = useCanEdit();
@@ -180,6 +186,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         isEventLive={!!status.isLive}
         hasPaidAttendees={paidSales}
         salesCount={salesCount}
+        ownerActions={ownerActions}
         onShare={() => setModal("share")}
         onEdit={() => setDrawerOpen(true)}
         onDuplicate={() => setModal("duplicate")}
