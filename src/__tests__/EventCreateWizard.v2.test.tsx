@@ -90,6 +90,15 @@ function press(label: string) {
   fireEvent.click(b);
 }
 const page = () => h.props[h.props.length - 1]?.page;
+/*
+ * A member's wizard opens on "Who is hosting this?" with the one "You" card,
+ * already chosen (nothing to pick), so Next goes straight on to the details.
+ */
+async function pastHosting() {
+  await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+  expect(button("Next")?.hasAttribute("disabled")).toBe(false);
+  press("Next");
+}
 
 beforeEach(() => {
   h.fake = fake();
@@ -98,8 +107,32 @@ beforeEach(() => {
 });
 
 describe("EventCreateWizard v2: a member's own event", () => {
+  it("opens on Who is hosting this? with only the You card, already chosen", async () => {
+    renderWizard();
+    await waitFor(() => expect(screen.getAllByText("Who is hosting this?").length).toBeGreaterThan(0));
+    // One card and nothing to pick: no community card, and the You card is not a radio.
+    const ownerRadios = screen.queryAllByRole("radio").filter((r) => /Cobuntu|^You/.test(r.textContent ?? ""));
+    expect(ownerRadios).toHaveLength(0);
+    expect(screen.getByText("You")).toBeTruthy();
+    expect(button("Next")?.hasAttribute("disabled")).toBe(false);
+    // Next goes on to the details, and the next Next to the tickets.
+    press("Next");
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+  });
+
+  it("a host that hides the step opens a member's wizard on the details", async () => {
+    renderWizard({ hideSteps: ["ownership"] });
+    await waitFor(() => expect(page()).toBe("details"));
+    expect(screen.queryAllByText("Who is hosting this?")).toHaveLength(0);
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+  });
+
   it("walks details, tickets, and creates on tickets with no listing", async () => {
     const { tr, onDone } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -118,6 +151,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
     const form = { fields: [{ id: "diet", type: "SHORT_TEXT", label: "Dietary needs" }], stepLabels: [""] };
     h.fake = fake({ sharedForm: form });
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -129,6 +163,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
   it("sends no event form when it asks nothing", async () => {
     h.fake = fake({ sharedForm: { fields: [] } });
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -141,6 +176,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
     const signup = { opensLater: true, opensAt: "2027-01-23T18:00:00.000Z", interestList: true };
     h.fake = fake({ signup });
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -152,6 +188,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
   it("tickets soon: \"Now\" sends nothing, the server default", async () => {
     h.fake = fake({ signup: { opensLater: false, opensAt: null, interestList: true } });
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -162,6 +199,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
 
   it("lists afterwards under a package the host picked; nothing is preselected", async () => {
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -180,6 +218,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
   it("does not preselect even a single package", async () => {
     const tr = transport({ myPackages: vi.fn(async () => [{ id: "self", name: "Self-run", description: null, rate: 8 }]) });
     renderWizard({ transport: tr });
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -192,6 +231,7 @@ describe("EventCreateWizard v2: a member's own event", () => {
 
   it("Not now leaves the flow and only then reports it done", async () => {
     const { navigate, onDone } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -354,6 +394,7 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     const saveItemMemberPricing = vi.fn(async () => ({}));
     const onItemPricesNotSaved = vi.fn();
     const { tr } = renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await pastHosting();
     await createOwn();
     expect(saveItemMemberPricing).not.toHaveBeenCalled();
     press("Continue");
@@ -373,6 +414,7 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     const saveItemMemberPricing = vi.fn(async () => ({}));
     const onItemPricesNotSaved = vi.fn();
     const { navigate, onDone } = renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await pastHosting();
     await createOwn();
     press("Not now");
     expect(await screen.findByText(NOT_LISTED)).toBeTruthy();
@@ -393,6 +435,7 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     h.fake = fake({ itemMemberPricing: ROWS });
     const saveItemMemberPricing = vi.fn(async () => ({}));
     renderWizard({ transport: transport({ saveItemMemberPricing }) });
+    await pastHosting();
     await createOwn();
     press("Not now");
     await screen.findByText(NOT_LISTED);
@@ -410,6 +453,7 @@ describe("EventCreateWizard v2: the event's member prices", () => {
     const saveItemMemberPricing = vi.fn(async () => { throw new Error("nope"); });
     const onItemPricesNotSaved = vi.fn();
     renderWizard({ transport: transport({ saveItemMemberPricing }), onItemPricesNotSaved });
+    await pastHosting();
     await createOwn();
     press("Continue");
     await waitFor(() => expect(screen.getAllByText("Choose").length).toBe(2));
@@ -457,6 +501,7 @@ describe("EventCreateWizard v2: an amount off larger than a ticket's price", () 
   it("Create event on the tickets step stays and shows the error", async () => {
     h.fake = fake({ memberPricingError: ERR });
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -468,6 +513,7 @@ describe("EventCreateWizard v2: an amount off larger than a ticket's price", () 
 
   it("with no error the tickets step creates the event", async () => {
     const { tr } = renderWizard();
+    await pastHosting();
     await waitFor(() => expect(page()).toBe("details"));
     press("Next");
     await waitFor(() => expect(page()).toBe("tickets"));
@@ -584,6 +630,7 @@ describe("EventCreateWizard v2: Stripe not connected", () => {
 
   it("a personal event: Create event is disabled with a paid ticket, and the footer says why", async () => {
     renderWizard({ transport: notConnected() });
+    await pastHosting();
     await toTickets();
     await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(true));
     expect(screen.getByText(NOTE)).toBeTruthy();
@@ -593,6 +640,7 @@ describe("EventCreateWizard v2: Stripe not connected", () => {
     h.fake = fake({ tiers: [{ name: "Dinner", price: "0", capacity: null, currency: "EUR" }] });
     const tr = notConnected();
     renderWizard({ transport: tr });
+    await pastHosting();
     await toTickets();
     await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(false));
     expect(screen.queryByText(NOTE)).toBeNull();
@@ -603,12 +651,14 @@ describe("EventCreateWizard v2: Stripe not connected", () => {
   it("donations count as paid: Create event waits with donations on and Stripe missing", async () => {
     h.fake = fake({ tiers: [{ name: "Dinner", price: "0", capacity: null, currency: "EUR" }], donation: { enabled: true, mode: "fixed", amounts: ["5"], minAmount: "", label: "", currency: "EUR" } });
     renderWizard({ transport: notConnected() });
+    await pastHosting();
     await toTickets();
     await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(true));
   });
 
   it("is enabled once Stripe is connected", async () => {
     renderWizard();
+    await pastHosting();
     await toTickets();
     await waitFor(() => expect(button("Create event")?.hasAttribute("disabled")).toBe(false));
     expect(screen.queryByText(NOTE)).toBeNull();
