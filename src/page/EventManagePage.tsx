@@ -26,6 +26,7 @@ import { CheckInCard } from "../checkIn/CheckInCard";
 import { DoorMode } from "../checkIn/DoorMode";
 import { getEventT } from "../create-wizard/i18n";
 import type { RenderShareQr } from "../components/ShareModal";
+import { ListingContextRow, listingContextOf } from "./sections/ListingContextRow";
 
 /**
  * THE event manage page. One implementation, both apps.
@@ -216,6 +217,16 @@ export interface EventManagePageProps {
   groupChat?: boolean;
 
   /**
+   * The "Listed on <community>" row above the quick actions (ListingContextRow),
+   * on a member's event opened inside a community that carries it. Default
+   * true. Pass false where the page is NOT inside a community: the platform
+   * host (app.cobuntu.com), whose backing community is a placeholder, so the
+   * row would name a community the viewer is not in. The row also needs
+   * `headerProps.viewer` to recognise this community's leaders.
+   */
+  listingRow?: boolean;
+
+  /**
    * The raised look (T-533): the page root's depth class and its stylesheet.
    * Default true. False renders the page flat, for a host app that draws its
    * own surfaces (tejahouse.com styles the cards through the data-emui hooks).
@@ -316,6 +327,7 @@ export function EventManagePage({
   dateAndPlaceHeld,
   publishedNote = true,
   groupChat = true,
+  listingRow = true,
   raised = true,
 }: EventManagePageProps) {
   // Touch the config early so a host app that forgot the provider fails here,
@@ -527,6 +539,15 @@ export function EventManagePage({
             ended: hasEnded,
           }))
     : null;
+  /*
+   * The "Listed on" row's side. A community leader on a member's event gets
+   * the listing's actions there, and Cancel event and Delete leave the quick
+   * actions: they are the member's alone, and greyed tiles with no reason were
+   * what confused leaders.
+   */
+  const rowViewer = headerProps?.viewer ?? (viewerUserId ? { viewerUserId, communityTag } : null);
+  const listingSide = listingRow ? listingContextOf(event, communityTag, rowViewer)?.side ?? null : null;
+
   const openListings = headerProps?.onOpenListings ?? (allowed.includes("communities") ? () => onViewChange("communities") : undefined);
 
   return (
@@ -588,6 +609,16 @@ export function EventManagePage({
         {!effectiveCanEdit && !(headerProps && !header) && (
           <ReadOnlyNotice event={event} communityTag={communityTag} isPast={hasEnded} isModerator={!!forceModerator} />
         )}
+        {listingRow && (
+          <ListingContextRow
+            event={event}
+            communityTag={communityTag}
+            viewer={rowViewer}
+            onUpdate={() => { void onUpdate(); }}
+            showToast={showToast}
+            onListingClosed={headerProps?.onBack}
+          />
+        )}
         {/* Above the tabs: every action is one tap away on every tab. */}
         <EventActionsBar
           event={event}
@@ -598,6 +629,7 @@ export function EventManagePage({
           showToast={showToast}
           renderShareQr={renderShareQr}
           groupChat={groupChat}
+          ownerActions={listingSide !== "community"}
         />
         <SectionsNav communityTag={communityTag} activeView={navActive} onViewChange={(v) => onViewChange(v)} visibleViews={allowed} lockedViews={lockedViews} extraViews={extraViews} />
         <ViewTransition viewKey={navActive}>
