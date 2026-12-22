@@ -84,6 +84,24 @@ type RowAction =
   | { kind: "withdraw"; listingId: string; communityName: string }
   | null;
 
+/**
+ * The word a close is sent with, which the backend's listing machine checks
+ * against WHO is closing: CANCELLED is the seller's own withdrawal (the
+ * event's side), REVOKED is a community leader dropping someone else's
+ * listing. Remove sent CANCELLED for everyone, so a carrying leader's Remove
+ * was refused ("Only the seller can withdraw their own listing").
+ *
+ * The seller side is whoever may edit the event (owner, co-host, a leader of
+ * the owning community). A carrying leader opens it read-only
+ * (`viewerCanEdit === false`), so their Remove is a revocation. A pending
+ * request's Withdraw is always the seller's. An older payload without the
+ * flag keeps the old behaviour.
+ */
+export function closingStatus(event: any, kind: "remove" | "withdraw"): "CANCELLED" | "REVOKED" {
+  if (kind === "withdraw") return "CANCELLED";
+  return event?.viewerCanEdit === false ? "REVOKED" : "CANCELLED";
+}
+
 export function EventListingsSection({
   event,
   availableCommunities,
@@ -150,7 +168,7 @@ export function EventListingsSection({
     setRowSaving(action.listingId);
     try {
       const res = await client.fetch("listing.setStatus", { communityTag, listingId: action.listingId }, {
-        method: "PATCH", headers: jsonHeaders(), body: JSON.stringify({ status: "CANCELLED" }),
+        method: "PATCH", headers: jsonHeaders(), body: JSON.stringify({ status: closingStatus(event, action.kind) }),
       });
       if (res.ok) {
         showToast(action.kind === "withdraw" ? tx("toastWithdrawn") : tx("toastRemoved"));
