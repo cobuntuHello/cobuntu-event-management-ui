@@ -15,13 +15,17 @@ import { CommunitiesView, type CommunitiesListHere } from "./views/CommunitiesVi
 import { UpdatesView } from "./views/UpdatesView";
 import { EventActivityTab } from "../components/activity/EventActivityTab";
 import { IntegrationsTab } from "../integrations/IntegrationsTab";
-import { getEventManagementConfig } from "../config";
+import { getEventManagementConfig, useEventManageClient } from "../config";
 import { PartnerSharedRoutes } from "../client/PartnerSharedRoutes";
 import { EventManageHeader, type EventManageHeaderProps } from "./EventManageHeader";
 import { ManageAccessGrid, MANAGE_DEPTH_CLASS, MANAGE_DEPTH_CSS } from "@cobuntu/management-ui-shared";
 import { eventManageAccess, eventManageState } from "./manageAccess";
 import { eventHeaderMeta } from "./headerMeta";
-import { ManageAccessProvider, useCanCheckIn } from "../lib/manageAccess";
+import { ManageAccessProvider, useCan, useCanCheckIn } from "../lib/manageAccess";
+import { SignupCard } from "../signup/SignupCard";
+import { OpenSignupWindow } from "../signup/OpenSignupWindow";
+import { InterestListWindow } from "../signup/InterestListWindow";
+import { signupApi } from "../signup/api";
 import { CheckInCard } from "../checkIn/CheckInCard";
 import { DoorMode } from "../checkIn/DoorMode";
 import { getEventT } from "../create-wizard/i18n";
@@ -636,6 +640,10 @@ export function EventManagePage({
           {activeExtra ? activeExtra.content : active === "overview" && (accessGrid || !reviewerMode) ? (
             <div className="flex flex-col gap-5">
               {accessGrid && <ManageAccessGrid {...accessGrid} onOpenListings={openListings} />}
+              {/* Tickets soon: while nothing is on sale yet (board TsManageOverview). */}
+              {!reviewerMode && (
+                <OverviewSignup event={event} communityTag={communityTag} showToast={showToast} onChanged={() => { void onUpdate(); }} />
+              )}
               {/* T-516: between "You / You can / Listed on" and the numbers. */}
               {!reviewerMode && (
                 <OverviewCheckIn
@@ -874,6 +882,33 @@ export function ReviewerLockedCard({ view, onBack }: { view: ViewKey; onBack?: (
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * The Overview's "Sign-up opens later" card and its two windows, inside the
+ * access provider: Open sign-up needs `pricing`, the list `guests`. Not on a
+ * partner site (no sign-up routes there yet).
+ */
+function OverviewSignup({ event, communityTag, showToast, onChanged }: {
+  event: any; communityTag: string; showToast: (msg: string) => void; onChanged: () => void;
+}) {
+  const client = useEventManageClient();
+  const canOpen = useCan("pricing");
+  const canSeeList = useCan("guests");
+  const [win, setWin] = React.useState<null | "open" | "list">(null);
+  const api = React.useMemo(() => signupApi({ client, communityTag, eventId: event?.id }), [client, communityTag, event?.id]);
+  if (!event?.signup?.opensLater || !client.supports("signup.open") || (!canOpen && !canSeeList)) return null;
+  return (
+    <>
+      <SignupCard event={event} canOpen={canOpen} canSeeList={canSeeList} onOpen={() => setWin("open")} onSeeList={() => setWin("list")} />
+      {win === "open" && (
+        <OpenSignupWindow api={api} signup={event.signup} timezone={event.timezone}
+          onDone={(msg) => { setWin(null); showToast(msg); onChanged(); }}
+          onClose={() => setWin(null)} />
+      )}
+      {win === "list" && <InterestListWindow api={api} timezone={event.timezone} onClose={() => setWin(null)} />}
+    </>
   );
 }
 

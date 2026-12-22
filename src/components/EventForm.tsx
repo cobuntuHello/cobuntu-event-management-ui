@@ -39,6 +39,9 @@ import { DonationsField } from "./PriceEditModal/DonationsField";
 import { StripeOwnerBanner, StripeOwnerPair, StripeOwnerProvider, type StripeOwnerValue } from "../ui/stripe-owner";
 import { V2Section } from "../ui/v2-section";
 import { EventCapacityWindow } from "./EventCapacityWindow";
+import { SignupOpensWindow } from "../signup/SignupOpensWindow";
+import { formatOpensAt, SIGNUP_DEFAULT } from "../signup/format";
+import type { SignupDraft } from "../signup/api";
 import { EventCurrencyWindow, currencyDisplayName, currencySymbolOf } from "./EventCurrencyWindow";
 import { EventLocationWindow } from "./EventLocationWindow";
 import {
@@ -305,6 +308,12 @@ export interface EventFormData {
    * tickets step (v2, T-440). "" = none. Edited inside the ticket editor.
    */
   eventCapacity?: string;
+  /**
+   * Tickets soon: when sign-up opens, from the "Sign-up opens" row on the v2
+   * tickets step. Absent = opens with the event (today's behaviour). The
+   * create sends it as `signup`; the manage page saves it on its own tile.
+   */
+  signup?: SignupDraft;
   /**
    * The event's own sign-up form (T-421), set on the v2 tickets step: asked by
    * every ticket that has none of its own, tickets added later too. null = no
@@ -846,6 +855,10 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   const [valueLines, setValueLines] = useState<ValueLine[]>(initialData?.valueLines ?? []);
   const [isValueLinesOpen, setIsValueLinesOpen] = useState(false);
   const [isCapacityOpen, setIsCapacityOpen] = useState(false);
+  // Tickets soon: the "Sign-up opens" row and its window.
+  const [signup, setSignup] = useState<SignupDraft>(initialData?.signup ?? SIGNUP_DEFAULT);
+  const [isSignupOpen, setIsSignupOpen] = useState(false);
+  const ts = useEventT("eventsUi.manageUi.signupOpens");
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [showTierModal, setShowTierModal] = useState(false);
   // Which tier the modal opens on. The tier LIST lives inline in this form now,
@@ -1233,6 +1246,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, tiers: submittableTiers, tags,
       // v2's slices only; everywhere else the endpoints own them (T-422, T-421).
       ...(v2Slices || eventWide || ticketsShown.current ? { eventCapacity, sharedForm } : {}),
+      // Tickets soon: only the v2 step has the row; elsewhere it is never sent.
+      ...(v2Slices ? { signup } : {}),
       // Only when set: an untouched create must not send an empty list.
       ...(valueLines.length > 0 ? { valueLines } : {}),
       categoryId, subCategoryId,
@@ -1249,7 +1264,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
-      categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm]); // eslint-disable-line react-hooks/exhaustive-deps
+      categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm, signup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * ── Preset gate + derived highlight ───────────────────────────────────
@@ -1718,7 +1733,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {/* No account to be paid into yet: say whose it is, with the pair of icons. */}
             {stripeBannerOwner && <StripeOwnerBanner owner={stripeBannerOwner} />}
 
-            <V2Section first title={tf("sectionTickets")} sub={tf("sectionTicketsSub")} rowTestId="v2-ticket-row">
+            <V2Section first title={tf("sectionTickets")} sub={signup.opensLater ? ts("ticketsOptional") : tf("sectionTicketsSub")} rowTestId="v2-ticket-row">
               {visibleTiers.map((t) => {
                 const published = t.publishedAt !== null && t.publishedAt !== undefined;
                 const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
@@ -1799,6 +1814,19 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             </V2Section>
 
             <V2Section title={tf("sectionRegistration")} sub={tf("sectionRegistrationSub")}>
+              {/* Tickets soon (board TsWizard): one row, like Event capacity.
+                  "Later" publishes the event with nothing on sale yet. */}
+              <V2Row
+                icon={<CalendarClock size={19} strokeWidth={1.9} />}
+                tint="capacity"
+                title={ts("title")}
+                sub={!signup.opensLater ? ts("rowSubNow")
+                  : signup.opensAt ? ts("rowSubDate", { date: formatOpensAt(signup.opensAt, timezone) })
+                  : signup.interestList ? ts("rowSubLater") : ts("rowSubLaterNoList")}
+                value={!signup.opensLater ? ts("rowValueNow") : signup.opensAt ? formatOpensAt(signup.opensAt, timezone) : ts("rowValueLater")}
+                onClick={() => setIsSignupOpen(true)}
+                testId="signup-opens-row"
+              />
               <V2Row
                 icon={<Users size={19} strokeWidth={1.9} />}
                 tint="capacity"
@@ -1909,6 +1937,14 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             setIsCurrencyOpen(false);
           }}
           onClose={() => setIsCurrencyOpen(false)}
+        />
+      )}
+
+      {isSignupOpen && (
+        <SignupOpensWindow
+          value={signup}
+          onSave={(next) => { setSignup(next); setIsSignupOpen(false); }}
+          onClose={() => setIsSignupOpen(false)}
         />
       )}
 

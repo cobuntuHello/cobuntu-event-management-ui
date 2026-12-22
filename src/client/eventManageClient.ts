@@ -254,6 +254,14 @@ export const OPERATIONS = {
   "checkIn.undo": op("POST", (p) => `${E(p)}/check-in/undo`, (p) => `${M(p)}/check-in/undo`),
   "checkIn.scan": op("POST", (p) => `${E(p)}/check-in/scan`, (p) => `${M(p)}/check-in/scan`),
 
+  // ── Tickets soon (docs/features/tickets-soon.md in the backend) ───────
+  // App only for now: the partner contract has no sign-up routes yet, so a
+  // partner site hides the Sign-up opens tile and card (supports() is false).
+  "signup.update": op("PUT", (p) => `${E(p)}/signup`, null),
+  "signup.open": op("POST", (p) => `${E(p)}/signup/open`, null),
+  "signup.preview": op("POST", (p) => `${E(p)}/signup/preview`, null),
+  "signup.interestList": op("GET", (p) => `${E(p)}/interest-list`, null),
+
   // ── Money ──────────────────────────────────────────────────────────────
   /** The app's community ledger; the partner's is narrowed to this event (finances). */
   "sales.list": op("GET", (p) => `${C(p)}/sales`, (p) => `${M(p)}/sales`),
