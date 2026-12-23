@@ -151,7 +151,25 @@ const LOCKED_BODY: CSSProperties = { opacity: 0.55, filter: "grayscale(1)" };
  * communities, all capitals on FSC's). Section headings on this tab are body
  * text, as everywhere else on the manage page.
  */
-const PRICING_CSS = ".emui-pricing h2{font-family:var(--body-font),ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:normal}";
+const PRICING_CSS = ".emui-pricing h2{font-family:var(--body-font),ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:normal}"
+  /*
+   * Phones: the "For the whole event" settings are ONE grouped list, a row each,
+   * name on the left and value on the right (like a phone's Settings), instead
+   * of four tall cards. The explaining line waits in the editor each row opens.
+   * !important: the host app's managed-surface style gives every button and
+   * card a border, radius and shadow, which would turn each row back into a card.
+   */
+  + "@media (max-width:639px){"
+  + ".emui-pr-tiles{gap:0!important;border-radius:14px;background:#fff;border:1px solid rgba(21,21,21,.08);overflow:hidden}"
+  + ".emui-pr-tiles>.emui-pr-tile{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;min-height:56px!important;padding:12px 14px!important;gap:12px!important}"
+  + ".emui-pr-tiles>.emui-pr-tile+.emui-pr-tile{border-top:1px solid rgba(21,21,21,.07)!important}"
+  + ".emui-pr-tile [data-emui=icon-well]{width:32px!important;height:32px!important;border-radius:9px!important}"
+  + ".emui-pr-tile [data-emui=icon-well]>svg{width:17px!important;height:17px!important}"
+  + ".emui-pr-txt{display:flex!important;align-items:center;justify-content:space-between;gap:12px}"
+  + ".emui-pr-lbl{font-size:15px!important;color:#27272a!important;white-space:nowrap}"
+  + ".emui-pr-val{margin-top:0!important;font-size:14.5px!important;font-weight:500!important;color:#71717a!important;text-align:right;min-width:0}"
+  + ".emui-pr-sub{display:none!important}"
+  + "}";
 
 /**
  * A "For the whole event" tile: what applies to every ticket. Always shown,
@@ -165,15 +183,15 @@ function Tile({ hue, icon, label, value, sub, onOpen, disabled, testId }: {
   const inner = (
     <>
       <Well hue={hue}>{icon}</Well>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-zinc-500">{label}</span>
-        <span className="mt-0.5 block text-[16px] font-semibold text-zinc-900 truncate">{value}</span>
-        <span className="mt-0.5 block text-[12.5px] text-zinc-400 truncate">{sub}</span>
+      <span className="emui-pr-txt min-w-0 flex-1">
+        <span className="emui-pr-lbl block text-[13px] text-zinc-500">{label}</span>
+        <span className="emui-pr-val mt-0.5 block text-[16px] font-semibold text-zinc-900 truncate">{value}</span>
+        <span className="emui-pr-sub mt-0.5 block text-[12.5px] text-zinc-400 truncate">{sub}</span>
       </span>
       {onOpen && !disabled && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-400" />}
     </>
   );
-  const cls = `${CARD} group flex w-full min-h-[88px] items-center gap-3.5 px-5 py-4 text-left`;
+  const cls = `emui-pr-tile ${CARD} group flex w-full min-h-[88px] items-center gap-3.5 px-5 py-4 text-left`;
   if (!onOpen) {
     return (
       <div className={cls} style={LOCKED_CARD} data-testid={testId} data-locked="true" data-emui="card">
@@ -591,7 +609,7 @@ export function PricingView({
       {/* FOR THE WHOLE EVENT: what every ticket uses unless it has its own. */}
       <section>
         <p className="mb-3 text-[13px] font-semibold uppercase tracking-[.06em] text-zinc-400">{tx("wholeEvent")}</p>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="emui-pr-tiles grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {eventCap && (
             <Tile testId="pricing-tile-capacity" hue={PRICING_HUES.people} icon={<Users />} label={tx("capacity")}
               value={capValue} sub={capSub} onOpen={canEdit ? openCapacity : undefined} />
