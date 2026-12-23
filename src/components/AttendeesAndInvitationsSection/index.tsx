@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import {
@@ -15,14 +15,14 @@ import {
 } from "@cobuntu/management-ui-shared";
 import {
   ManageCard, ColumnHeader, StatusDot, Chevron, pill, tone,
-  TEXT, PAGE_BG, HAIRLINE, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
+  TEXT, PAGE_BG, HAIRLINE_SOFT, ROW_HOVER, PILL_RADIUS,
 } from "../manageTable";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import { AttendeeDetailDrawer, type AttendeeCheckIn, type AttendeeOrderRefund, type AttendeeOrderTicket, type AttendeePayment } from "./AttendeeDetailDrawer";
 import { orderRefundOf, refundStateOf } from "./refundState";
 import { RefundOrderModal } from "./RefundOrderModal";
 import { useCan, useCanCheckIn } from "../../lib/manageAccess";
-import { Check, UserCheck } from "lucide-react";
+import { Check, FileSpreadsheet, FileText, Gift, Send, UserCheck, UserPlus } from "lucide-react";
 import { checkInApi } from "../../checkIn/api";
 import { doorPhase, timeOf, type CheckIn } from "../../checkIn/checkInRules";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
@@ -916,7 +916,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         </span>
       )}
       {showAddInvite && (
-        <button type="button" onClick={openAdd} disabled={!isPublished} className={outline.className} style={outline.style} data-variant="outline">
+        // From sm up a pill of its own; on a phone it lives in More, so the
+        // header keeps one row of three: Invite, Check in, More.
+        <button type="button" onClick={openAdd} disabled={!isPublished} className={outlineSmUp.className} style={outlineSmUp.style} data-variant="outline">
           {tx("add")}
         </button>
       )}
@@ -939,16 +941,18 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           </button>
         )
       )}
-      {(canExport || showGift || (doorDay && showDoorButton && showAddInvite)) && (
+      {(canExport || showGift || showAddInvite) && (
         <MoreMenu
           label={tx("moreActions")}
+          buttonLabel={tx("more")}
           items={[
+            ...(showAddInvite ? [{ key: "add", label: tx("add"), icon: <UserPlus size={19} strokeWidth={1.8} aria-hidden="true" />, onSelect: () => openAdd(), disabled: !isPublished }] : []),
+            ...(showGift ? [{ key: "gift", label: tx("gift"), icon: <Gift size={19} strokeWidth={1.8} aria-hidden="true" />, onSelect: () => onGiftClick!(), disabled: !isPublished }] : []),
+            ...(doorDay && showDoorButton && showAddInvite ? [{ key: "invite", label: tx("invite"), icon: <Send size={19} strokeWidth={1.8} aria-hidden="true" />, onSelect: () => openInvite(), disabled: !isPublished }] : []),
             ...(canExport ? [
-              { key: "xlsx", label: tx("exportXlsx"), onSelect: () => exportAttendees("xlsx") },
-              { key: "csv", label: tx("exportCsv"), onSelect: () => exportAttendees("csv") },
+              { key: "xlsx", label: tx("exportXlsx"), icon: <FileSpreadsheet size={19} strokeWidth={1.8} aria-hidden="true" />, onSelect: () => exportAttendees("xlsx") },
+              { key: "csv", label: tx("exportCsv"), icon: <FileText size={19} strokeWidth={1.8} aria-hidden="true" />, onSelect: () => exportAttendees("csv") },
             ] : []),
-            ...(showGift ? [{ key: "gift", label: tx("gift"), onSelect: () => onGiftClick!(), disabled: !isPublished }] : []),
-            ...(doorDay && showDoorButton && showAddInvite ? [{ key: "invite", label: tx("invite"), onSelect: () => openInvite(), disabled: !isPublished }] : []),
           ]}
         />
       )}
@@ -973,12 +977,18 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           given, so consumers that pass nothing get no phantom gap. */}
       {belowRevenueSlot && <div className="mb-6">{belowRevenueSlot}</div>}
 
+      {/* On a phone the header's buttons share one row in equal parts (Invite,
+          Check in, More), however many of them this host may use. The shared
+          header wraps its actions in a content-wide flex row, so it is reached
+          from here rather than changed for every manage tab. */}
+      <div className="max-sm:[&_[data-testid=manage-section-header]>div:last-child]:grid max-sm:[&_[data-testid=manage-section-header]>div:last-child]:w-full max-sm:[&_[data-testid=manage-section-header]>div:last-child]:auto-cols-fr max-sm:[&_[data-testid=manage-section-header]>div:last-child]:grid-flow-col">
       <ManageSectionHeader
         title={tx("title")}
         count={attendeeCount}
         subtitle={
           <>
-            {tx("subtitle")}
+            {/* The tabs below say the same on a phone, where room is short. */}
+            <span className="hidden sm:inline">{tx("subtitle")}</span>
             {/* "15 tickets · 12 buyers", when some buyer holds more than one. */}
             {tab === "approved" && someoneHoldsSeveral && (
               <span className="ml-2 tabular-nums" data-testid="tickets-buyers" style={{ color: tone(55) }}>
@@ -1001,6 +1011,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         }
         actions={headerActions}
       />
+      </div>
 
       {/* Invitation stats, above the lists. No max-height on the By Host
           list: the page is the only scroller on this tab (a test guards it). */}
@@ -1067,7 +1078,9 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           <div
             role="group"
             aria-label={tx("listsAria")}
-            className="inline-flex gap-0.5 whitespace-nowrap p-[2px]"
+            // Full width on a phone, the lists sharing it equally; from sm up
+            // as wide as its pills.
+            className="flex min-w-full gap-0.5 whitespace-nowrap p-[2px] sm:inline-flex sm:min-w-0"
             style={{ background: tone(5), borderRadius: PILL_RADIUS }}
           >
             {tabs.map((t) => {
@@ -1078,7 +1091,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTab(t.key)}
-                  className="inline-flex h-10 shrink-0 items-center gap-1.5 px-3.5 text-[13px] cursor-pointer transition-colors"
+                  className="inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 px-3.5 text-[14px] cursor-pointer transition-colors sm:flex-none sm:text-[13px]"
                   style={active
                     ? { background: PAGE_BG, color: TEXT, fontWeight: 600, borderRadius: PILL_RADIUS, boxShadow: "0 1px 2px rgba(10,10,10,0.08)" }
                     : { color: tone(62), fontWeight: 500, borderRadius: PILL_RADIUS }}
@@ -1093,11 +1106,13 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
           </div>
         </div>
 
-        <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+        {/* On a phone the search and one Filter button share a row; Sort and
+            Group live inside the Filter sheet there (PeopleFilterToolbar). */}
+        <div className="flex min-w-0 max-w-full items-center gap-2 sm:flex-wrap lg:justify-end">
         {(current.total > 0 || q) && (
           <label
             data-emui="search"
-            className={`flex h-11 w-full shrink-0 items-center gap-2 border px-3.5 ${filterable ? "sm:w-[240px]" : "sm:w-[280px]"}`}
+            className={`flex h-11 min-w-0 flex-1 items-center gap-2 border px-3.5 sm:flex-none ${filterable ? "sm:w-[240px]" : "sm:w-[280px]"}`}
             style={{ background: PAGE_BG, borderColor: tone(14), borderRadius: PILL_RADIUS, color: tone(50) }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -1984,33 +1999,27 @@ function ListRow({
 }
 
 /**
- * The phone's "more" button: Export and Send a gift live here below `sm`,
- * where the header keeps room for Invite and Add people. Hidden from `sm` up,
- * where those actions are pills of their own.
+ * The phone's "More" button: Add people, Send a gift and Export live here
+ * below `sm`, so the header keeps one row (Invite, Check in, More). It opens a
+ * bottom sheet, like the Filter sheet beside it. Hidden from `sm` up, where
+ * those actions are pills of their own.
  */
-function MoreMenu({ label, items }: {
+function MoreMenu({ label, buttonLabel, items }: {
   label: string;
-  items: Array<{ key: string; label: string; onSelect: () => void; disabled?: boolean }>;
+  buttonLabel: string;
+  items: Array<{ key: string; label: string; icon?: React.ReactNode; onSelect: () => void; disabled?: boolean }>;
 }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   return (
-    <div ref={root} className="relative sm:hidden">
+    <div className="relative min-w-0 sm:hidden">
       <button
         type="button"
         aria-label={label}
@@ -2018,31 +2027,39 @@ function MoreMenu({ label, items }: {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         data-variant="outline"
-        className="inline-flex h-11 w-11 items-center justify-center border cursor-pointer"
+        className="inline-flex h-11 w-full min-w-0 items-center justify-center gap-2 border px-3 text-[13.5px] font-medium cursor-pointer"
         style={{ background: PAGE_BG, color: TEXT, borderColor: tone(14), borderRadius: PILL_RADIUS }}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        <span className="truncate">{buttonLabel}</span>
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full z-50 mt-1.5 min-w-[220px] rounded-xl border py-1 shadow-lg"
-          style={{ background: PAGE_BG, borderColor: HAIRLINE }}
-        >
-          {items.map((it) => (
-            <button
-              key={it.key}
-              type="button"
-              role="menuitem"
-              disabled={it.disabled}
-              onClick={() => { setOpen(false); it.onSelect(); }}
-              className="flex min-h-[44px] w-full items-center px-4 text-left text-[14px] cursor-pointer hover:bg-[rgba(128,128,128,0.06)] disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ color: TEXT }}
-            >
-              {it.label}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="fixed inset-0 z-[90] bg-black/35" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div
+            role="menu"
+            aria-label={label}
+            className="fixed inset-x-0 bottom-0 z-[91] rounded-t-[22px] px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(10,10,10,.12)]"
+            style={{ background: PAGE_BG }}
+          >
+            <span aria-hidden="true" className="mx-auto mb-3 block h-[5px] w-10 rounded-full" style={{ background: tone(18) }} />
+            <p className="px-1 pb-1 text-[17px] font-semibold" style={{ color: TEXT }}>{buttonLabel}</p>
+            {items.map((it, i) => (
+              <button
+                key={it.key}
+                type="button"
+                role="menuitem"
+                disabled={it.disabled}
+                onClick={() => { setOpen(false); it.onSelect(); }}
+                className="flex min-h-[54px] w-full items-center gap-3.5 px-1 text-left text-[16px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                style={{ color: TEXT, borderTop: i > 0 ? `1px solid ${HAIRLINE_SOFT}` : undefined }}
+              >
+                {it.icon && <span className="flex w-5 shrink-0 justify-center" style={{ color: tone(70) }}>{it.icon}</span>}
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -45,6 +45,7 @@ export const PEOPLE_MESSAGES_EN = {
         colStatus: "Status",
         // Phone: Export and Send a gift move into this menu.
         moreActions: "More actions",
+        more: "More",
         exportXlsx: "Export as Excel (.xlsx)",
         exportCsv: "Export as CSV (.csv)",
         export: "Export",
