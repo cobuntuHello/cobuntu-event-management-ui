@@ -165,6 +165,8 @@ const HEADER_CSS = `
 /* Two rows tall from 768px: level with the title (56px) and the facts under
    it (20px gap + 44px tiles: the owner and the state), so it fills the space
    left of the facts. */
+/* Phones drop the kind badge: beside the title it pushed the title, hosts and state into an indented column. */
+@media (max-width:767px){.emui-hd-badge{display:none}}
 @media (min-width:768px){.emui-hd-badge{width:120px;height:120px;border-radius:24px}.emui-hd-art{width:56px;height:56px}}
 .emui-hd-title{margin:0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
 @media (min-width:768px){.emui-hd-title{font-size:56px}}

@@ -1081,7 +1081,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
             aria-label={tx("listsAria")}
             // Full width on a phone, the lists sharing it equally; from sm up
             // as wide as its pills.
-            className="flex min-w-full gap-0.5 whitespace-nowrap p-[2px] sm:inline-flex sm:min-w-0"
+            className="flex w-full gap-0.5 whitespace-nowrap p-[2px] sm:inline-flex sm:w-auto"
             style={{ background: tone(5), borderRadius: PILL_RADIUS }}
           >
             {tabs.map((t) => {
@@ -2054,7 +2054,7 @@ function MoreMenu({ label, buttonLabel, items }: {
                 role="menuitem"
                 disabled={it.disabled}
                 onClick={() => { setOpen(false); it.onSelect(); }}
-                className="flex min-h-[54px] w-full items-center gap-3.5 px-1 text-left text-[16px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex min-h-[56px] w-full items-center gap-3.5 px-1 text-left text-[16px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 style={{ color: TEXT, borderTop: i > 0 ? `1px solid ${HAIRLINE_SOFT}` : undefined }}
               >
                 {it.icon && <span className="flex w-5 shrink-0 justify-center" style={{ color: tone(70) }}>{it.icon}</span>}
