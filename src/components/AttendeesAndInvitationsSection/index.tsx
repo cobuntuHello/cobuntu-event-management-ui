@@ -28,6 +28,7 @@ import { doorPhase, timeOf, type CheckIn } from "../../checkIn/checkInRules";
 import { RefundSaleModal, SalesUiConfigProvider, type SaleRow } from "@cobuntu/sales-ui";
 import { attendeeExportTable } from "./attendeeExport";
 import { formatShortDate } from "../../page/helpers";
+import { portalTo } from "../../ui/portal-to";
 import {
   ActiveFilterChips, AnswerTag, GroupHeader, NoFilterMatches, PeopleFilterToolbar, ShownCount, usePeopleFilters,
   type PeopleFilterConfig,
@@ -2033,7 +2034,9 @@ function MoreMenu({ label, buttonLabel, items }: {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         <span className="truncate">{buttonLabel}</span>
       </button>
-      {open && (
+      {/* Mounted at the page root: the tab's fade-in wrapper keeps a `translate`, which would make this
+          `fixed` layer cover only the tab's box and sit under the app's bottom bar. */}
+      {open && portalTo(
         <>
           <div className="fixed inset-0 z-[90] bg-black/35" onClick={() => setOpen(false)} aria-hidden="true" />
           <div
@@ -2059,7 +2062,7 @@ function MoreMenu({ label, buttonLabel, items }: {
               </button>
             ))}
           </div>
-        </>
+        </>,
       )}
     </div>
   );
