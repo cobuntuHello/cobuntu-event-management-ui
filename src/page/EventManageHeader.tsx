@@ -189,6 +189,8 @@ const HEADER_CSS = `
 .emui-hd-dot{width:8px;height:8px;flex:none;border-radius:999px;background:var(--emui-state)}
 .emui-hd-state[data-state="live"] .emui-hd-dot{box-shadow:0 0 0 4px color-mix(in srgb,var(--emui-state) 18%,transparent)}
 .emui-hd-when{font-weight:400;color:rgba(21,21,21,.44)}
+/* The state reads as part of the owner's line: beside it, after a thin divider, on a phone too. */
+.emui-hd-state{align-self:center;margin-left:-6px;padding-left:18px;border-left:1px solid rgba(21,21,21,.1);min-height:28px}
 @media (min-width:768px){.emui-hd-state{align-self:center;margin-left:-16px;padding-left:24px;border-left:1px solid rgba(21,21,21,.1);min-height:28px}}
 .emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .emui-hd-f2{font-size:13px;line-height:1.35;color:rgba(21,21,21,.44);margin-top:2px}
@@ -270,7 +272,7 @@ export function EventManageHeader({
               * shows both, so the header no longer repeats them.
               */}
             {(owner || look) && (
-              <div className="mt-5 flex flex-col gap-3.5 md:flex-row md:flex-wrap md:gap-x-10">
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3.5 md:gap-x-10">
                 {owner && (
                   <div className="emui-hd-fact" data-testid="manage-owner-line">
                     <ManageOwnerMark owner={owner} size={44} />
