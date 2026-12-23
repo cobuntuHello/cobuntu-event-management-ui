@@ -272,7 +272,7 @@ export function EventManageHeader({
               * shows both, so the header no longer repeats them.
               */}
             {(owner || look) && (
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3.5 md:gap-x-10">
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 md:gap-x-10">
                 {owner && (
                   <div className="emui-hd-fact" data-testid="manage-owner-line">
                     <ManageOwnerMark owner={owner} size={44} />
