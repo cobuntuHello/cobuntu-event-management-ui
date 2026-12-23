@@ -38,7 +38,7 @@ export function SignupOpensWindow({
   error?: string | null;
 }) {
   const t = useEventT("eventsUi.manageUi.signupOpens");
-  const [choice, setChoice] = React.useState<SignupChoice>(choiceOf(value));
+  const [choice, setChoice] = React.useState<SignupChoice>(value.priceTba && choiceOf(value) === "now" ? "manual" : choiceOf(value));
   const [when, setWhen] = React.useState<string>(value.opensAt ? toLocalInput(value.opensAt) : "");
   const [interestList, setInterestList] = React.useState<boolean>(value.interestList);
 
@@ -46,9 +46,12 @@ export function SignupOpensWindow({
   const dateMissing = choice === "date" && !at;
   const datePast = choice === "date" && !!at && new Date(at).getTime() <= Date.now();
   const opensNow = !!opening && choice === "now";
+  // Price to be announced: sign-up can't open "Now" (it opens after the
+  // price is announced), so that answer is left out.
+  const priceTba = value.priceTba === true;
 
   const options: Array<{ id: SignupChoice; icon: React.ReactNode; title: string; sub: string }> = [
-    { id: "now", icon: <Zap size={19} strokeWidth={1.9} />, title: t("now"), sub: t("nowSub") },
+    ...(priceTba ? [] : [{ id: "now" as const, icon: <Zap size={19} strokeWidth={1.9} />, title: t("now"), sub: t("nowSub") }]),
     { id: "date", icon: <CalendarClock size={19} strokeWidth={1.9} />, title: t("onDate"), sub: t("onDateSub") },
     { id: "manual", icon: <Hand size={19} strokeWidth={1.9} />, title: t("manual"), sub: t("manualSub") },
   ];
@@ -59,6 +62,9 @@ export function SignupOpensWindow({
       opensLater: choice !== "now",
       opensAt: choice === "date" ? at : null,
       interestList,
+      // Kept as it came in: the Price setting has its own window. Sent only
+      // when on, so a plain sign-up save carries just the sign-up fields.
+      ...(value.priceTba ? { priceTba: true } : {}),
     });
   }
 
@@ -134,7 +140,7 @@ export function SignupOpensWindow({
           </button>
         )}
 
-        {choice !== "now" && <p className="mx-0.5 mt-3 text-xs leading-relaxed text-zinc-500">{t("closedNote")}</p>}
+        {choice !== "now" && <p className="mx-0.5 mt-3 text-xs leading-relaxed text-zinc-500">{priceTba ? t("closedNotePriceTba") : t("closedNote")}</p>}
         {error && <p className="mx-0.5 mt-3 text-[13px] text-[#b42318]" role="alert">{error}</p>}
       </div>
     </SharedModalShell>

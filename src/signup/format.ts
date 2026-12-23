@@ -20,4 +20,13 @@ export function formatOpensAt(iso: string, timeZone?: string | null): string {
 }
 
 /** The new event's default: sign-up opens with the event, as today. */
-export const SIGNUP_DEFAULT: SignupDraft = { opensLater: false, opensAt: null, interestList: true };
+export const SIGNUP_DEFAULT: SignupDraft = { opensLater: false, opensAt: null, interestList: true, priceTba: false };
+
+/**
+ * Turning "Price to be announced" on or off in the wizard. On: sign-up
+ * waits (keeping a chosen date). Off: the timing stays as the host left it,
+ * as the Price window on Manage does.
+ */
+export function withPriceTba(d: SignupDraft, on: boolean): SignupDraft {
+  return on ? { ...d, priceTba: true, opensLater: true } : { ...d, priceTba: false };
+}

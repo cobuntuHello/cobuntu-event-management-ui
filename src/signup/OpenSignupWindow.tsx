@@ -48,9 +48,12 @@ export function OpenSignupWindow({
 
   const atIso = when === "date" && at ? fromLocalInput(at) : null;
   const badDate = when === "date" && (!atIso || new Date(atIso).getTime() <= Date.now());
+  // Price to be announced: sign-up can't open until the price is shown
+  // (the backend answers 409 PRICE_NOT_ANNOUNCED). Say so before they try.
+  const priceHidden = signup.priceTba === true;
 
   async function go() {
-    if (busy || badDate) return;
+    if (busy || badDate || priceHidden) return;
     setBusy(true);
     setError(null);
     try {
@@ -58,7 +61,9 @@ export function OpenSignupWindow({
       onDone(res.scheduledFor ? t("scheduled", { date: formatOpensAt(res.scheduledFor, timezone) })
         : res.notified > 0 ? t("openedEmailed", { count: res.notified }) : t("opened"));
     } catch (e) {
-      setError(e instanceof SignupApiError && e.code === "NO_TICKETS" ? t("needsTicket") : e instanceof Error ? e.message : String(e));
+      setError(e instanceof SignupApiError && e.code === "NO_TICKETS" ? t("needsTicket")
+        : e instanceof SignupApiError && e.code === "PRICE_NOT_ANNOUNCED" ? t("needsPrice")
+        : e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -74,7 +79,7 @@ export function OpenSignupWindow({
     <WizardMotionStyles />
     <SharedModalShell onClose={onClose} width="w-full sm:w-[560px]" icon={<CalendarClock />} title={t("openTitle")} subtitle={t("openSubtitle")} maxHeight="90vh" footer={
       <div className="flex items-center justify-end gap-3">
-        <button type="button" onClick={go} disabled={busy || badDate} className="cw2-pribtn" data-testid="open-signup-go">
+        <button type="button" onClick={go} disabled={busy || badDate || priceHidden} className="cw2-pribtn" data-testid="open-signup-go">
           {when === "date" ? t("scheduleButton") : t("openButton")}
         </button>
       </div>
@@ -139,6 +144,7 @@ export function OpenSignupWindow({
           </div>
         )}
 
+        {priceHidden && !error && <p className="mx-0.5 mt-3 text-[13px] text-[#b45309]" data-testid="open-signup-needs-price">{t("needsPrice")}</p>}
         {error && <p className="mx-0.5 mt-3 text-[13px] text-[#b42318]" role="alert" data-testid="open-signup-error">{error}</p>}
       </div>
     </SharedModalShell>

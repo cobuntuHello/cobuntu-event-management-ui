@@ -40,7 +40,7 @@ import { StripeOwnerBanner, StripeOwnerPair, StripeOwnerProvider, type StripeOwn
 import { V2Section } from "../ui/v2-section";
 import { EventCapacityWindow } from "./EventCapacityWindow";
 import { SignupOpensWindow } from "../signup/SignupOpensWindow";
-import { formatOpensAt, SIGNUP_DEFAULT } from "../signup/format";
+import { formatOpensAt, SIGNUP_DEFAULT, withPriceTba } from "../signup/format";
 import type { SignupDraft } from "../signup/api";
 import { EventCurrencyWindow, currencyDisplayName, currencySymbolOf } from "./EventCurrencyWindow";
 import { EventLocationWindow } from "./EventLocationWindow";
@@ -859,6 +859,9 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   const [signup, setSignup] = useState<SignupDraft>(initialData?.signup ?? SIGNUP_DEFAULT);
   const [isSignupOpen, setIsSignupOpen] = useState(false);
   const ts = useEventT("eventsUi.manageUi.signupOpens");
+  // Price to be announced (board PtWizard): a switch at the top of Tickets.
+  const tp = useEventT("eventsUi.manageUi.priceTba");
+  const priceTba = signup.priceTba === true;
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [showTierModal, setShowTierModal] = useState(false);
   // Which tier the modal opens on. The tier LIST lives inline in this form now,
@@ -1733,7 +1736,19 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             {/* No account to be paid into yet: say whose it is, with the pair of icons. */}
             {stripeBannerOwner && <StripeOwnerBanner owner={stripeBannerOwner} />}
 
-            <V2Section first title={tf("sectionTickets")} sub={signup.opensLater ? ts("ticketsOptional") : tf("sectionTicketsSub")} rowTestId="v2-ticket-row">
+            <V2Section first title={tf("sectionTickets")} sub={priceTba ? tp("ticketsSub") : signup.opensLater ? ts("ticketsOptional") : tf("sectionTicketsSub")} rowTestId="v2-ticket-row">
+              {/* Price to be announced: the prices stay with the host until
+                  they announce them, and sign-up waits (it turns "Sign-up
+                  opens" to Later). Turning it off leaves that as it is. */}
+              <V2ToggleRow
+                icon={<TagIcon size={19} strokeWidth={1.9} />}
+                tint="indigo"
+                title={tp("switchTitle")}
+                sub={tp("switchSub")}
+                checked={priceTba}
+                onToggle={() => setSignup((s) => withPriceTba(s, !(s.priceTba === true)))}
+                testId="price-tba-row"
+              />
               {visibleTiers.map((t) => {
                 const published = t.publishedAt !== null && t.publishedAt !== undefined;
                 const limit = ticketLimitLabel(t.capacity, eventCapNum, tf);
@@ -1764,6 +1779,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 );
               })}
               <V2AddButton onClick={() => addAndEditTier()}>{tf("addTicket")}</V2AddButton>
+              {priceTba && <p className="mx-1 -mt-1 text-[13px] text-zinc-500" data-testid="price-tba-add-hint">{tp("addTicketHint")}</p>}
 
               {/* T-519: ONE currency for the whole event, set here and nowhere
                   else in the wizard. Saving it rewrites every ticket and the
@@ -1821,6 +1837,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
                 tint="capacity"
                 title={ts("title")}
                 sub={!signup.opensLater ? ts("rowSubNow")
+                  : priceTba && !signup.opensAt ? (signup.interestList ? tp("signupRowSub") : tp("signupRowSubNoList"))
                   : signup.opensAt ? ts("rowSubDate", { date: formatOpensAt(signup.opensAt, timezone) })
                   : signup.interestList ? ts("rowSubLater") : ts("rowSubLaterNoList")}
                 value={!signup.opensLater ? ts("rowValueNow") : signup.opensAt ? formatOpensAt(signup.opensAt, timezone) : ts("rowValueLater")}
@@ -1860,7 +1877,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               />
             </V2Section>
 
-            <V2Section title={tf("sectionExtras")} sub={tf("sectionExtrasSub")}>
+            <V2Section title={tf("sectionExtras")} sub={priceTba ? tp("extrasSub") : tf("sectionExtrasSub")}>
               {/* T-448: the event's member prices, for every paid ticket now
                   and later (boards T448-TicketsSet / -TicketsOff / -TicketsAllFree).
                   Greyed while every ticket is free: free tickets never get a
@@ -1943,7 +1960,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
       {isSignupOpen && (
         <SignupOpensWindow
           value={signup}
-          onSave={(next) => { setSignup(next); setIsSignupOpen(false); }}
+          onSave={(next) => { setSignup((s) => ({ ...s, ...next })); setIsSignupOpen(false); }}
           onClose={() => setIsSignupOpen(false)}
         />
       )}

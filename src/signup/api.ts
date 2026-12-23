@@ -14,6 +14,13 @@ export interface EventSignup {
   interestList: boolean;
   notifyList: boolean;
   openedAt: string | null;
+  /**
+   * Price to be announced (docs/features/price-tba.md in the backend): the
+   * ticket prices are hidden from everyone but the event's team, and nobody
+   * can sign up until the host announces them. Always comes with opensLater.
+   * Absent on a backend older than the feature: read as false.
+   */
+  priceTba?: boolean;
   /** Public: hidden (null) below 5. */
   interestCount?: number | null;
   viewerOnList?: boolean;
@@ -26,6 +33,8 @@ export interface SignupDraft {
   opensLater: boolean;
   opensAt: string | null;
   interestList: boolean;
+  /** Price to be announced. Turning it on also means opensLater. */
+  priceTba?: boolean;
 }
 
 export interface InterestEntry {
@@ -43,7 +52,11 @@ export class SignupApiError extends Error {
 }
 
 export interface SignupApi {
-  update(draft: SignupDraft): Promise<unknown>;
+  /**
+   * Saves what is sent and nothing else: the Price window sends only
+   * `priceTba`, which leaves when sign-up opens as it is.
+   */
+  update(draft: Partial<SignupDraft>): Promise<unknown>;
   open(opts: { at?: string | null; notifyList?: boolean }): Promise<{ opened: boolean; scheduledFor: string | null; notified: number }>;
   preview(): Promise<{ from: string; subject: string; html: string }>;
   list(): Promise<{ entries: InterestEntry[]; count: number; thisWeek: number }>;
