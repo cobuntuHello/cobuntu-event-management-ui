@@ -326,8 +326,11 @@ export const QUICK_ACTIONS_CSS = `
 @media (hover:hover) and (pointer:fine){.emui-qa-arrow{display:flex}}
 @media (max-width:767px){
   .emui-qa-wrap{--qa-fade:56px}
-  .emui-qa{gap:8px;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 8px}
-  .emui-qa-tile{padding:0 12px}
+  /* Phones show every action: the swipe rail cut the last one off mid-word. */
+  .emui-qa{flex-wrap:wrap;overflow:visible;gap:8px;margin:0;padding:2px 0 8px}
+  .emui-qa-wrap .emui-qa{-webkit-mask-image:none!important;mask-image:none!important}
+  .emui-qa-tile{flex:1 1 auto;padding:0 12px}
+  .emui-qa-arrow{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.emui-qa-tile,.emui-qa-arrow{transition:none}}
 `;
