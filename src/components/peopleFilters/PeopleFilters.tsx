@@ -207,12 +207,22 @@ type Dimension = "options" | "how" | "paid" | "date" | `q:${string}`;
  * people" is pressed, and the count on that button is what pressing it will
  * show. Cancel, the X and a press outside all drop the draft.
  */
-function FilterPanel<T>({ cfg, people, questions, value, onApply, onClose, words }: {
+type Order = { sort: SortKey; group: GroupKey };
+
+function FilterPanel<T>({ cfg, people, questions, value, order, onApply, onClose, words }: {
   cfg: PeopleFilterConfig; people: Person<T>[]; questions: Question[]; value: Filters;
-  onApply: (f: Filters) => void; onClose: () => void; words: EngineWords;
+  /** Sort and Group, offered at the top of the sheet on a phone only (from sm up they are buttons of their own). */
+  order: Order & { sortChoices: Array<{ key: SortKey; label: string }>; groupChoices: Array<{ key: GroupKey; label: string }> };
+  onApply: (f: Filters, o: Order) => void; onClose: () => void; words: EngineWords;
 }) {
   const { t } = cfg;
   const [draft, setDraft] = React.useState<Filters>(value);
+  // Drafted like the filters: nothing changes until "Show N people".
+  const [draftOrder, setDraftOrder] = React.useState<Order>({ sort: order.sort, group: order.group });
+  const orderRows: Array<{ which: "sort" | "group"; choices: Array<{ key: string; label: string }> }> = [
+    { which: "sort", choices: order.sortChoices },
+    { which: "group", choices: order.groupChoices },
+  ];
   const dims: Dimension[] = [
     ...(cfg.options.length > 0 ? ["options" as const] : []),
     ...(cfg.how && cfg.how.length > 0 ? ["how" as const] : []),
@@ -338,6 +348,29 @@ function FilterPanel<T>({ cfg, people, questions, value, onApply, onClose, words
       <div className="flex min-h-0 flex-1 overflow-hidden sm:border-t" style={{ borderColor: tone(7) }}>
         <div className={`${drilled ? "hidden" : "block"} min-h-0 w-full overflow-y-auto px-2 pb-2 sm:block sm:w-[270px] sm:shrink-0 sm:border-r sm:p-2.5`}
           style={{ borderColor: tone(7) }} data-testid="filter-dims">
+          {/* Phone only: Sort and Group, as one tap each. */}
+          {orderRows.map(({ which, choices }) => choices.length > 0 && (
+            <div key={which} className="px-3 pb-2 pt-1 sm:hidden" data-testid={`order-${which}`}>
+              <p className="pb-2 text-[12px] font-semibold uppercase tracking-[.06em]" style={{ color: tone(40) }}>{t(which)}</p>
+              <div role="radiogroup" aria-label={t(which)} className="flex flex-wrap gap-2">
+                {choices.map((c) => {
+                  const on = draftOrder[which] === c.key;
+                  return (
+                    <button key={c.key} type="button" role="radio" aria-checked={on}
+                      onClick={() => setDraftOrder((o) => (which === "sort" ? { ...o, sort: c.key as SortKey } : { ...o, group: c.key as GroupKey }))}
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[14px] cursor-pointer"
+                      style={on ? { background: TEXT, color: BG, borderColor: TEXT } : { borderColor: tone(14), color: TEXT }}>
+                      {on && <Check className="h-4 w-4" aria-hidden />}
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {(order.sortChoices.length > 0 || order.groupChoices.length > 0) && (
+            <p className="px-3 pb-1.5 pt-3 text-[12px] font-semibold uppercase tracking-[.06em] sm:hidden" style={{ color: tone(40) }}>{t("filter")}</p>
+          )}
           {dims.map((d) => row(d, dimMeta[d as keyof typeof dimMeta].icon, dimMeta[d as keyof typeof dimMeta].hue, dimMeta[d as keyof typeof dimMeta].label))}
           {questions.length > 0 && (
             <>
@@ -353,7 +386,7 @@ function FilterPanel<T>({ cfg, people, questions, value, onApply, onClose, words
       {/* Sticky: always on screen, whatever the panel scrolls. */}
       <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 pb-5 pt-3 sm:px-5 sm:py-3.5" style={{ borderColor: tone(7) }}>
         <button type="button" onClick={onClose} className={MUTED_BTN} style={MUTED_STYLE} data-variant="muted">{t("cancel")}</button>
-        <button type="button" onClick={() => onApply(draft)} className={PRIMARY_BTN} style={PRIMARY_STYLE} data-testid="filter-apply" data-variant="primary">
+        <button type="button" onClick={() => onApply(draft, draftOrder)} className={PRIMARY_BTN} style={PRIMARY_STYLE} data-testid="filter-apply" data-variant="primary">
           {t("show", { count: shown })}
         </button>
       </div>
@@ -453,12 +486,16 @@ export function PeopleFilterToolbar<T>({ cfg, people, questions, filters, onFilt
   const n = activeCount(filters);
   const sortLabel: Record<SortKey, string> = { newest: t("sortNewest"), oldest: t("sortOldest"), name: t("sortName"), paid: t("sortPaid") };
   const groupLabel: Record<GroupKey, string> = { none: t("groupNone"), option: t(cfg.optionWord), how: t("how"), buyer: t("groupBuyer") };
+  const sortChoices = cfg.sorts.length > 1 ? cfg.sorts.map((k) => ({ key: k, label: sortLabel[k] })) : [];
+  const groupChoices = cfg.groups.length > 1 ? cfg.groups.map((k) => ({ key: k, label: groupLabel[k] })) : [];
   return (
-    <div className="relative flex w-full gap-2 sm:w-auto" data-testid="people-filter-toolbar">
-      {/* min-w-0: see ChoiceMenu, the same phone row. */}
-      <div className="min-w-0 flex-1 sm:flex-none">
+    // On a phone this is ONE button beside the search: Sort and Group move
+    // into the Filter sheet there, so the row never wraps or truncates
+    // ("Sort: N…"). From sm up the three buttons sit side by side.
+    <div className="relative flex shrink-0 gap-2" data-testid="people-filter-toolbar">
+      <div className="shrink-0">
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} data-testid="filter-open" data-variant="muted"
-          className={`${MUTED_BTN} w-full min-w-0 px-2.5 sm:w-auto sm:px-4`} style={MUTED_STYLE}>
+          className={`${MUTED_BTN} px-4`} style={MUTED_STYLE}>
           <ListFilter className="h-4 w-4" aria-hidden />
           {t("filter")}
           {n > 0 && (
@@ -467,19 +504,25 @@ export function PeopleFilterToolbar<T>({ cfg, people, questions, filters, onFilt
           )}
         </button>
       </div>
-      {cfg.sorts.length > 1 && (
-        <ChoiceMenu<SortKey> testId="sort-open" icon={<ArrowUpDown className="h-4 w-4" aria-hidden />}
-          label={t("sortValue", { value: sortLabel[sort] })} title={t("sort")} value={sort}
-          choices={cfg.sorts.map((k) => ({ key: k, label: sortLabel[k] }))} onPick={onSort} closeLabel={t("close")} />
+      {sortChoices.length > 0 && (
+        <div className="hidden sm:flex">
+          <ChoiceMenu<SortKey> testId="sort-open" icon={<ArrowUpDown className="h-4 w-4" aria-hidden />}
+            label={t("sortValue", { value: sortLabel[sort] })} title={t("sort")} value={sort}
+            choices={sortChoices} onPick={onSort} closeLabel={t("close")} />
+        </div>
       )}
-      {cfg.groups.length > 1 && (
-        <ChoiceMenu<GroupKey> testId="group-open" icon={<Rows3 className="h-4 w-4" aria-hidden />}
-          label={t("groupValue", { value: groupLabel[group] })} title={t("group")} value={group}
-          choices={cfg.groups.map((k) => ({ key: k, label: groupLabel[k] }))} onPick={onGroup} closeLabel={t("close")} />
+      {groupChoices.length > 0 && (
+        <div className="hidden sm:flex">
+          <ChoiceMenu<GroupKey> testId="group-open" icon={<Rows3 className="h-4 w-4" aria-hidden />}
+            label={t("groupValue", { value: groupLabel[group] })} title={t("group")} value={group}
+            choices={groupChoices} onPick={onGroup} closeLabel={t("close")} />
+        </div>
       )}
       {open && (
         <FilterPanel cfg={cfg} people={people} questions={questions} value={filters} words={words}
-          onApply={(f) => { onFilters(f); setOpen(false); }} onClose={() => setOpen(false)} />
+          order={{ sort, group, sortChoices, groupChoices }}
+          onApply={(f, o) => { onFilters(f); if (o.sort !== sort) onSort(o.sort); if (o.group !== group) onGroup(o.group); setOpen(false); }}
+          onClose={() => setOpen(false)} />
       )}
     </div>
   );
