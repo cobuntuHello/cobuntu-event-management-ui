@@ -13,7 +13,7 @@
  * what each sheet holds, not pixels.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AttendeesAndInvitationsSection } from "../components/AttendeesAndInvitationsSection";
@@ -108,5 +108,49 @@ describe("Attendees on a phone", () => {
     await screen.findByTestId("attendee-list");
     const line = screen.getByText(/registered or invited/i);
     expect(line).toHaveClass("hidden", "sm:inline");
+  });
+
+  /*
+   * The tab's fade-in wrapper keeps a `translate`, so a `fixed` layer inside it
+   * only covers the tab's box. Both phone sheets mount at the page root.
+   */
+  describe("sheets mount at the page root", () => {
+    const real = window.matchMedia;
+    afterEach(() => { window.matchMedia = real; });
+    const phone = () => {
+      window.matchMedia = ((q: string) => ({
+        matches: true, media: q, onchange: null,
+        addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia;
+    };
+
+    it("Filter on a phone", async () => {
+      phone();
+      const user = userEvent.setup();
+      const { container } = renderSection();
+      await screen.findByTestId("attendee-list");
+      await user.click(screen.getByTestId("filter-open"));
+      const dialog = screen.getByRole("dialog", { name: "Filter attendees" });
+      expect(container.contains(dialog)).toBe(false);
+      expect(dialog.parentElement).toBe(document.body);
+    });
+
+    it("More", async () => {
+      const user = userEvent.setup();
+      const { container } = renderSection();
+      await screen.findByTestId("attendee-list");
+      await user.click(screen.getByRole("button", { name: "More actions" }));
+      const sheet = screen.getByRole("menu", { name: "More actions" });
+      expect(container.contains(sheet)).toBe(false);
+      expect(sheet.parentElement).toBe(document.body);
+    });
+
+    it("Filter from sm up stays a popover under its button", async () => {
+      const user = userEvent.setup();
+      const { container } = renderSection();
+      await screen.findByTestId("attendee-list");
+      await user.click(screen.getByTestId("filter-open"));
+      expect(container.contains(screen.getByRole("dialog", { name: "Filter attendees" }))).toBe(true);
+    });
   });
 });

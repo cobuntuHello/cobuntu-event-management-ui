@@ -10,6 +10,7 @@ import {
   type AnswerFilter, type DateFilter, type EngineWords, type Filters, type GroupKey, type PaidFilter, type Person,
   type Question, type SortKey,
 } from "./engine";
+import { portalTo } from "../../ui/portal-to";
 
 /**
  * The filter, sort and group controls of a people list: one Filter button
@@ -116,8 +117,28 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, onC
  * button from `sm` up. The backdrop is a sibling, so a press on it closes the
  * surface without reaching the page under it.
  */
+/**
+ * True below `sm`. On a phone the sheet is mounted at the page root: an
+ * ancestor with a `translate` (the manage page's tab fade-in) makes `fixed`
+ * resolve against that ancestor, so the dimmed layer and the sheet would only
+ * cover the tab's box and sit under the app's bottom bar.
+ */
+function usePhone() {
+  const [phone, setPhone] = React.useState(false);
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639.98px)");
+    const sync = () => setPhone(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return phone;
+}
+
 function Floating({ onClose, width, children, label }: { onClose: () => void; width: string; children: React.ReactNode; label: string }) {
-  return (
+  const phone = usePhone();
+  const layer = (
     <>
       <div className="fixed inset-0 z-[90] bg-black/35 sm:bg-transparent" onClick={onClose} aria-hidden />
       <div
@@ -131,6 +152,7 @@ function Floating({ onClose, width, children, label }: { onClose: () => void; wi
       </div>
     </>
   );
+  return phone ? portalTo(layer) : layer;
 }
 
 /** A sheet or popover header: the icon in a grey well, the title, the X at the top right. */
