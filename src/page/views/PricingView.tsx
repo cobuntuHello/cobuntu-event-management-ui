@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { BadgePercent, Banknote, CalendarClock, ChevronDown, ChevronRight, ClipboardList, Heart, Lock, Plus, Ticket, Users } from "lucide-react";
+import { BadgePercent, Banknote, CalendarClock, ChevronDown, ChevronRight, ClipboardList, Heart, Lock, Plus, Tag, Ticket, Users } from "lucide-react";
 import { type SignupForm } from "../../components/PriceEditModal/helpers";
 import { DiscountCodesSection, PricingSectionHeading } from "@cobuntu/management-ui-shared";
 import { PriceEditModal } from "../../components/PriceEditModal";
@@ -22,6 +22,7 @@ import type { DonationDraft } from "../../components/PriceEditModal/types";
 import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "../../config";
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
 import { SignupOpensWindow } from "../../signup/SignupOpensWindow";
+import { PriceWindow } from "../../signup/PriceWindow";
 import { signupApi, type EventSignup, type SignupDraft } from "../../signup/api";
 import { formatOpensAt } from "../../signup/format";
 import { useEventT } from "../../create-wizard/i18n";
@@ -290,6 +291,27 @@ export function PricingView({
   const [signupOpen, setSignupOpen] = useState(false);
   const [signupSaving, setSignupSaving] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
+  // Price to be announced (board PtManagePricing): the Price tile and window.
+  const tp = useEventT("eventsUi.manageUi.priceTba");
+  const priceTba = signup?.priceTba === true;
+  const [priceOpen, setPriceOpen] = useState(false);
+  const savePrice = async (nextTba: boolean) => {
+    if (!canEdit || signupSaving) return;
+    if (nextTba === priceTba) { setPriceOpen(false); return; }
+    setSignupSaving(true);
+    setSignupError(null);
+    try {
+      // Only `priceTba`: when sign-up opens stays exactly as it is.
+      await signupApi({ client, communityTag, eventId: event?.id ?? eventId }).update({ priceTba: nextTba });
+      setPriceOpen(false);
+      showToast(nextTba ? tp("hidden") : tp("announced"));
+      onUpdate();
+    } catch (e) {
+      setSignupError(e instanceof Error && e.message ? e.message : tc("failedToUpdate"));
+    } finally {
+      setSignupSaving(false);
+    }
+  };
   const saveSignup = async (next: SignupDraft) => {
     if (!canEdit || signupSaving) return;
     setSignupSaving(true);
@@ -346,6 +368,19 @@ export function PricingView({
   };
 
   const tiers: any[] = Array.isArray(event?.tiers) ? event.tiers : [];
+  // The Price tile and window name the price people will see ("in place of
+  // €8"): the cheapest fixed-price ticket. Whole amounts drop the cents.
+  const cheapestPrice = (() => {
+    let best: { minor: number; cur: string } | null = null;
+    for (const t of tiers) {
+      if (t?.priceMode === "pwyw") continue;
+      const { minor, currency: cur } = tierPrice(t);
+      if (minor > 0 && (!best || minor < best.minor)) best = { minor, cur };
+    }
+    if (!best) return null;
+    const major = toDisplay(best.minor, best.cur);
+    return `${getSymbol(best.cur)}${Number.isInteger(major) ? major : major.toFixed(2)}`;
+  })();
 
   /*
    * The event's own sign-up form (T-421): what it asks and which tickets have
@@ -575,6 +610,12 @@ export function PricingView({
           <Tile testId="pricing-tile-donations" hue={PRICING_HUES.donations} icon={<Heart />} label={tx("donations")}
             value={donationWhen} sub={donationSub} onOpen={canEdit ? () => setDonationsOpen(true) : undefined} />
           {signupOn && (
+            <Tile testId="pricing-tile-price" hue={PRICING_HUES.signup} icon={<Tag />} label={tp("title")}
+              value={priceTba ? tp("tileValueTba") : tp("tileValueShown")}
+              sub={!priceTba ? tp("tileSubShown") : cheapestPrice ? tp("tileSubTba", { price: cheapestPrice }) : tp("tileSubTbaNoPrice")}
+              onOpen={canEdit ? () => { setSignupError(null); setPriceOpen(true); } : undefined} />
+          )}
+          {signupOn && (
             <Tile testId="pricing-tile-signup" hue={PRICING_HUES.signup} icon={<CalendarClock />} label={ts("title")}
               value={!signup!.opensLater ? ts("rowValueNow") : signup!.opensAt ? formatOpensAt(signup!.opensAt, event?.timezone) : ts("rowValueLater")}
               sub={!signup!.opensLater ? ts("rowSubNow")
@@ -589,7 +630,7 @@ export function PricingView({
         <PricingSectionHeading
           title={tx("ticketsHeading")}
           description={[
-            canEdit ? tx("ticketsIntro") : tx("ticketsIntroLocked"),
+            priceTba ? tp("ticketsIntro") : canEdit ? tx("ticketsIntro") : tx("ticketsIntroLocked"),
             tiers.length > 0 ? tx(currencySold ? "currencyLineLocked" : "currencyLine", { currency: currencyDisplayName(currency) }) : "",
           ].filter(Boolean).join(" ")}
           action={canEdit ? (
@@ -673,7 +714,10 @@ export function PricingView({
                     </span>
                   </span>
                   <span className="grid grid-cols-2 gap-x-4 gap-y-3 pl-[54px] sm:flex sm:items-center sm:gap-0 sm:pl-0">
-                    <Col label={tx("price")}>{price}</Col>
+                    <Col label={tx("price")}>
+                      {price}
+                      {priceTba && <span className="block text-[12px] font-normal text-zinc-400" data-testid="ticket-price-hidden">{tp("notShownYet")}</span>}
+                    </Col>
                     <Col label={tx("places")}>
                       {cap != null
                         ? <>{cap}{capSet && <Own label={tx("own")} />}</>
@@ -738,12 +782,24 @@ export function PricingView({
           pressed, so closing leaves the event as it was. */}
       {signupOpen && signup && (
         <SignupOpensWindow
-          value={{ opensLater: signup.opensLater, opensAt: signup.opensAt, interestList: signup.interestList }}
+          value={{ opensLater: signup.opensLater, opensAt: signup.opensAt, interestList: signup.interestList, ...(priceTba ? { priceTba: true } : {}) }}
           opening={signup.opensLater ? { listCount: signup.notifyList ? signup.interest?.total ?? 0 : 0 } : null}
           saving={signupSaving}
           error={signupError}
           onSave={saveSignup}
           onClose={() => setSignupOpen(false)}
+        />
+      )}
+
+      {priceOpen && signup && (
+        <PriceWindow
+          priceTba={priceTba}
+          shownPrice={cheapestPrice}
+          signupSetting={!signup.opensLater ? ts("rowValueNow") : signup.opensAt ? formatOpensAt(signup.opensAt, event?.timezone) : ts("manual")}
+          saving={signupSaving}
+          error={signupError}
+          onSave={savePrice}
+          onClose={() => setPriceOpen(false)}
         />
       )}
 
