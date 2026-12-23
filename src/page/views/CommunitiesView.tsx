@@ -447,9 +447,17 @@ export const COMMUNITIES_CSS = `
 .emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:999px;background:#fff;border:1px solid rgba(21,21,21,.08);font-size:14px;font-weight:500;color:#18181b;box-sizing:border-box}
 .emui-cm-chip-av{width:32px;height:32px;border-radius:999px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
 @media (max-width:767px){
-  .emui-cm-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px;padding:16px}
-  .emui-cm-who{grid-column:1/-1}
-  .emui-cm-end{grid-column:1/-1}
+  /* Phones: the community with a chevron on its own line (the whole card is the
+     link, so the "Manage listing" words go), then the four figures as one strip
+     with thin dividers, so they read as a set instead of loose numbers. */
+  .emui-cm-row{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:16px}
+  .emui-cm-who{grid-column:1/-1;padding-right:28px;margin-bottom:14px}
+  .emui-cm-n{padding:12px 2px 2px;border-top:1px solid rgba(21,21,21,.08);text-align:center}
+  .emui-cm-n+.emui-cm-n{border-left:1px solid rgba(21,21,21,.08)}
+  .emui-cm-n b{font-size:17px}
+  .emui-cm-n small{font-size:12px;white-space:normal}
+  .emui-cm-end{position:absolute;top:24px;right:12px}
+  .emui-cm-end .cbt-lh-cue{font-size:0;gap:0}
 }
 @media (prefers-reduced-motion:reduce){.emui-cm-link{transition:none}}
 `;

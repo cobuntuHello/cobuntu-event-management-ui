@@ -515,9 +515,9 @@ export function PeopleFilterToolbar<T>({ cfg, people, questions, filters, onFilt
     // into the Filter sheet there, so the row never wraps or truncates
     // ("Sort: N…"). From sm up the three buttons sit side by side.
     <div className="relative flex shrink-0 gap-2" data-testid="people-filter-toolbar">
-      <div className="shrink-0">
+      <div className="min-w-0">
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} data-testid="filter-open" data-variant="muted"
-          className={`${MUTED_BTN} px-4`} style={MUTED_STYLE}>
+          className={`${MUTED_BTN} min-w-0 px-4`} style={MUTED_STYLE}>
           <ListFilter className="h-4 w-4" aria-hidden />
           {t("filter")}
           {n > 0 && (
