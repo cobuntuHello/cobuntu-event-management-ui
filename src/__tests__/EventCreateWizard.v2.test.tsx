@@ -147,6 +147,19 @@ describe("EventCreateWizard v2: a member's own event", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("previews the saved event's cover on the created screen: its picture, or its made cover", async () => {
+    const { tr } = renderWizard();
+    await pastHosting();
+    await waitFor(() => expect(page()).toBe("details"));
+    press("Next");
+    await waitFor(() => expect(page()).toBe("tickets"));
+    press("Create event");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText("Congratulations, it's created")).toBeTruthy());
+    // The saved event has no picture: the made cover, never an empty slot.
+    expect(document.querySelector("[data-cover]")).not.toBeNull();
+  });
+
   it("sends the event's own sign-up form with the create (T-421)", async () => {
     const form = { fields: [{ id: "diet", type: "SHORT_TEXT", label: "Dietary needs" }], stepLabels: [""] };
     h.fake = fake({ sharedForm: form });

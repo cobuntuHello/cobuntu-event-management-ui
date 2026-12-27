@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import { CalendarClock } from "lucide-react";
 import { eventDateLocale, formatEventDate, formatEventTime, getTimezoneAbbr, PencilIcon, missingRequirementLabel } from "../helpers";
 import { useEventT } from "../../create-wizard/i18n";
-import { EventBannerPlaceholder } from "../../ui/event-banner-placeholder";
+import { ListingCover, coverFromEvent } from "@cobuntu/management-ui-shared";
 
 interface Props {
   event: any;
@@ -107,11 +107,7 @@ export function EventCard({
             {!curateLocked && (
               <button onClick={onEditBanner} className="absolute inset-0 w-full h-full z-10 cursor-pointer" style={{ bottom: "40px" }} />
             )}
-            {event.bannerUrl ? (
-              <img src={event.bannerUrl} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <EventBannerPlaceholder seed={event.name || event.id} />
-            )}
+            <ListingCover listing={coverFromEvent(event)} priority />
             {!curateLocked && (
               <div onClick={onEditBanner}
                 className="absolute top-3 right-3 h-8 w-8 bg-black/60 backdrop-blur-sm rounded-full flex items-center justify-center cursor-pointer hover:bg-black/80 transition-all z-20 opacity-0 group-hover:opacity-100">
