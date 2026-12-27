@@ -23,7 +23,7 @@ import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
 import { SignupOpensWindow } from "../../signup/SignupOpensWindow";
 import { PriceWindow } from "../../signup/PriceWindow";
-import { signupApi, type EventSignup, type SignupDraft } from "../../signup/api";
+import { SignupApiError, signupApi, type EventSignup, type SignupDraft } from "../../signup/api";
 import { formatOpensAt } from "../../signup/format";
 import { useEventT } from "../../create-wizard/i18n";
 import { tierPrice, tierHasForm } from "../tierFacts";
@@ -341,7 +341,8 @@ export function PricingView({
       showToast(signup?.opensLater && !next.opensLater ? ts("opened") : ts("saved"));
       onUpdate();
     } catch (e) {
-      setSignupError(e instanceof Error && e.message ? e.message : tc("failedToUpdate"));
+      // "Now" on a paid event with no date: the date comes first.
+      setSignupError(e instanceof SignupApiError && e.code === "EVENT_NOT_SCHEDULED" ? ts("needsDate") : e instanceof Error && e.message ? e.message : tc("failedToUpdate"));
     } finally {
       setSignupSaving(false);
     }
