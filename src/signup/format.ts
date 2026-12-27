@@ -19,6 +19,18 @@ export function formatOpensAt(iso: string, timeZone?: string | null): string {
   }
 }
 
+/** "12 March 2027" in the page's language and the event's zone. */
+export function formatDay(iso: string, timeZone?: string | null): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const style = { day: "numeric", month: "long", year: "numeric" } as const;
+  try {
+    return new Intl.DateTimeFormat(pageLang(), { ...style, ...(timeZone ? { timeZone } : {}) }).format(d);
+  } catch {
+    return new Intl.DateTimeFormat("en", style).format(d);
+  }
+}
+
 /** The new event's default: sign-up opens with the event, as today. */
 export const SIGNUP_DEFAULT: SignupDraft = { opensLater: false, opensAt: null, interestList: true, priceTba: false };
 

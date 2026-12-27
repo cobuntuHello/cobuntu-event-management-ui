@@ -60,7 +60,7 @@ export const SIGNUP_MESSAGES_EN = {
         previewFailed: "The preview didn't load. The email still goes out.",
         needsTicket: "Add a ticket first. Sign-up opens on the tickets you've published.",
         needsPrice: "Announce the price first: Pricing, then Price.",
-        needsDate: "Set a date first. An event with a paid ticket needs one before sign-up opens.",
+        needsDate: "Set a date first, or agree in Pricing to take payments without one.",
         openButton: "Open sign-up",
         scheduleButton: "Schedule",
         opened: "Sign-up is open",
