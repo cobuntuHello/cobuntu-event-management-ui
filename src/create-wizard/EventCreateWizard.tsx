@@ -15,6 +15,9 @@ import {
   resolveCreateStepsV2, previousStepV2, createStepOf, stepCounterV2, type CreateStepV2,
   CreatedStep, LiveStep, WaitingStep, RequestSentStep, PackageStep, canRequest, StepProgressV2, StepTitleV2,
   useSharedT,
+  ListingCover,
+  coverFromEvent,
+  type CoverEvent,
 } from "@cobuntu/management-ui-shared";
 import { Calendar, Check, History, Send, Store, Ticket, Users } from "lucide-react";
 import { EventForm, type EventFormData } from "../components/EventForm";
@@ -575,7 +578,7 @@ function WizardInner({
     setStep(target);
   }
 
-  const [created, setCreated] = useState<{ id: string; slug: string; name: string; outcome: CreateOutcome; waiting?: boolean } | null>(null);
+  const [created, setCreated] = useState<{ id: string; slug: string; name: string; cover: CoverEvent; outcome: CreateOutcome; waiting?: boolean } | null>(null);
   /*
    * The event itself always creates fine even when the donations PUT that
    * follows it fails (see handleSubmit) — it is a best-effort sidecar call,
@@ -1170,7 +1173,7 @@ function WizardInner({
             requestedListing: effectiveOwnership === "personal" ? false : undefined,
           });
       const name = (formDataRef.current?.name || "").trim();
-      setCreated({ id: event.id, slug: target, name, outcome, ...(waiting ? { waiting: true } : {}) });
+      setCreated({ id: event.id, slug: target, name, cover: coverFromEvent(event), outcome, ...(waiting ? { waiting: true } : {}) });
       setCreating(false);
       // v2: the flow goes on. onDone fires when the host leaves it (finishV2).
       if (v2) {
@@ -1617,7 +1620,7 @@ function WizardInner({
             <CreatedStep
               kind="event"
               name={created.name}
-              preview={<EventPreview d={formDataRef.current} />}
+              preview={<EventPreview d={formDataRef.current} cover={created.cover} />}
               onViewPage={() => finishV2(hrefs.viewEvent(created.slug))}
               onManage={() => finishV2(hrefs.manageEvent(created.slug))}
             />
@@ -1627,7 +1630,7 @@ function WizardInner({
               kind="event"
               name={created.name}
               communityName={communityName}
-              preview={<EventPreview d={formDataRef.current} />}
+              preview={<EventPreview d={formDataRef.current} cover={created.cover} />}
               onManage={() => finishV2(hrefs.manageEvent(created.slug))}
             />
           )}
@@ -1636,7 +1639,7 @@ function WizardInner({
               kind="event"
               name={created.name}
               communityName={communityName}
-              preview={<EventPreview d={formDataRef.current} />}
+              preview={<EventPreview d={formDataRef.current} cover={created.cover} />}
               link={absoluteUrl(hrefs.viewEvent(created.slug))}
               onViewPage={() => finishV2(hrefs.viewEvent(created.slug))}
               onManage={() => finishV2(hrefs.manageEvent(created.slug))}
@@ -1839,14 +1842,19 @@ function v2NextOf(steps: readonly string[], step: string): string | null {
   return i >= 0 && i < steps.length - 1 ? steps[i + 1]! : null;
 }
 
-/** The event the way guests will see it, from what the host just filled in. */
-function EventPreview({ d }: { d: EventFormData | null }) {
+/**
+ * The event the way guests will see it: its cover as the server saved it
+ * (its picture, or its made cover), beside what the host just filled in.
+ */
+function EventPreview({ d, cover }: { d: EventFormData | null; cover: CoverEvent }) {
   if (!d) return null;
   const when = !d.dateTba && d.startDate ? new Date(d.startDate) : null;
   const where = d.physicalLocation?.trim();
   return (
     <div className="flex gap-4 rounded-2xl bg-white p-4 shadow-sm">
-      {d.bannerUrl ? <img src={d.bannerUrl} alt="" className="h-[150px] w-[150px] flex-none rounded-xl object-cover" /> : null}
+      <span className="h-[150px] w-[150px] flex-none overflow-hidden rounded-xl" aria-hidden="true">
+        <ListingCover listing={cover} />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
         <span className="text-2xl font-semibold leading-tight text-zinc-900" style={{ fontFamily: "var(--heading-font, inherit)" }}>{d.name}</span>
         {when && (

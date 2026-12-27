@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { stepLabel, BannerPlaceholder, usePortalTarget, type CreateStepId, useScrollLock } from "@cobuntu/management-ui-shared";
+import { stepLabel, ListingCover, usePortalTarget, type CreateStepId, useScrollLock } from "@cobuntu/management-ui-shared";
 import { useWizardT, type NamespacedT } from "./i18n";
 import type { EventDraftSummary } from "./types";
 import { Trash2 } from "lucide-react";
@@ -124,11 +124,11 @@ export function ResumeDraftStep({
                 lead ? "py-4" : "py-3"
               } ${onDiscard ? "pr-14" : "pr-4"} ${opening ? "border-current/25" : ""}`}
             >
-              {/* A gradient seeded on the draft id: the draft list carries no
-                  cover image, and the same artwork every visit is what makes a
-                  row recognisable. */}
+              {/* The draft's made cover: the list carries no picture or date,
+                  so the cover prints neither, and the same artwork every visit
+                  is what makes a row recognisable. */}
               <span className={`shrink-0 overflow-hidden rounded-xl ${lead ? "h-16 w-16" : "h-12 w-12"}`} aria-hidden="true">
-                <BannerPlaceholder seed={draft.id} />
+                <ListingCover listing={{ kind: "event", id: draft.id, name: draft.name ?? "", startDate: null }} size="tiny" />
               </span>
 
               <span className="min-w-0 flex-1">
