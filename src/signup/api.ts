@@ -21,6 +21,16 @@ export interface EventSignup {
    * Absent on a backend older than the feature: read as false.
    */
   priceTba?: boolean;
+  /** The missing date is what closes sign-up. */
+  needsDate?: boolean;
+  /**
+   * The host agreed to take money before there is a date
+   * (docs/features/dateless-signup.md, Release 3). Absent on an older backend.
+   */
+  undatedTerms?: boolean;
+  /** Hosts, once money came in without a date: the last day to set one, and when the event must be over. */
+  setDateBy?: string | null;
+  endBy?: string | null;
   /** Public: hidden (null) below 5. */
   interestCount?: number | null;
   viewerOnList?: boolean;

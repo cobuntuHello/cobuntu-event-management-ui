@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { EventTimestamps } from "../ui/event-timestamps";
 import { useEventT } from "../create-wizard/i18n";
+import { useUpdateEvent } from "../config";
+import { UndatedTermsWindow } from "../signup/UndatedTermsWindow";
 import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { CalendarClock } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
@@ -138,10 +140,39 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
   const [saving, setSaving] = useState(false);
   // "Date to be announced" (T-320): on when the event has no start date yet.
   const [tba, setTba] = useState<boolean>(!event.startDate);
+  /*
+   * Taking the date off an event that takes payments: the server asks for the
+   * terms first (UNDATED_TERMS_REQUIRED). Holds that save, to send it again
+   * with the agreement once the host gives it.
+   */
+  const [termsFor, setTermsFor] = useState<Record<string, unknown> | null>(null);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const updateEvent = useUpdateEvent();
+
+  function failed(err: any, body: Record<string, unknown>) {
+    if (err?.code !== "UNDATED_TERMS_REQUIRED") { showToast(err.message); return; }
+    setTermsError(null);
+    setTermsFor(body);
+  }
+
+  async function agree() {
+    if (!termsFor || saving) return;
+    setSaving(true);
+    try {
+      await updateEvent(communityTag, event.id, { ...termsFor, acceptUndatedTerms: true });
+      showToast(t("updated"));
+      onSaved();
+    } catch (err: any) {
+      setTermsError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function save() {
     if (!tba && (!startDate || !endDate)) return;
     setSaving(true);
+    let body: Record<string, unknown> = {};
     try {
       /*
        * BOTH dates as null is the server's "clear the schedule" signal; a single
@@ -157,13 +188,14 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
           };
       // Asks "tell your attendees?" first when people are registered: a new
       // date or time is exactly what they need to hear about.
-      const outcome = await flow.save({ ...schedule, timezone });
+      body = { ...schedule, timezone };
+      const outcome = await flow.save(body);
       if (outcome === "saved") {
         showToast(t("updated"));
         onSaved();
       }
     } catch (err: any) {
-      showToast(err.message);
+      failed(err, body);
     } finally {
       setSaving(false);
     }
@@ -177,10 +209,14 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
       showToast(notify ? tn("savedAndEmailing", { count }) : t("updated"));
       onSaved();
     } catch (err: any) {
-      showToast(err.message);
+      failed(err, { ...flow.pending?.body, notifyAttendees: notify });
     } finally {
       setSaving(false);
     }
+  }
+
+  if (termsFor) {
+    return <UndatedTermsWindow removesDate onAgree={agree} onClose={() => setTermsFor(null)} saving={saving} error={termsError} />;
   }
 
   if (flow.pending) {

@@ -23,6 +23,7 @@ import { useEventManagementConfig, useJsonHeaders, useEventManageClient } from "
 import { useCan, useEndedOnly } from "../../lib/manageAccess";
 import { SignupOpensWindow } from "../../signup/SignupOpensWindow";
 import { PriceWindow } from "../../signup/PriceWindow";
+import { UndatedSalesNote } from "../../signup/UndatedSalesNote";
 import { SignupApiError, signupApi, type EventSignup, type SignupDraft } from "../../signup/api";
 import { formatOpensAt } from "../../signup/format";
 import { useEventT } from "../../create-wizard/i18n";
@@ -605,6 +606,11 @@ export function PricingView({
           <Lock className="h-[18px] w-[18px] shrink-0" aria-hidden />
           {tx("endedNote")}
         </div>
+      )}
+
+      {!endedOnly && event && (
+        <UndatedSalesNote event={{ ...event, id: event.id ?? eventId }} communityTag={communityTag}
+          takesDonations={loadDonationFromEvent(event).enabled} onUpdate={onUpdate} showToast={showToast} />
       )}
 
       {/* FOR THE WHOLE EVENT: what every ticket uses unless it has its own. */}

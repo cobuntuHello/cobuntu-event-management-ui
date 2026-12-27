@@ -453,7 +453,8 @@ export function useUpdateEvent(): (
       const res = await client.fetch("event.update", { communityTag, eventId }, { body: JSON.stringify(body), ...(init?.keepalive ? { keepalive: true } : {}) });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("failedToUpdate"));
+        // `code` for the callers that answer one (UNDATED_TERMS_REQUIRED in the date dialog).
+        throw Object.assign(new Error(err.error || t("failedToUpdate")), { code: err.code ?? null });
       }
       return res.json();
     },

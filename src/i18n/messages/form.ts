@@ -71,7 +71,7 @@ export const FORM_MESSAGES_EN = {
         businessModelBody: "Choose how people can get access. You can change these later.",
         // T-320: shown on the pricing step while "Date to be announced" is on.
         tbaTicketsTitle: "Paid tickets open once you set a date",
-        tbaTicketsBody: "If every ticket is free, people can sign up now. With a paid ticket, sign-up opens once the event has a date.",
+        tbaTicketsBody: "If every ticket is free, people can sign up now. With a paid ticket, sign-up opens once the event has a date, or when you agree in Manage, Pricing to take payments without one.",
         presetFreeTitle: "Free entry",
         presetFreeBody: "Anyone who can see the event can RSVP, no approval needed.",
         presetPaidTitle: "Paid entry",
@@ -270,7 +270,7 @@ export const FORM_MESSAGES_EN = {
       eventTimestamps: {
         // A dateless event takes sign-ups when every ticket is free; the server decides (signup.needsDate).
         tbaLabel: "Date to be announced",
-        tbaHint: "The event shows \"Date to be announced\". If every ticket is free, people can sign up now. With a paid ticket, sign-up opens once the event has a date.",
+        tbaHint: "The event shows \"Date to be announced\". If every ticket is free, people can sign up now. With a paid ticket, sign-up opens once the event has a date, or when you agree in Manage, Pricing to take payments without one.",
         selectDate: "Select date",
         select: "Select",
         start: "Start",
