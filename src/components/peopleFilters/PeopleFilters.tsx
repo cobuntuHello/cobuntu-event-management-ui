@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSheet } from "@cobuntu/management-ui-shared";
 import {
   ArrowUpDown, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Gift, Layers,
   ListFilter, Rows3, Search, Ticket, X,
@@ -99,10 +100,14 @@ function CheckBox({ on }: { on: boolean }) {
   );
 }
 
-/** Close on a press outside and on Escape. */
+const PHONE = "(max-width: 639.98px)";
+/** Known on the first render, so a sheet is not drawn as a popover for a frame. */
+const phoneNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && !!window.matchMedia(PHONE)?.matches;
+
+/** Close on a press outside and on Escape. On a phone the sheet does both itself. */
 function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || phoneNow()) return;
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("mousedown", down);
@@ -124,10 +129,10 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, onC
  * cover the tab's box and sit under the app's bottom bar.
  */
 function usePhone() {
-  const [phone, setPhone] = React.useState(false);
+  const [phone, setPhone] = React.useState(phoneNow);
   React.useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 639.98px)");
+    const mq = window.matchMedia(PHONE);
     const sync = () => setPhone(mq.matches);
     sync();
     mq.addEventListener("change", sync);
@@ -136,19 +141,25 @@ function usePhone() {
   return phone;
 }
 
-function Floating({ onClose, width, children, label }: { onClose: () => void; width: string; children: React.ReactNode; label: string }) {
+function Floating({ onClose, width, children, label }: { onClose: () => void; width: string; label: string;
+  /** Given the way to close it: on a phone that slides the sheet away first. */
+  children: (close: () => void) => React.ReactNode;
+}) {
   const phone = usePhone();
+  const sheet = useSheet({ open: phone, onClose });
+  const close = phone ? sheet.dismiss : onClose;
   const layer = (
     <>
-      <div className="fixed inset-0 z-[90] bg-black/35 sm:bg-transparent" onClick={onClose} aria-hidden />
+      <div ref={phone ? sheet.scrimRef : undefined} className="fixed inset-0 z-[90] bg-black/35 sm:bg-transparent" onClick={close} aria-hidden />
       <div
+        ref={phone ? sheet.panelRef : undefined}
         role="dialog"
         aria-label={label}
         className={`fixed inset-x-0 bottom-0 z-[91] flex max-h-[88vh] flex-col rounded-t-[22px] shadow-[0_-8px_30px_rgba(10,10,10,.12)] sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[min(640px,80vh)] sm:rounded-[14px] sm:border sm:shadow-[0_12px_40px_rgba(10,10,10,.14)] ${width}`}
         style={{ background: BG, borderColor: tone(8), color: TEXT }}
       >
         <span aria-hidden className="mx-auto mt-2 h-[5px] w-10 shrink-0 rounded-full sm:hidden" style={{ background: tone(18) }} />
-        {children}
+        {children(close)}
       </div>
     </>
   );
@@ -203,17 +214,19 @@ function ChoiceMenu<K extends string>({ icon, label, title, value, choices, onPi
       </button>
       {open && (
         <Floating onClose={close} width="sm:w-[280px]" label={title}>
-          <Heading icon={icon} title={title} onClose={close} closeLabel={closeLabel} />
+          {(dismiss) => (<>
+          <Heading icon={icon} title={title} onClose={dismiss} closeLabel={closeLabel} />
           <div role="radiogroup" aria-label={title} className="overflow-y-auto px-2 pb-5 sm:pb-2">
             {choices.map((c) => (
               <button key={c.key} type="button" role="radio" aria-checked={c.key === value}
-                onClick={() => { onPick(c.key); close(); }}
+                onClick={() => { onPick(c.key); dismiss(); }}
                 className="flex min-h-[48px] w-full items-center gap-3 rounded-[10px] px-3 text-left text-[15px] cursor-pointer hover:bg-[rgba(128,128,128,0.06)] sm:min-h-[44px] sm:text-[14px]">
                 <span className="flex-1">{c.label}</span>
                 {c.key === value && <Check className="h-[18px] w-[18px]" />}
               </button>
             ))}
           </div>
+          </>)}
         </Floating>
       )}
     </div>
@@ -256,6 +269,7 @@ function FilterPanel<T>({ cfg, people, questions, value, order, onApply, onClose
   const [drilled, setDrilled] = React.useState(false);
   const pick = (d: Dimension) => { setDim(d); setDrilled(true); };
   React.useEffect(() => {
+    if (phoneNow()) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -365,7 +379,8 @@ function FilterPanel<T>({ cfg, people, questions, value, order, onApply, onClose
 
   return (
     <Floating onClose={onClose} width="sm:w-[640px]" label={t(`title_${cfg.noun}`)}>
-      <Heading icon={<ListFilter />} title={t(`title_${cfg.noun}`)} subtitle={t("subtitle")} onClose={onClose} closeLabel={t("close")}
+      {(dismiss) => (<>
+      <Heading icon={<ListFilter />} title={t(`title_${cfg.noun}`)} subtitle={t("subtitle")} onClose={dismiss} closeLabel={t("close")}
         onBack={drilled ? () => setDrilled(false) : undefined} backLabel={t("back")} />
       <div className="flex min-h-0 flex-1 overflow-hidden sm:border-t" style={{ borderColor: tone(7) }}>
         <div className={`${drilled ? "hidden" : "block"} min-h-0 w-full overflow-y-auto px-2 pb-2 sm:block sm:w-[270px] sm:shrink-0 sm:border-r sm:p-2.5`}
@@ -407,11 +422,12 @@ function FilterPanel<T>({ cfg, people, questions, value, order, onApply, onClose
       </div>
       {/* Sticky: always on screen, whatever the panel scrolls. */}
       <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 pb-5 pt-3 sm:px-5 sm:py-3.5" style={{ borderColor: tone(7) }}>
-        <button type="button" onClick={onClose} className={MUTED_BTN} style={MUTED_STYLE} data-variant="muted">{t("cancel")}</button>
+        <button type="button" onClick={dismiss} className={MUTED_BTN} style={MUTED_STYLE} data-variant="muted">{t("cancel")}</button>
         <button type="button" onClick={() => onApply(draft, draftOrder)} className={PRIMARY_BTN} style={PRIMARY_STYLE} data-testid="filter-apply" data-variant="primary">
           {t("show", { count: shown })}
         </button>
       </div>
+      </>)}
     </Floating>
   );
 }
