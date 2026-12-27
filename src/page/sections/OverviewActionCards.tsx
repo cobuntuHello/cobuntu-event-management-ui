@@ -31,6 +31,12 @@ interface Props {
   isEventPast: boolean;
   isEventLive: boolean;
   /**
+   * Nobody holds a place on the event. A live event like that can still be
+   * deleted (the server allows it since Dec 2026): it went live by mistake,
+   * nobody is turning up. Cancel stays refused once it has started.
+   */
+  nobodySignedUp?: boolean;
+  /**
    * When true, Delete Event locks regardless of lifecycle. Orphaning
    * financial state (sales / payouts / invoices / disputes) by hard-
    * deleting an event with paid registrations is unsafe; the host
@@ -124,7 +130,7 @@ interface Props {
  * (actionTones), repeated on the badge of the dialog it opens.
  */
 export function OverviewActionCards({
-  isPublished, isCancelled = false, isEventPast, isEventLive, hasPaidAttendees,
+  isPublished, isCancelled = false, isEventPast, isEventLive, nobodySignedUp = false, hasPaidAttendees,
   canConfigureSettings = true,
   readOnly = false,
   roleCan = {},
@@ -144,8 +150,8 @@ export function OverviewActionCards({
   // ended (the backend's rules, EventLifecycleService).
   const cancelDisabled = readOnly || !rc.publish || isEventPast || (!isCancelled && isEventLive);
   // Delete is off for good reasons that have nothing to explain (no rights,
-  // read-only, the event is happening now) ...
-  const deleteOff = (readOnly && !deleteWhileReadOnly) || !rc.delete || isEventLive;
+  // read-only, the event is happening now with people at it) ...
+  const deleteOff = (readOnly && !deleteWhileReadOnly) || !rc.delete || (isEventLive && !nobodySignedUp);
   // ... and BLOCKED by paid sales, which the host can act on (refund, or
   // cancel the event instead), so that one still opens the dialog that says so.
   const deleteBlocked = !deleteOff && hasPaidAttendees;

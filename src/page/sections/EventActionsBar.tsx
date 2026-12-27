@@ -24,7 +24,7 @@ import {
   CreateGroupChatModal,
   EventChatCapacityNotice,
 } from "@cobuntu/event-management-ui";
-import { getEventStatus, apiBase, authHeaders } from "../helpers";
+import { getEventStatus, placesHeld, apiBase, authHeaders } from "../helpers";
 import { useEventManagementConfig, useEventManageClient } from "../../config";
 import { useCan, useCanDelete, useCanEdit } from "../../lib/manageAccess";
 import { OverviewActionCards } from "./OverviewActionCards";
@@ -184,6 +184,7 @@ export function EventActionsBar({ event, communityTag, isPublished, onUpdate, on
         isCancelled={isCancelled}
         isEventPast={!!status.isPast}
         isEventLive={!!status.isLive}
+        nobodySignedUp={placesHeld(event) === 0}
         hasPaidAttendees={paidSales}
         salesCount={salesCount}
         ownerActions={ownerActions}
