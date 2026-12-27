@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useEventManagementConfig } from "../../config";
 import { useEventT } from "../../create-wizard/i18n";
 import { UserAvatarFallback } from "../../ui/user-avatar-fallback";
 import type { ViewKey } from "../../page/sections/SectionsNav";
 import { BRAND, PAGE_BG, TEXT, HAIRLINE, HAIRLINE_SOFT, pill, tone } from "../manageTable";
 import type { Host } from "./HostChip";
-import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption, useScrollLock } from "@cobuntu/management-ui-shared";
+import { ItemRoleCapabilityList, ItemRoleRadioList, type ItemRoleOption, useSheet } from "@cobuntu/management-ui-shared";
 import { capabilityLists, roleKey, type AssignableEventRole, type EventItemRole } from "./eventRoles";
 import { portalTo } from "../../ui/portal-to";
 
@@ -85,20 +85,18 @@ export function HostPanel({
   const closeRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
-  // Slides in on the frame after mount, so the off-screen start is what paints first.
-  const [shown, setShown] = useState(false);
-  // T-450: the page behind does not scroll while this is open (iOS included).
-  useScrollLock(true);
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  // Up from the bottom on a phone, in from the right from `md` up. Escape is below: it backs out of the confirm step first.
+  const sheet = useSheet({ open: true, onClose, busy: removing, docked: "below-md", undocked: "side", escape: false });
+  const { panelRef: sheetRef, dismiss } = sheet;
+  const setPanel = useCallback((el: HTMLElement | null) => {
+    panelRef.current = el;
+    return sheetRef(el);
+  }, [sheetRef]);
 
   // Focus in on open, back to whatever opened it (the row) on close.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     return () => { opener?.focus?.(); };
   }, []);
 
@@ -111,11 +109,11 @@ export function HostPanel({
       if (e.key !== "Escape" || removing) return;
       // Escape backs out of the confirm step first, then closes.
       if (confirming) setConfirming(false);
-      else onClose();
+      else dismiss();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirming, removing, onClose]);
+  }, [confirming, removing, dismiss]);
 
   /** Keep Tab inside the panel. */
   function trapTab(e: React.KeyboardEvent) {
@@ -203,17 +201,18 @@ export function HostPanel({
   return portalTo(
     <>
       <div
-        className={`fixed inset-0 z-[120] transition-opacity duration-300 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
+        ref={sheet.scrimRef}
+        className="fixed inset-0 z-[120]"
         style={{ background: "rgba(10,10,10,0.32)" }}
-        onClick={() => { if (!removing) onClose(); }}
+        onClick={dismiss}
       />
       <aside
-        ref={panelRef}
+        ref={setPanel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={trapTab}
-        className={`fixed inset-x-0 bottom-0 z-[120] flex max-h-[88vh] flex-col overflow-y-auto rounded-t-[20px] transition-transform duration-300 ease-out motion-reduce:transition-none md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none ${shown ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-x-full md:translate-y-0"}`}
+        className="fixed inset-x-0 bottom-0 z-[120] flex max-h-[88vh] flex-col overflow-y-auto rounded-t-[20px] md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none"
         style={{ background: PAGE_BG, color: TEXT, boxShadow: "-16px 0 40px rgba(10,10,10,0.14)" }}
       >
         {/* Brand-tinted band with the avatar overlapping its bottom edge. */}
@@ -222,7 +221,7 @@ export function HostPanel({
           <button
             ref={closeRef}
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             disabled={removing}
             aria-label={tx("close")}
             className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full cursor-pointer disabled:cursor-not-allowed"

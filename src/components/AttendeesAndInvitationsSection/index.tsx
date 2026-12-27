@@ -12,6 +12,7 @@ import {
   LedgerIcon,
   downloadTable,
   type ExportFormat,
+  useSheet,
 } from "@cobuntu/management-ui-shared";
 import {
   ManageCard, ColumnHeader, StatusDot, Chevron, pill, tone,
@@ -2012,12 +2013,8 @@ function MoreMenu({ label, buttonLabel, items }: {
 }) {
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  // Hidden from `sm` up, so where it shows it is always docked.
+  const sheet = useSheet({ open, onClose: () => setOpen(false), docked: "always" });
 
   return (
     <div className="relative min-w-0 sm:hidden">
@@ -2036,10 +2033,11 @@ function MoreMenu({ label, buttonLabel, items }: {
       </button>
       {/* Mounted at the page root: the tab's fade-in wrapper keeps a `translate`, which would make this
           `fixed` layer cover only the tab's box and sit under the app's bottom bar. */}
-      {open && portalTo(
+      {sheet.mounted && portalTo(
         <>
-          <div className="fixed inset-0 z-[90] bg-black/35" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div ref={sheet.scrimRef} className="fixed inset-0 z-[90] bg-black/35" onClick={sheet.dismiss} aria-hidden="true" />
           <div
+            ref={sheet.panelRef}
             role="menu"
             aria-label={label}
             className="fixed inset-x-0 bottom-0 z-[91] rounded-t-[22px] px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(10,10,10,.12)]"
