@@ -635,8 +635,9 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   );
   const [startDate, setStartDate] = useState<Date | null>(initialData?.startDate || null);
   const [endDate, setEndDate] = useState<Date | null>(initialData?.endDate || null);
-  // T-320. Off unless the caller says so: a fresh form starts dated (today,
-  // pre-filled below) and the host opts in to "Date to be announced".
+  // T-320. Off unless the caller says so: the host either picks a date or opts
+  // in to "Date to be announced". A fresh form starts with NO date (see
+  // pickStartDate below for why it is never pre-filled).
   const [dateTba, setDateTba] = useState<boolean>(initialData?.dateTba === true);
   const [startTime, setStartTime] = useState(initialData?.startTime || "15:00");
   const [endTime, setEndTime] = useState(initialData?.endTime || "16:00");
@@ -1146,24 +1147,25 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   // Validation
   const [formErrors] = useState<Record<string, string>>({});
 
-  // Initialize dates
-  useEffect(() => {
-    if (!initialData?.startDate && !startDate) {
-      const now = new Date();
-      setStartDate(now);
-      setEndDate(now);
-      const mins = now.getMinutes();
-      const rounded = Math.ceil(mins / 30) * 30;
-      const next = new Date(now);
-      next.setMinutes(rounded >= 60 ? 0 : rounded);
-      if (rounded >= 60) next.setHours(next.getHours() + 1);
-      next.setSeconds(0);
-      setStartTime(next.toTimeString().slice(0, 5));
-      const end = new Date(next);
-      end.setHours(end.getHours() + 1);
-      setEndTime(end.toTimeString().slice(0, 5));
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+   * NO DATE UNTIL THE HOST PICKS ONE (Dec 2026).
+   *
+   * A fresh form used to pre-fill today with the next half hour. Stella at
+   * Pathseekers created a series of monthly sessions and left the date as it
+   * was on two of them: both started at 18:00 that day, went live the minute
+   * they were saved, and a live event cannot be re-dated (EventLifecycleService
+   * .updateEvent), so they were stuck. A date the host never chose is a guess,
+   * and a wrong guess here is expensive, so the form starts empty: the wizard
+   * asks for a start date (or "Date to be announced") before it goes on.
+   *
+   * Picking a start date fills an empty end date with the same day (most
+   * events end the day they start), and moves an end date that would now be
+   * before the start, so the host only has to pick one day.
+   */
+  const pickStartDate = (d: Date | null) => {
+    setStartDate(d);
+    if (d && (!endDate || endDate < d)) setEndDate(d);
+  };
 
   /*
    * One translation, used by both the payload and the icons, so they cannot
@@ -1598,7 +1600,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
               startTime={startTime}
               endTime={endTime}
               timezone={timezone}
-              onStartDateChange={setStartDate}
+              onStartDateChange={pickStartDate}
               onEndDateChange={setEndDate}
               onStartTimeChange={setStartTime}
               onEndTimeChange={setEndTime}

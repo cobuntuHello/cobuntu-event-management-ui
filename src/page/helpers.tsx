@@ -137,6 +137,21 @@ export function storefrontListing(event: any, communityTag?: string): any {
   return here ?? rows.find((r) => !r?.otherCommunity) ?? rows[0];
 }
 
+/**
+ * People holding a place on the event: a PENDING or APPROVED attendance, the
+ * server's own count (countPlacesHeld). A live event nobody holds a place on
+ * can still be re-dated and deleted (Dec 2026); one somebody signed up for is
+ * frozen. Without the attendee list it falls back to the count of every row,
+ * so the page stays as strict as before rather than offering what the server
+ * would refuse.
+ */
+export function placesHeld(event: any): number {
+  if (Array.isArray(event?.attendees)) {
+    return event.attendees.filter((a: any) => a?.status === "PENDING" || a?.status === "APPROVED").length;
+  }
+  return event?._count?.attendees || 0;
+}
+
 export function getEventStatus(event: any, communityTag?: string) {
   const now = new Date();
   const startDate = event?.startDate ? new Date(event.startDate) : null;
