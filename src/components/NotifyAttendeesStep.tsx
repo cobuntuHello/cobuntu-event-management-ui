@@ -98,9 +98,15 @@ interface StepProps {
   onBack: () => void;
   /** true = save and email the attendees; false = save only. */
   onConfirm: (notify: boolean) => void;
+  /**
+   * The server emails people about this change whatever the host picks (the
+   * first date of an event that was "to be announced"), so "Save only" is not
+   * offered: it would promise a silence that does not happen.
+   */
+  alwaysEmails?: boolean;
 }
 
-export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm }: StepProps) {
+export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm, alwaysEmails = false }: StepProps) {
   const t = useEventT("eventsUi.manageUi.notifyAttendees");
   const { total, withAccount, emailOnly } = preview.recipients;
   const onlyTheLink = preview.changedFields.length > 0 && preview.changedFields.every((c) => c.key === "onlineUrl");
@@ -140,14 +146,16 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm }: Step
           the edit, so they are in view without scrolling past the email. The
           negative margins cover ModalShell's padding. */}
       <div className="sticky -bottom-4 -mx-6 -mb-6 flex gap-2 rounded-b-xl border-t border-zinc-100 bg-white px-6 pt-3 pb-6">
-        <button
-          type="button"
-          onClick={() => onConfirm(false)}
-          disabled={saving}
-          className="flex-1 min-h-11 rounded-[10px] border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
-        >
-          {t("saveOnly")}
-        </button>
+        {!alwaysEmails && (
+          <button
+            type="button"
+            onClick={() => onConfirm(false)}
+            disabled={saving}
+            className="flex-1 min-h-11 rounded-[10px] border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
+          >
+            {t("saveOnly")}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onConfirm(true)}
