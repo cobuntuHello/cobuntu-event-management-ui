@@ -106,6 +106,13 @@ describe("Open sign-up waits for the price", () => {
     await waitFor(() => expect(screen.getByTestId("open-signup-error")).toHaveTextContent("Announce the price first"));
   });
 
+  it("a paid event with no date says to set the date first", async () => {
+    const a = api({ open: vi.fn(async () => { throw new SignupApiError(409, "EVENT_NOT_SCHEDULED", "server text"); }) });
+    renderWithConfig(<OpenSignupWindow api={a} signup={closed} onDone={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("open-signup-go"));
+    await waitFor(() => expect(screen.getByTestId("open-signup-error")).toHaveTextContent("Set a date first"));
+  });
+
   it("a plain sign-up save from Manage carries no price field", async () => {
     const onSave = vi.fn();
     renderWithConfig(<SignupOpensWindow value={{ opensLater: true, opensAt: null, interestList: true }} onSave={onSave} onClose={vi.fn()} />);

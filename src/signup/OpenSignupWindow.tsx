@@ -63,6 +63,8 @@ export function OpenSignupWindow({
     } catch (e) {
       setError(e instanceof SignupApiError && e.code === "NO_TICKETS" ? t("needsTicket")
         : e instanceof SignupApiError && e.code === "PRICE_NOT_ANNOUNCED" ? t("needsPrice")
+        // No date and a paid ticket: opening would email the list about a page that is still closed.
+        : e instanceof SignupApiError && e.code === "EVENT_NOT_SCHEDULED" ? t("needsDate")
         : e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);

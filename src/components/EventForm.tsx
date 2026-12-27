@@ -1724,8 +1724,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           <div className={`${maxWidthClassName} mt-8 cw2`} data-testid="tickets-step-v2">
             <WizardMotionStyles />
 
-            {/* T-320: tickets can be prepared on a dateless event, but nothing
-                sells until it has a date. Said HERE, where the host sets prices. */}
+            {/* T-320: tickets can be prepared on a dateless event, but a paid
+                one keeps sign-up closed until it has a date. Said HERE, where the host sets prices. */}
             {dateTba && (
               <InfoBanner
                 title={tf("tbaTicketsTitle")}
@@ -2020,8 +2020,8 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
           className="mb-3"
         />
 
-        {/* T-320: tickets can be prepared on a dateless event, but nothing
-            sells until it has a date. Said HERE, where the host sets prices,
+        {/* T-320: tickets can be prepared on a dateless event, but a paid
+            one keeps sign-up closed until it has a date. Said HERE, where the host sets prices,
             so a "Date to be announced" event is never mistaken for one on
             sale. */}
         {dateTba && (

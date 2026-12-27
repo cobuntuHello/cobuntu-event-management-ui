@@ -48,12 +48,12 @@ describe("EventTimestamps, Date to be announced", () => {
     render(<Timestamps onTba={onTba} />);
 
     expect(screen.getByText("Start")).toBeInTheDocument();
-    expect(screen.queryByText(/Nobody can sign up or buy a ticket/)).toBeNull();
+    expect(screen.queryByText(/people can sign up now/)).toBeNull();
 
     await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
     expect(onTba).toHaveBeenLastCalledWith(true);
     expect(screen.queryByText("Start")).toBeNull();
-    expect(screen.getByText(/Nobody can sign up or buy a ticket until you set a date/)).toBeInTheDocument();
+    expect(screen.getByText(/If every ticket is free, people can sign up now/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
     expect(onTba).toHaveBeenLastCalledWith(false);
@@ -84,6 +84,22 @@ describe("DateTimeEditModal, Date to be announced", () => {
     renderWithConfig(<DateTimeEditModal {...props({ id: "evt-2", startDate: null, endDate: null, timezone: "UTC" })} />);
     expect(screen.getByRole("switch", { name: "Date to be announced" })).toHaveAttribute("data-state", "checked");
     expect(screen.getByRole("button", { name: /^save$/i })).not.toBeDisabled();
+  });
+
+  it.each([
+    ["taking the date back offers only Save and email", { startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z" }, true],
+    ["moving a date still offers Save only", { startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z" }, false],
+  ])("%s", async (_name, dates, takeBack) => {
+    mockFetch([
+      { method: "POST", url: "/events/evt-1/update-email-preview", body: { changedFields: [{ key: "dateTime", label: "Date & time" }], recipients: { total: 2, withAccount: 1, emailOnly: 1 }, email: null } },
+      { method: "PUT", url: "/events/evt-1", body: { ok: true } },
+    ]);
+    const user = userEvent.setup();
+    renderWithConfig(<DateTimeEditModal {...props({ id: "evt-1", ...dates, timezone: "UTC" })} />);
+    if (takeBack) await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(await screen.findByRole("button", { name: "Save and email 2" })).toBeInTheDocument();
+    expect(!!screen.queryByRole("button", { name: "Save only" })).toBe(!takeBack);
   });
 
   it("shows the server's refusal (someone already has a place) and does not report a save", async () => {

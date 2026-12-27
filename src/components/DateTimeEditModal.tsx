@@ -146,7 +146,8 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
       /*
        * BOTH dates as null is the server's "clear the schedule" signal; a single
        * null still means "no change" there. The server refuses the clear while
-       * anyone but a host holds a place, and that message is shown as-is.
+       * people hold places on an event with paid tickets or donations, and that
+       * message is shown as-is.
        */
       const schedule = tba
         ? { startDate: null, endDate: null }
@@ -185,8 +186,8 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
   if (flow.pending) {
     return (
       <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
-        {/* The first date is always emailed to the people already signed up. */}
-        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} alwaysEmails={!event.startDate && !tba} />
+        {/* The first date, and taking the date back, are always emailed to the people signed up. */}
+        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} alwaysEmails={tba !== !event.startDate} />
       </ModalShell>
     );
   }
