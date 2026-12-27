@@ -100,7 +100,7 @@ interface StepProps {
   onConfirm: (notify: boolean) => void;
   /**
    * The server emails people about this change whatever the host picks (the
-   * first date of an event that was "to be announced"), so "Save only" is not
+   * first date of an event that was "to be announced", or taking the date back), so "Save only" is not
    * offered: it would promise a silence that does not happen.
    */
   alwaysEmails?: boolean;
