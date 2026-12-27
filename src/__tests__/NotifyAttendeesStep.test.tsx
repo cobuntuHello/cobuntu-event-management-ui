@@ -5,6 +5,7 @@
  * meeting link to an online event is the case that started it (FSC, 29 Nov
  * 2026: no way to tell 61 people the Zoom link had been added).
  */
+import { NotifyAttendeesStep } from "../components/NotifyAttendeesStep";
 import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -127,5 +128,26 @@ describe("Tell your attendees?", () => {
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     expect(await screen.findByRole("heading", { name: "Tell your attendees about this change?" })).toBeInTheDocument();
+  });
+});
+
+describe("the first date of an event that was to be announced", () => {
+  const preview = {
+    changedFields: [{ key: "dateTime", label: "Date & time" }],
+    recipients: { total: 3, withAccount: 2, emailOnly: 1 },
+    email: null,
+  };
+
+  it("offers only Save and email: the server emails people either way", async () => {
+    const onConfirm = vi.fn();
+    renderWithConfig(<NotifyAttendeesStep preview={preview} saving={false} onBack={vi.fn()} onConfirm={onConfirm} alwaysEmails />);
+    expect(screen.queryByRole("button", { name: "Save only" })).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save and email 3" }));
+    expect(onConfirm).toHaveBeenCalledWith(true);
+  });
+
+  it("any other change still lets the host save without emailing", () => {
+    renderWithConfig(<NotifyAttendeesStep preview={preview} saving={false} onBack={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Save only" })).toBeInTheDocument();
   });
 });
