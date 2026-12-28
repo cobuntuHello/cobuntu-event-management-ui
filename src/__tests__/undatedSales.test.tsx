@@ -33,7 +33,7 @@ describe("the note on Manage > Pricing", () => {
     const { onUpdate } = note({ signup: signup() });
     fireEvent.click(screen.getByTestId("undated-offer"));
     const terms = screen.getByTestId("undated-terms-window");
-    for (const text of ["until the event is over", "60 days", "85 days", "7 days after", "you pay the Stripe fees"]) {
+    for (const text of ["until the event is over", "60 days", "85 days", "7 days after", "You pay the Stripe fees on these refunds", "you pay the Stripe fees"]) {
       expect(terms).toHaveTextContent(text);
     }
     expect(fetchMock).not.toHaveBeenCalled();
