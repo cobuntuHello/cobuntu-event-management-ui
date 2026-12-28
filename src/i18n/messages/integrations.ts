@@ -17,7 +17,7 @@ export const INTEGRATIONS_MESSAGES_EN = {
 
         // Seats
         cobuntu: "Cobuntu",
-        stillFree: "Still free",
+        stillFree: "Still open",
         leftOf: "left of {limit}",
         peopleSignedUp: "people signed up",
         headlineSold: "tickets sold",

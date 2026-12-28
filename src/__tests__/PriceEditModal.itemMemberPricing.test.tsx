@@ -104,14 +104,14 @@ describe("create wizard (draftMode)", () => {
     await pick(user, "Its own");
     const list = await screen.findByTestId("tier-own-member-prices");
     expect(within(within(list).getByTestId("item-price-row-seg-1")).getByText("Paid membership")).toBeInTheDocument();
-    expect(within(within(list).getByTestId("item-price-row-seg-2")).getByText("Free membership")).toBeInTheDocument();
+    expect(within(within(list).getByTestId("item-price-row-seg-2")).getByText("No-fee membership")).toBeInTheDocument();
   });
 
   it("an inherited amount off at or above the ticket's price warns on its member section", async () => {
     mockFetch(routes());
     renderWithConfig(<PriceEditModal {...props({ itemMemberPricing: { rows: [{ segmentId: "seg-1", mode: "FLAT_OFF" as const, value: 1000 }] } })} />);
     const warning = await screen.findByTestId("tier-flat-off-free");
-    expect(warning.textContent).toBe("VIPs would get this ticket free. Lower the amount off or give this ticket its own member prices.");
+    expect(warning.textContent).toBe("VIPs would pay nothing for this ticket. Lower the amount off or give this ticket its own member prices.");
   });
 
   it("an inherited amount off EQUAL to the price is only a warning: Save still commits", async () => {

@@ -78,7 +78,7 @@ describe("PricingView: the event's member prices", () => {
     }), [{ id: "r1", segmentId: "seg-coach", mode: "FLAT_OFF", value: 1500 }]);
     const notes = await screen.findAllByTestId("ticket-flat-off-free");
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach would pay nothing for this ticket");
   });
 
   it("an inherited amount off LARGER than a ticket's price is an error on its card, naming the ticket", async () => {
@@ -105,7 +105,7 @@ describe("PricingView: the event's member prices", () => {
     await waitFor(() => expect(row).toBeEnabled());
     fireEvent.click(row);
     const modal = await screen.findByTestId("item-member-prices");
-    await waitFor(() => expect(within(within(modal).getByTestId("item-price-row-seg-coach")).getByText("Free membership")).toBeInTheDocument());
+    await waitFor(() => expect(within(within(modal).getByTestId("item-price-row-seg-coach")).getByText("No-fee membership")).toBeInTheDocument());
     expect(within(within(modal).getByTestId("item-price-row-seg-creators")).getByText("Paid membership")).toBeInTheDocument();
   });
 

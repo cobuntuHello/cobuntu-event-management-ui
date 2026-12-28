@@ -83,7 +83,7 @@ describe("presetPrices + inlineTierPrice", () => {
     await waitFor(() => expect(last().tiers[0].price).toBe("14"));
     expect(screen.queryByTestId("tier-price-suggested")).toBeNull();
     // The host's own price is kept: switching entry type now asks first.
-    await user.click(screen.getByRole("button", { name: /Free entry/ }));
+    await user.click(screen.getByRole("button", { name: /No charge/ }));
     expect(await screen.findByText("Reset to this preset?")).toBeTruthy();
   });
 
@@ -96,7 +96,7 @@ describe("presetPrices + inlineTierPrice", () => {
 
   it("the box shows only while Paid entry is picked", async () => {
     renderCommerce({ presetPrices: TEJA, inlineTierPrice: true });
-    await screen.findByRole("button", { name: /Free entry/ });
+    await screen.findByRole("button", { name: /No charge/ });
     expect(screen.queryByTestId("tier-inline-price")).toBeNull();
   });
 

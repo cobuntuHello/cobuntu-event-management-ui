@@ -6,7 +6,7 @@ import { renderWithConfig, mockFetch } from "./test-utils";
 import { __resetStripeStatusCache } from "../components/stripe-status";
 
 /**
- * Pricing-step presets: "Free entry" / "Paid entry" / "Free with donations".
+ * Pricing-step presets: "No charge" / "Paid entry" / "No charge, with donations".
  *
  * Covers the three things the spec calls out as non-visual logic:
  *   1. Which card shows selected, derived purely from tiers[0].price +
@@ -37,19 +37,19 @@ function renderForm(overrides: { tiers?: unknown[]; donation?: unknown } = {}) {
 describe("EventForm — pricing presets", () => {
   beforeEach(() => __resetStripeStatusCache());
 
-  it("selects Free entry when price is 0 and donations are off", async () => {
+  it("selects No charge when price is 0 and donations are off", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     renderForm();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByRole("button", { name: /Paid entry/ })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: /Free with donations/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /No charge, with donations/ })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("selects Free with donations when price is 0 and donations are enabled", async () => {
+  it("selects No charge, with donations when price is 0 and donations are enabled", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     renderForm({ donation: { enabled: true, mode: "fixed", amounts: ["5"], minAmount: "", currency: "EUR", label: "" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free with donations/ })).toHaveAttribute("aria-pressed", "true"));
-    expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge, with donations/ })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("selects Paid entry when price > 0 and donations are off", async () => {
@@ -108,7 +108,7 @@ describe("EventForm — pricing presets", () => {
     expect(openSpy).toHaveBeenCalledWith("/account/payouts/onboard", "_blank", "noopener");
     expect(hrefSpy).not.toHaveBeenCalled();
     // The pricing step is still here, untouched.
-    expect(screen.getByRole("button", { name: /Free entry/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /No charge/ })).toBeInTheDocument();
 
     openSpy.mockRestore();
     hrefSpy.mockRestore();
@@ -123,46 +123,46 @@ describe("EventForm — pricing presets", () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     const user = userEvent.setup();
     renderForm();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
 
     await user.click(screen.getByRole("button", { name: /Paid entry/ }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: /Paid entry/ })).toHaveAttribute("aria-pressed", "true"));
-    expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("going back to Free after choosing Paid selects Free again", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     const user = userEvent.setup();
     renderForm();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
 
     await user.click(screen.getByRole("button", { name: /Paid entry/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Paid entry/ })).toHaveAttribute("aria-pressed", "true"));
-    await user.click(screen.getByRole("button", { name: /Free entry/ }));
+    await user.click(screen.getByRole("button", { name: /No charge/ }));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByRole("button", { name: /Paid entry/ })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("Free entry click applies immediately when nothing is dirty (no confirm)", async () => {
+  it("No charge click applies immediately when nothing is dirty (no confirm)", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     const user = userEvent.setup();
     renderForm({ tiers: [{ ...FREE_TIER, price: "20" }] });
     await waitFor(() => expect(screen.getByRole("button", { name: /Paid entry/ })).toHaveAttribute("aria-pressed", "true"));
 
-    await user.click(screen.getByRole("button", { name: /Free entry/ }));
+    await user.click(screen.getByRole("button", { name: /No charge/ }));
 
     // No dirty edit happened yet, so this applies without a confirm dialog.
     expect(screen.queryByText(/Reset to this preset/i)).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
   });
 
   it("shows DiscardPrompt before applying a preset once the host has hand-edited donations", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     const user = userEvent.setup();
     renderForm();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free entry/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge/ })).toHaveAttribute("aria-pressed", "true"));
 
     // Hand-edit donations via the row below the presets — this is the "any
     // path other than a preset click" the spec calls out, so it must dirty.
@@ -180,7 +180,7 @@ describe("EventForm — pricing presets", () => {
     expect(screen.queryByText(/Reset to this preset/i)).not.toBeInTheDocument();
   });
 
-  it("Free with donations is locked the same way as Paid entry when Stripe isn't connected", async () => {
+  it("No charge, with donations is locked the same way as Paid entry when Stripe isn't connected", async () => {
     // Donations collect money too, so the gate that was added for "Paid
     // entry" has to cover this card the same way — it previously had none.
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: false, chargesEnabled: false } }]);
@@ -189,7 +189,7 @@ describe("EventForm — pricing presets", () => {
     await waitFor(() => expect(screen.getByText(/Connect Stripe to accept donations/i)).toBeInTheDocument());
 
     const hrefSpy = vi.spyOn(window.location, "href", "set");
-    await user.click(screen.getByRole("button", { name: /Free with donations/ }));
+    await user.click(screen.getByRole("button", { name: /No charge, with donations/ }));
     // Same confirm-before-redirect flow as Paid entry, not an inert click.
     expect(screen.getByRole("button", { name: /Continue to Stripe/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Continue to Stripe/i }));
@@ -197,13 +197,13 @@ describe("EventForm — pricing presets", () => {
     hrefSpy.mockRestore();
   });
 
-  it("Free with donations applies normally once Stripe is connected", async () => {
+  it("No charge, with donations applies normally once Stripe is connected", async () => {
     mockFetch([{ url: /\/stripe\/connected/, body: { connected: true, chargesEnabled: true } }]);
     const user = userEvent.setup();
     renderForm();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free with donations/ })).not.toHaveClass(/opacity-70/));
-    await user.click(screen.getByRole("button", { name: /Free with donations/ }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Free with donations/ })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge, with donations/ })).not.toHaveClass(/opacity-70/));
+    await user.click(screen.getByRole("button", { name: /No charge, with donations/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /No charge, with donations/ })).toHaveAttribute("aria-pressed", "true"));
   });
 
   it("stripeStatusOverride unlocks Paid entry even when the internal (community-scoped) check says not connected", async () => {
