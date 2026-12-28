@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { MediaManager, type FramedPhoto, type ManagedMedia } from "@cobuntu/management-ui-shared";
+import { MediaManager, type FramedPhoto, type ManagedMedia, type MediaCover } from "@cobuntu/management-ui-shared";
 import { MAX_EVENT_IMAGES, eventImageAspectOf, type EventImageRules, type UploadEventImage } from "../lib/eventImages";
 import type { UploadEventVideo } from "../lib/eventVideos";
 import { useEventT } from "../i18n";
@@ -29,6 +29,12 @@ import { useEventT } from "../i18n";
  *     has it (lib/eventVideos.ts). The cover stays a photo: a video moved to
  *     the front goes back behind the first photo, because the cover is the
  *     event's `bannerUrl`, shown wherever the event is.
+ *   - with `cover`, the event always has a cover (backend
+ *     docs/features/listing-covers.md): the first photo, or a cover made from
+ *     its facts when there is no photo or the host chose one (`coverStyle`).
+ *     "Change cover" opens the shared picker. A chosen made cover keeps every
+ *     photo: the first still goes out as `bannerUrl`, and the event page shows
+ *     it in the gallery. The caller owns the style and saves it.
  */
 
 export interface EventImage {
@@ -56,7 +62,7 @@ export function photoFirst<T extends { video?: boolean }>(list: T[]): T[] {
 }
 
 export function EventImagesEditor({
-  images, onChange, rules, upload, uploadVideo, disabled, aspect,
+  images, onChange, rules, upload, uploadVideo, disabled, aspect, cover,
 }: {
   images: EventImage[];
   onChange: (next: EventImage[]) => void;
@@ -69,6 +75,8 @@ export function EventImagesEditor({
   aspect?: number;
   /** Kept for callers of 0.106; the shared manager has no stock photos. */
   allowStockPhotos?: boolean;
+  /** The event's cover choice (see above). Absent: the first photo is the cover, as before. */
+  cover?: MediaCover | null;
 }) {
   const t = useEventT("eventsUi.manageUi.detailsView");
   const [videoError, setVideoError] = useState<string | null>(null);
@@ -123,6 +131,7 @@ export function EventImagesEditor({
       // the cropper shows that crop beside the frame. Only what is known is
       // previewed: the event page's hero is not listed here.
       previews={[{ label: t("previewCard"), aspect: 4 / 3 }]}
+      cover={cover}
       {...(upload && uploadVideo ? { addVideo } : {})}
     />
   );

@@ -196,6 +196,41 @@ describe("transport", () => {
     ]);
   });
 
+  /*
+   * The cover picker (backend docs/features/listing-covers.md). The form is
+   * given the row the wizard writes, which the created event keeps, so the
+   * made cover it shows is the event's. The choice is sent only once made.
+   */
+  it("gives the form the row it writes, so the made cover shown is the event's", async () => {
+    h.fake = fake();
+    h.props = [];
+    renderWizard({ initialDrafts: [], canCreateForCommunity: false });
+    await screen.findByTestId("event-form");
+    const ids = new Set(h.props.map((p) => p.listingId));
+    expect(ids.size).toBe(1);
+    expect([...ids][0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("sends the made cover the host chose", async () => {
+    h.fake = fake({ coverStyle: "plate-page" });
+    const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
+    await screen.findByTestId("event-form");
+    walk();
+    press("Create & Request Listing");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
+    expect((tr.createEvent as any).mock.calls[0][0].coverStyle).toBe("plate-page");
+  });
+
+  it("sends no coverStyle when the host never touched it", async () => {
+    h.fake = fake();
+    const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
+    await screen.findByTestId("event-form");
+    walk();
+    press("Create & Request Listing");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
+    expect((tr.createEvent as any).mock.calls[0][0]).not.toHaveProperty("coverStyle");
+  });
+
   it("sends no valueLines when none were added", async () => {
     h.fake = fake({ valueLines: [] });
     const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });

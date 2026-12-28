@@ -895,6 +895,8 @@ function WizardInner({
       // The gallery after the cover, hosted URLs in order; absent when the
       // host wired no image upload (docs/features/event-gallery.md).
       ...(d.media ? { media: d.media } : {}),
+      // The made cover the host chose over the photos, when they touched it.
+      ...(d.coverStyle !== undefined ? { coverStyle: d.coverStyle } : {}),
       ...schedule,
       timezone: d.timezone,
       physicalLocation: d.physicalLocation.trim() || undefined,
@@ -1491,6 +1493,9 @@ function WizardInner({
               <EventForm
                 /* Re-mounted when the draft lands: the form seeds from initialData once. */
                 key={draftRow?.id ?? "fresh"}
+                // The row this wizard writes, which the created event keeps:
+                // the cover picker draws the made cover the event will have.
+                listingId={autosaveIdRef.current || undefined}
                 page={v2
                   ? (V2_FORM.has(at) ? (at as "details" | "tickets") : "details")
                   : step === "commerce" ? (ticketsSections ? "tickets" : "commerce") : step === "members" ? "members" : step === "settings" ? "settings" : "listing"}

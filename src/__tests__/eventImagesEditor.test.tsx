@@ -48,6 +48,15 @@ function Harness(props: { initial?: EventImage[]; rules?: EventImageRules | null
 }
 
 describe("EventImagesEditor", () => {
+  it("hands the manager the cover choice when given one, and none otherwise", () => {
+    const cover = { listing: { kind: "event" as const, id: "e1", name: "Supper club", startDate: null }, style: "seal-deep", onStyleChange: vi.fn() };
+    const { unmount } = render(<EventImagesEditor images={[]} onChange={() => {}} upload={vi.fn()} cover={cover} />);
+    expect(last.cover).toBe(cover);
+    unmount();
+    render(<Harness upload={vi.fn()} />);
+    expect(last.cover).toBeUndefined();
+  });
+
   it("gives the shared manager a square frame, up to 8, and the community's rules", () => {
     render(<Harness rules={TEJA} upload={vi.fn()} />);
     expect(last.aspect).toBe(1);
