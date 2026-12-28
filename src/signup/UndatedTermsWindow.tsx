@@ -11,7 +11,7 @@ import { useEventT } from "../create-wizard/i18n";
  * without a date until the Owner or a Co-host agrees here: the server keeps who
  * and when, and refuses the sale otherwise.
  *
- * The 60, 85 and 7 days are the server's (packages/refund-math undatedEvents.ts).
+ * The 60, 85, 7 and 14 days are the server's (packages/refund-math undatedEvents.ts).
  */
 export function UndatedTermsWindow({ onAgree, onClose, saving, error, removesDate }: {
   onAgree: () => void;
