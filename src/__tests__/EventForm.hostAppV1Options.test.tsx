@@ -83,7 +83,7 @@ describe("presetPrices + inlineTierPrice", () => {
     await waitFor(() => expect(last().tiers[0].price).toBe("14"));
     expect(screen.queryByTestId("tier-price-suggested")).toBeNull();
     // The host's own price is kept: switching entry type now asks first.
-    await user.click(screen.getByRole("button", { name: /No charge/ }));
+    await user.click(screen.getByRole("button", { name: /^No charge(?!, with)/ }));
     expect(await screen.findByText("Reset to this preset?")).toBeTruthy();
   });
 
@@ -96,7 +96,7 @@ describe("presetPrices + inlineTierPrice", () => {
 
   it("the box shows only while Paid entry is picked", async () => {
     renderCommerce({ presetPrices: TEJA, inlineTierPrice: true });
-    await screen.findByRole("button", { name: /No charge/ });
+    await screen.findByRole("button", { name: /^No charge(?!, with)/ });
     expect(screen.queryByTestId("tier-inline-price")).toBeNull();
   });
 
@@ -302,7 +302,7 @@ describe("stable style hooks (attributes only)", () => {
   it("the classic step marks its rows, icon wells, kind cards, add button and number boxes", async () => {
     const user = userEvent.setup();
     renderCommerce({ eventWideRows: true, inlineTierPrice: true, presetPrices: TEJA, quickTiers: QUICK });
-    const kinds = await screen.findAllByRole("button", { name: /entry|donations/i });
+    const kinds = await screen.findAllByRole("button", { name: /entry|^No charge(?!, with)|donations/i });
     expect(kinds.filter((b) => b.getAttribute("data-emui") === "kind").length).toBe(3);
     await pickPaid(user);
     expect(screen.getByTestId("event-capacity-row").getAttribute("data-emui")).toBe("row");
