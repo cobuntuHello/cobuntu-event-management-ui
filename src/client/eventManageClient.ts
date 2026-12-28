@@ -212,6 +212,8 @@ export const OPERATIONS = {
 
   // ── Guests ─────────────────────────────────────────────────────────────
   "guests.pending": op("GET", (p) => `${E(p)}/pending-attendees`, (p) => `${M(p)}/pending-attendees`),
+  /** Waiting places whose card is charged only on approval. No partner route yet. */
+  "guests.cardRequests": op("GET", (p) => `${E(p)}/card-requests`, null),
   "guests.sources": op("GET", (p) => `${E(p)}/integrations/attendee-sources`, (p) => `${M(p)}/integrations/attendee-sources`),
   "guests.decide": op(
     "POST",
