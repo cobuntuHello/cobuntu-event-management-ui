@@ -112,6 +112,17 @@ interface Invitation {
   invitedUser?: { id: string; name: string; usertag: string; profileImage?: string } | null;
 }
 
+/** A waiting place whose card is saved, as the server lists it. */
+interface CardRequest {
+  attendanceId: string;
+  requestId: string;
+  status: "WAITING" | "CHARGING" | "PAYMENT_DUE";
+  /** Minor units, for the whole order. */
+  amount: number;
+  currency: string;
+  paymentDueAt: string | null;
+}
+
 type Tab = "approved" | "pending" | "rejected" | "cancelled" | "refunded" | "invitations";
 
 const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", BRL: "R$" };
@@ -224,6 +235,8 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
   const [tab, setTab] = useState<Tab>("approved");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [pendingAttendees, setPendingAttendees] = useState<any[]>([]);
+  // Requests whose card is saved and charged only on approval, by place.
+  const [cardRequests, setCardRequests] = useState<Map<string, CardRequest>>(new Map());
   // Map buyerUserId → full sale row, so:
   //  (a) the KPI cards above the list can compute totals
   //  (b) the per-row Refund button can open RefundSaleModal with the
@@ -453,6 +466,22 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return () => { cancelled = true; };
   }, [event?.id, communityTag, requiresApproval, isPaid, currency, salesRefreshTick]);
 
+  // Separate from the lists above: an older backend has no such route, and then
+  // every request is one that was paid when it was made.
+  useEffect(() => {
+    if (!event?.id || !communityTag || !requiresApproval || !isPaid) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await client.fetch("guests.cardRequests", { communityTag, eventId: event.id }, { headers: authHeaders() });
+        if (!res.ok) return;
+        const list = await res.json();
+        if (!cancelled && Array.isArray(list)) setCardRequests(new Map(list.map((r: CardRequest) => [r.attendanceId, r])));
+      } catch { /* the rows read as before */ }
+    })();
+    return () => { cancelled = true; };
+  }, [event?.id, communityTag, requiresApproval, isPaid]);
+
   async function handleAttendeeAction(attendanceId: string, action: "approve" | "reject") {
     setLoadingAction(attendanceId);
     try {
@@ -460,11 +489,19 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         method: "POST",
         headers: authHeaders(),
       });
-      if (res.ok) {
-        setPendingAttendees(prev => prev.filter(a => a.id !== attendanceId));
+      const answer = await res.json().catch(() => null);
+      // One card pays for the whole order, so its places are decided together.
+      const requestId = cardRequests.get(attendanceId)?.requestId;
+      const inOrder = (id: string) => id === attendanceId || (!!requestId && cardRequests.get(id)?.requestId === requestId);
+      if (res.ok && answer?.status === "PAYMENT_DUE") {
+        setCardRequests(prev => new Map([...prev].map(([id, r]) =>
+          [id, inOrder(id) ? { ...r, status: "PAYMENT_DUE" as const, paymentDueAt: answer.paymentDueAt ?? null } : r])));
+        showToast(tx("toastPaymentDue"));
+      } else if (res.ok) {
+        setPendingAttendees(prev => prev.filter(a => !inOrder(a.id)));
         showToast(action === "approve" ? tx("toastApproved") : tx("toastRejected"));
       } else {
-        showToast(tx("toastActionFailed"));
+        showToast(tx(answer?.code === "CARD_REQUEST_CHARGING" ? "toastCardCharging" : "toastActionFailed"));
       }
     } catch { showToast(tx("toastActionFailed")); }
     finally { setLoadingAction(null); }
@@ -1604,6 +1641,10 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     // fee per T&Cs §7.6). Showing the held amount tells the host exactly how
     // much money is on the line for this decision.
     const heldInEscrow = !!sale && sale.payoutStatus === "ESCROW" && sale.refundStatus === "NONE";
+    const card = cardRequests.get(a.id);
+    const cardAmount = card ? `${SYMBOLS[card.currency] || card.currency} ${(card.amount / 100).toFixed(2)}` : "";
+    const due = card?.status === "PAYMENT_DUE";
+    const charging = card?.status === "CHARGING";
     const approveBtn = pill("primary");
     const rejectBtn = pill("outline");
     return (
@@ -1613,17 +1654,24 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
         guestLabel={a.type === "guest" ? tx("guest") : undefined}
         sub={[...handleOf(a), ...registeredOf(a)]}
         ticket={a.tier?.name}
-        paid={heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
-        paidTitle={heldInEscrow ? tx("heldTitle") : undefined}
-        status={<StatusDot tone="amber" label={tx("pending")} />}
+        lines={due ? (
+          <p className="mt-0.5 text-[12px] text-amber-700" data-testid="card-payment-due">
+            {card!.paymentDueAt
+              ? tx("cardFailedUntil", { date: new Date(card!.paymentDueAt).toLocaleString(dateLocale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })
+              : tx("cardFailed")}
+          </p>
+        ) : undefined}
+        paid={card ? tx(due ? "cardUnpaid" : "cardIfApproved", { amount: cardAmount }) : heldInEscrow ? tx("held", { amount: money(sale!) }) : null}
+        paidTitle={card ? tx("cardTitle") : heldInEscrow ? tx("heldTitle") : undefined}
+        status={<StatusDot tone="amber" label={tx(due ? "waitingForPayment" : charging ? "chargingCard" : "pending")} />}
         answer={answer}
-        actions={!canAct ? undefined :
+        actions={!canAct || charging ? undefined :
           <>
-            <button type="button" onClick={onApprove} disabled={loading || isPast}
+            {!due && <button type="button" onClick={onApprove} disabled={loading || isPast}
               title={isPast ? tx("approveDisabledPast") : undefined}
               className={`${approveBtn.className} md:h-9 md:px-4 md:text-[12.5px]`} style={approveBtn.style} data-variant="primary">
               {tx("approve")}
-            </button>
+            </button>}
             <button type="button" onClick={onReject} disabled={loading}
               className={`${rejectBtn.className} md:h-9 md:text-[12.5px]`} style={rejectBtn.style} data-variant="outline">
               {tx("reject")}
