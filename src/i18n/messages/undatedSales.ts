@@ -22,7 +22,7 @@ export const UNDATED_SALES_MESSAGES_EN = {
         deadlineTitle: "You have 60 days to set the date",
         deadlineBody: "They count from the first payment. The event must also be over within 85 days of it.",
         refundTitle: "People can get their money back",
-        refundBody: "In full, at any time until the date is announced and for 7 days after. You pay the Stripe fees on these refunds.",
+        refundBody: "In full, at any time until the date is announced and for 7 days after. You pay the Stripe fees on these refunds. Buyers always have at least 14 days from paying, unless the event is over first.",
         missedTitle: "No date in time means refunds",
         missedBody: "Everyone who paid gets it all back, and you pay the Stripe fees.",
         agree: "I agree",
