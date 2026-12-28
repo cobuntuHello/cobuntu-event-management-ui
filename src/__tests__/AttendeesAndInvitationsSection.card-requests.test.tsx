@@ -27,7 +27,7 @@ async function openPending(requests: any, decide: any = { success: true, status:
             event={{ id: "evt-1", slug: "evt-1", requiresApproval: true, price: 5000, currency: "EUR", attendees: [] } as any}
             communityTag="c" isPublished={true} isPast={false} />,
     );
-    await userEvent.setup().click(await screen.findByRole("tab", { name: /Pending/ }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^Pending/ }));
     await screen.findByText("Pia");
 }
 
