@@ -94,6 +94,13 @@ describe("readDraftForm", () => {
     expect(readDraftForm({ draftForm: "nope" })).toBeNull();
   });
 
+  it("keeps the cover choice, and a choice set back to the first photo (null)", () => {
+    for (const coverStyle of ["seal-deep", null]) {
+      const stored = JSON.parse(JSON.stringify(serializeDraftForm({ form: { ...FORM, coverStyle }, viewAccess: ACCESS, buyAccess: ACCESS, packageId: null })));
+      expect(readDraftForm({ draftForm: stored })!.form.coverStyle).toBe(coverStyle);
+    }
+  });
+
   it("an unreadable date resumes as no date rather than Invalid Date", () => {
     const r = readDraftForm({ draftForm: { v: DRAFT_FORM_VERSION, form: { startDate: "not a date", endDate: 7 } } })!;
     expect(r.form.startDate).toBeNull();

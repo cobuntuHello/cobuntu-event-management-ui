@@ -8,6 +8,7 @@ import { useEventImageAspect, useEventImageRules, useUpdateEvent, useUploadEvent
 import { isGalleryVideoUrl, posterFor } from "../lib/eventVideos";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
 import { Images } from "lucide-react";
+import { coverFromEvent, type EventForCover } from "@cobuntu/management-ui-shared";
 
 /**
  * AN EXISTING EVENT'S PHOTOS, from the manage page (backend
@@ -30,6 +31,11 @@ import { Images } from "lucide-react";
  * shared shells sit on the same layer and portal into the same target, so the
  * one opened second is stacked on top and takes the clicks, which is how the
  * product page's photo modal has always worked.
+ *
+ * THE COVER (backend docs/features/listing-covers.md): the event always has
+ * one, its first photo or a cover made from its facts. The host can choose a
+ * made cover over the photos; Save sends `coverStyle` only when that choice
+ * changed, so an app that does not send the field yet never clears it.
  */
 export function EventImagesDialog({
   open, onOpenChange, communityTag, event, onSaved, showToast,
@@ -37,7 +43,8 @@ export function EventImagesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   communityTag: string;
-  event: { id: string; bannerUrl?: string | null; gallery?: Array<{ url: string; type?: string | null; posterUrl?: string | null }> | null };
+  /** The event as the manage page holds it: its photos, plus the facts its made cover is drawn from. */
+  event: EventForCover & { gallery?: Array<{ url: string; type?: string | null; posterUrl?: string | null }> | null };
   onSaved: () => void;
   showToast: (msg: string) => void;
 }) {
@@ -50,7 +57,9 @@ export function EventImagesDialog({
   const rules = useEventImageRules(communityTag);
   const aspect = useEventImageAspect();
   const [images, setImages] = useState<EventImage[]>([]);
+  const [coverStyle, setCoverStyle] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const storedStyle = event.coverStyle ?? null;
 
   // Fresh from the event each time it opens, so a cancelled edit is gone.
   useEffect(() => {
@@ -62,7 +71,8 @@ export function EventImagesDialog({
         return video ? { url: g.url, key: imageKey(), video: true, poster: g.posterUrl ?? posterFor(g.url) } : { url: g.url, key: imageKey() };
       }),
     ]);
-  }, [open, event.bannerUrl, event.gallery]);
+    setCoverStyle(storedStyle);
+  }, [open, event.bannerUrl, event.gallery, storedStyle]);
 
   const uploading = images.some((i) => i.uploading);
 
@@ -76,8 +86,9 @@ export function EventImagesDialog({
         bannerUrl: cover?.url ?? null,
         // Only with an upload route: without one there is no gallery to write.
         ...(upload ? { media: images.filter((i) => i !== cover).map((i) => i.url) } : {}),
+        ...(coverStyle !== storedStyle ? { coverStyle } : {}),
       });
-      showToast(images.length ? tView("imageUpdated") : tView("imageRemoved"));
+      showToast(images.length || coverStyle ? tView("imageUpdated") : tView("imageRemoved"));
       onSaved();
       onOpenChange(false);
     } catch (e: any) {
@@ -120,6 +131,7 @@ export function EventImagesDialog({
         disabled={saving || rules === undefined}
         aspect={aspect}
         allowStockPhotos
+        cover={{ listing: coverFromEvent(event), style: coverStyle, onStyleChange: setCoverStyle }}
       />
     </SharedModalShell>
   );

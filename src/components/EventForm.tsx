@@ -1,7 +1,7 @@
 "use client";
 
 import { formTiersHavePaid } from "../lib/paidEvent";
-import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import {
@@ -12,7 +12,7 @@ import { LISTING_NAME_MAX, NAME_COUNTER_FROM, listingNameTooLong } from "../lib/
 import { EventLocationsField, LocationAddButtons, addLocation, makeLocation, locationErrors, type EventLocationValue } from "../ui/event-locations-field";
 import { EventTags } from "../ui/event-tags";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
-import { DescriptionDialog } from "@cobuntu/management-ui-shared";
+import { DescriptionDialog, coverFromEvent, type MediaCover } from "@cobuntu/management-ui-shared";
 import { markdownToPlainText } from "../lib/htmlToPlainText";
 import { CategoryPickerRow, type CategoryOption } from "./CategoryPickerRow";
 import {
@@ -244,6 +244,14 @@ export interface EventFormData {
    * alone; see EventImagesEditor.
    */
   media?: string[];
+  /**
+   * The made cover the host chose over the photos (backend
+   * docs/features/listing-covers.md): one of the nine ids, or null for "the
+   * first photo is the cover". Present only once the host changed it, or when
+   * `initialData` carried it, so a form that never offered the picker never
+   * clears a stored choice.
+   */
+  coverStyle?: string | null;
   startDate: Date | null;
   endDate: Date | null;
   /**
@@ -416,6 +424,13 @@ interface EventFormProps {
    */
   categories?: CategoryOption[];
   initialData?: Partial<EventFormData>;
+  /**
+   * The event's id: the wizard's draft row, which the created event keeps.
+   * Given, the photos offer the cover picker, and the made cover shown is the
+   * one the event will have (it is picked from the id). Absent, the first
+   * photo is the cover, as before.
+   */
+  listingId?: string;
   onChange?: (data: EventFormData) => void;
   showErrors?: boolean;
   ownership?: "community" | "personal" | null;
@@ -580,7 +595,7 @@ export function EventForm(props: EventFormProps) {
   );
 }
 
-function EventFormInner({ communityTag, initialData, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", stripeStatusOverride, houseRefundBands, houseRefundTitle, eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers }: EventFormProps) {
+function EventFormInner({ communityTag, initialData, listingId, onChange, showErrors, ownership, onOwnershipChange, communityName, communityIcon, userName, userAvatar, hideVisibility, categories, membershipTiers = [], initialViewTierIds, initialBuyTierIds, maxWidthClassName = "max-w-3xl", page = "all", showMemberPricing = false, memberPricingScope = "community", stripeStatusOverride, houseRefundBands, houseRefundTitle, eventWideRows = false, inlineTierPrice = false, presetPrices, quickTiers }: EventFormProps) {
   // Which part of the form this render shows. Default "all" → all true, so the
   // one-page consumers (manage/edit drawer, admin single-page) are unchanged.
   // The wizard splits across pages: "listing", "commerce" (tickets + donations +
@@ -771,6 +786,41 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   const [locationVisibility, setLocationVisibility] = useState<LocationVisibility>(
     initialData?.locationVisibility || "PUBLIC",
   );
+  /*
+   * THE COVER CHOICE (EventFormData.coverStyle). `coverStyleSent` records that
+   * the host changed it (or the caller seeded it), so the field is emitted only
+   * then. The made cover is drawn from what the form holds now: the name, the
+   * start, the kind of place and whether the address is for attendees only.
+   */
+  const [coverStyle, setCoverStyle] = useState<string | null>(initialData?.coverStyle ?? null);
+  const coverStyleSent = useRef(initialData?.coverStyle !== undefined);
+  const chooseCoverStyle = useCallback((next: string | null) => {
+    coverStyleSent.current = true;
+    setCoverStyle(next);
+  }, []);
+  const imagesCover = useMemo<MediaCover | null>(() => {
+    if (!listingId) return null;
+    const at = (day: Date | null, time: string) => {
+      if (!day || dateTba) return null;
+      const d = new Date(day);
+      const [h, m] = time.split(":").map(Number);
+      if (Number.isFinite(h)) d.setHours(h, Number.isFinite(m) ? m : 0, 0, 0);
+      return d;
+    };
+    return {
+      listing: coverFromEvent({
+        id: listingId,
+        name,
+        startDate: at(startDate, startTime),
+        endDate: at(endDate, endTime),
+        timezone,
+        locationVisibility,
+        locations: locationsPayload.map((l) => ({ kind: l.kind, isPrimary: l.isPrimary ?? null })),
+      }),
+      style: coverStyle,
+      onStyleChange: chooseCoverStyle,
+    };
+  }, [listingId, name, startDate, endDate, startTime, endTime, dateTba, timezone, locationVisibility, locationsPayload, coverStyle, chooseCoverStyle]);
   /**
    * The default "Standard" ticket tier.
    *
@@ -1228,6 +1278,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
     onChangeRef.current?.({
       name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl,
+      ...(coverStyleSent.current ? { coverStyle } : {}),
       // Phase 2: the full set. The flat fields above stay as the primary mirror.
       locations: locationsPayload,
       /*
@@ -1269,7 +1320,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
   }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
-      categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm, signup]); // eslint-disable-line react-hooks/exhaustive-deps
+      categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm, signup, coverStyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * ── Preset gate + derived highlight ───────────────────────────────────
@@ -1588,6 +1639,7 @@ function EventFormInner({ communityTag, initialData, onChange, showErrors, owner
             upload={uploadEventImage}
             disabled={eventImageRules === undefined}
             aspect={eventImageAspect}
+            cover={imagesCover}
           />
 
           {/* Schedule — compact, inline (the creation wizard shows the approved flat Start/End panel with the timezone tile) */}

@@ -16,8 +16,11 @@ vi.mock("@cobuntu/management-ui-shared", async (orig) => {
   return {
     ...real,
     MediaManager: (p: any) => (
-      <div data-testid="media" data-max={p.maxItems} data-aspect={p.aspect} data-notice={p.rules?.notice ?? ""} data-tick={p.rules?.requireConfirmation ? "yes" : "no"}>
+      <div data-testid="media" data-max={p.maxItems} data-aspect={p.aspect} data-notice={p.rules?.notice ?? ""} data-tick={p.rules?.requireConfirmation ? "yes" : "no"}
+        data-style={p.cover?.style ?? ""} data-cover-id={p.cover?.listing?.id ?? ""} data-cover-name={p.cover?.listing?.name ?? ""}>
         <button type="button" onClick={() => p.onChange([p.items[1], p.items[0], ...p.items.slice(2)])}>swap first two</button>
+        <button type="button" onClick={() => p.cover.onStyleChange("masthead-deep")}>use a made cover</button>
+        <button type="button" onClick={() => p.cover.onStyleChange(null)}>use the first photo</button>
       </div>
     ),
   };
@@ -34,7 +37,9 @@ const RULES = {
   blockAiLabelled: true,
 };
 
-function setup(extra: Record<string, unknown> = {}) {
+const EVENT = { id: "e1", name: "Supper club", bannerUrl: "https://s/cover.jpg", gallery: [{ url: "https://s/second.jpg" }] };
+
+function setup(extra: Record<string, unknown> = {}, event: Record<string, unknown> = EVENT) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
@@ -50,7 +55,7 @@ function setup(extra: Record<string, unknown> = {}) {
         open
         onOpenChange={() => {}}
         communityTag="house"
-        event={{ id: "e1", bannerUrl: "https://s/cover.jpg", gallery: [{ url: "https://s/second.jpg" }] }}
+        event={event as any}
         onSaved={onSaved}
         showToast={() => {}}
       />
@@ -103,5 +108,43 @@ describe("EventImagesDialog", () => {
   it("frames to the host app's event image shape (TEJÁ House: 4:5)", async () => {
     setup({ eventImageAspect: 4 / 5 });
     expect((await screen.findByTestId("media")).getAttribute("data-aspect")).toBe("0.8");
+  });
+
+  describe("the cover (docs/features/listing-covers.md)", () => {
+    async function saveAndRead(calls: Array<{ url: string; init?: RequestInit }>, onSaved: () => void) {
+      const save = await screen.findByRole("button", { name: "Save" });
+      await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(save);
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      return JSON.parse(String(calls.find((c) => c.init?.method === "PUT")!.init!.body));
+    }
+
+    it("hands the manager a cover drawn from this event, starting from its stored choice", async () => {
+      setup({}, { ...EVENT, coverStyle: "seal-brand" });
+      const media = await screen.findByTestId("media");
+      expect(media.getAttribute("data-cover-id")).toBe("e1");
+      expect(media.getAttribute("data-cover-name")).toBe("Supper club");
+      expect(media.getAttribute("data-style")).toBe("seal-brand");
+    });
+
+    it("choosing a made cover saves it with the photos, which all stay", async () => {
+      const { calls, onSaved } = setup();
+      fireEvent.click(await screen.findByRole("button", { name: "use a made cover" }));
+      expect(await saveAndRead(calls, onSaved)).toEqual({
+        bannerUrl: "https://s/cover.jpg", media: ["https://s/second.jpg"], coverStyle: "masthead-deep",
+      });
+    });
+
+    it("going back to the first photo clears a stored choice", async () => {
+      const { calls, onSaved } = setup({}, { ...EVENT, coverStyle: "seal-brand" });
+      fireEvent.click(await screen.findByRole("button", { name: "use the first photo" }));
+      expect((await saveAndRead(calls, onSaved)).coverStyle).toBeNull();
+    });
+
+    it("an unchanged choice is not sent, so an app that never sends it cannot clear it", async () => {
+      const { calls, onSaved } = setup({}, { ...EVENT, coverStyle: "seal-brand" });
+      fireEvent.click(await screen.findByRole("button", { name: "swap first two" }));
+      expect(await saveAndRead(calls, onSaved)).not.toHaveProperty("coverStyle");
+    });
   });
 });
