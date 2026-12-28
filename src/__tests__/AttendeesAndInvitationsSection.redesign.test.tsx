@@ -87,7 +87,7 @@ describe("Attendees: rows", () => {
         const row = within(list).getByRole("button", { name: /Ana Neto/ });
         expect(within(row).getByText("@ananeto")).toBeInTheDocument();
         expect(within(row).getByText("Standard")).toBeInTheDocument();
-        expect(within(row).getByText("Free")).toBeInTheDocument();
+        expect(within(row).getByText("€ 0.00")).toBeInTheDocument();
         expect(within(row).getByText("Confirmed")).toBeInTheDocument();
     });
 

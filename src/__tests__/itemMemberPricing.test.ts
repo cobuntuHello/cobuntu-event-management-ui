@@ -51,8 +51,8 @@ describe("summaries", () => {
 
   it("an amount off, 100% and FREE", () => {
     expect(itemMemberPricingSummary([{ segmentId: "seg-coach", mode: "FLAT_OFF", value: 500 }], SEGMENTS, "EUR")).toBe("Pathseekers Coach €5 off");
-    expect(itemMemberPricingSummary([{ segmentId: "seg-coach", mode: "PERCENT_OFF", value: 100 }], SEGMENTS, "EUR")).toBe("Pathseekers Coach free");
-    expect(itemMemberPricingSummary([{ segmentId: "seg-coach", mode: "FREE" }], SEGMENTS, "EUR")).toBe("Pathseekers Coach free");
+    expect(itemMemberPricingSummary([{ segmentId: "seg-coach", mode: "PERCENT_OFF", value: 100 }], SEGMENTS, "EUR")).toBe("Pathseekers Coach €0");
+    expect(itemMemberPricingSummary([{ segmentId: "seg-coach", mode: "FREE" }], SEGMENTS, "EUR")).toBe("Pathseekers Coach €0");
   });
 
   it("null when nothing is set", () => {
@@ -178,8 +178,8 @@ describe("an inherited amount off EQUAL to a ticket's price: a warning (members 
   it("the board's copy, in full and short for the row; equal is never the error", () => {
     expect(flatOffOverPriceError(rows, SEGMENTS, t({ price: "30" }))).toBeNull();
     expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "30" }))).toEqual({
-      full: "Pathseekers Coach would get this ticket free. Lower the amount off or give this ticket its own member prices.",
-      short: "Pathseekers Coach would get this ticket free",
+      full: "Pathseekers Coach would pay nothing for this ticket. Lower the amount off or give this ticket its own member prices.",
+      short: "Pathseekers Coach would pay nothing for this ticket",
     });
   });
 
@@ -203,7 +203,7 @@ describe("an inherited amount off LARGER than a ticket's price: an error (the ba
     });
     expect(flatOffOverPriceError([rows[0]!], SEGMENTS, t({ name: "Early bird", price: "12.50" }))?.full)
       .toBe("Pathseekers Coach gets €45 off, more than Early bird costs (€12.50). Lower the amount off or give this ticket its own member prices.");
-    // Not the "would get this ticket free" warning as well.
+    // Not the "would pay nothing for this ticket" warning as well.
     expect(flatOffFreeWarning(rows, SEGMENTS, t({ price: "40" }))).toBeNull();
   });
 

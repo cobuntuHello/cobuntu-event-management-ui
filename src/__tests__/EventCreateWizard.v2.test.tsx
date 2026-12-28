@@ -632,7 +632,7 @@ describe("EventCreateWizard v2: Continue where you left off", () => {
  * event, the community's on a community-owned one. Free tickets never wait.
  */
 describe("EventCreateWizard v2: Stripe not connected", () => {
-  const NOTE = "Connect Stripe to continue with paid tickets. Free tickets can continue without it.";
+  const NOTE = "Connect Stripe to continue with paid tickets. Tickets at zero can continue without it.";
   const notConnected = () => transport({ stripeStatus: vi.fn(async () => ({ connected: false, chargesEnabled: false })) });
 
   async function toTickets() {

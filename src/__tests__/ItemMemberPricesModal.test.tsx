@@ -48,7 +48,7 @@ describe("ItemMemberPricesModal", () => {
   it("one flat list of every membership, free ones included, with the muted kind line; off rows are one line", () => {
     const { modal } = open();
     expect(within(modal).getByText("Free")).toBeInTheDocument();
-    expect(within(modal).getByText("Free membership")).toBeInTheDocument();
+    expect(within(modal).getByText("No-fee membership")).toBeInTheDocument();
     expect(within(modal).getAllByText("Paid membership")).toHaveLength(2);
     expect(screen.queryByLabelText("Discount for Creators membership")).not.toBeInTheDocument();
   });
@@ -68,7 +68,7 @@ describe("ItemMemberPricesModal", () => {
     fireEvent.change(value("Creators membership"), { target: { value: "20" } });
     expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €32");
     fireEvent.change(value("Creators membership"), { target: { value: "100" } });
-    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → Free for members");
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €0");
   });
 
   it("over 100% shows the error and holds Save", () => {
@@ -98,7 +98,7 @@ describe("ItemMemberPricesModal", () => {
     fireEvent.click(within(row).getByRole("button", { name: "€ off" }));
     fireEvent.change(value("Pathseekers Coach"), { target: { value: "40" } });
     expect(within(row).queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → Free for members");
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €0");
     expect(save()).toBeEnabled();
   });
 
@@ -108,7 +108,7 @@ describe("ItemMemberPricesModal", () => {
     fireEvent.change(value("Creators membership"), { target: { value: "12.5" } });
     expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €34.80");
     fireEvent.change(value("Creators membership"), { target: { value: "99.6" } });
-    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → Free for members");
+    expect(screen.getByTestId("item-price-result")).toHaveTextContent("Standard €40 → €0");
     fireEvent.click(save());
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toEqual([{ segmentId: "seg-creators", mode: "PERCENT_OFF", value: 100 }]);

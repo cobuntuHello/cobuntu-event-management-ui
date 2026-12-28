@@ -53,7 +53,7 @@ describe("EventTimestamps, Date to be announced", () => {
     await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
     expect(onTba).toHaveBeenLastCalledWith(true);
     expect(screen.queryByText("Start")).toBeNull();
-    expect(screen.getByText(/If every ticket is free, people can sign up now/)).toBeInTheDocument();
+    expect(screen.getByText(/If no ticket has a price, people can sign up now/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
     expect(onTba).toHaveBeenLastCalledWith(false);

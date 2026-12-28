@@ -112,9 +112,7 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
                 <p className="text-[13.5px] text-zinc-600 m-0 mb-1.5" data-testid="item-price-result">
                   {res.before} {"→"}{" "}
                   <b className="text-zinc-900 font-semibold">
-                    {res.after === 0
-                      ? (resultSuffix === "for" ? tx("freeResult") : tx("freeForMembers"))
-                      : shortMoney(res.after, currency)}
+                    {shortMoney(res.after, currency)}
                   </b>
                   {resultSuffix === "for" && <> {tx("forMembership", { name })}</>}
                 </p>

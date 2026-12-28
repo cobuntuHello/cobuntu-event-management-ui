@@ -13,7 +13,7 @@ import { renderWithConfig } from "./test-utils";
  * capacity, the Registration form and Require approval; TICKET EXTRAS holding
  * member prices and what buyers get. Each section has a heading and one line
  * saying what it is for. And what is NOT on it any more: the three price cards
- * (Free entry / Paid entry / Free with donations) and their reset prompt, the
+ * (No charge / Paid entry / No charge, with donations) and their reset prompt, the
  * expanded ticket card with its Capacity / Sign-up form / Status strip, the
  * "Good to know" tip, and a separate Approval block.
  *
@@ -55,7 +55,7 @@ describe("Tickets & sign-up step", () => {
   it("has no price cards and no reset prompt: the price of each ticket is the choice", async () => {
     render();
     await screen.findByText("Tickets");
-    for (const gone of ["Free entry", "Paid entry", "Free with donations", "Reset to this preset?"]) {
+    for (const gone of ["No charge", "Paid entry", "No charge, with donations", "Reset to this preset?"]) {
       expect(screen.queryByText(gone), gone).toBeNull();
     }
     expect(screen.queryByText("For the whole event")).toBeNull();
@@ -145,7 +145,7 @@ describe("Tickets & sign-up step", () => {
  * connected" for the account that would be paid (the host's own on a personal
  * event, the community's on a community-owned one), says whose it is with the
  * owner's icon overlapping Stripe's tile, and opens Stripe in a new tab so
- * what was typed stays on the page. Free tickets work without it.
+ * what was typed stays on the page. Tickets at zero work without it.
  */
 describe("Tickets & sign-up step: the Stripe banner", () => {
   const personal = { ownership: "personal" as const, onOwnershipChange: vi.fn(), userName: "Rui Costa", userAvatar: null, stripeStatusOverride: { connected: false, connectUrl: "/stripe/connect" } };
@@ -162,7 +162,7 @@ describe("Tickets & sign-up step: the Stripe banner", () => {
     const banner = await screen.findByTestId("stripe-owner-banner");
     expect(banner.textContent).toContain("Connect Stripe to charge for tickets");
     expect(banner.textContent).toContain("paid to your Stripe account");
-    expect(banner.textContent).toContain("Free tickets work without it.");
+    expect(banner.textContent).toContain("Tickets at zero work without it.");
     const icon = within(banner).getByTestId("stripe-owner-icon");
     expect(icon.className).toContain("rounded-full");
     const link = within(banner).getByRole("link", { name: "Connect Stripe" });

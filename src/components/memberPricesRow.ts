@@ -27,7 +27,7 @@ export function ticketTakesMemberPricing(t: { price?: string | null; priceMode?:
 function describe(row: MemberPricingUpsert, currency: string): string {
   switch (row.mode) {
     case "FREE":
-      return "free";
+      return formatMoney(0, currency.toUpperCase());
     case "PERCENT_OFF":
       return `${row.value ?? 0}% off`;
     case "FLAT_OFF":

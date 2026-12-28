@@ -108,7 +108,7 @@ export function itemMemberPricingSummary(
       const name = segmentName(segments, r.segmentId, tx);
       const v = Number(r.value ?? 0);
       const what = r.mode === "FREE" || (r.mode === "PERCENT_OFF" && v >= 100)
-        ? tx("free")
+        ? shortMoney(0, currency)
         : r.mode === "PERCENT_OFF"
           ? tx("summaryPercentOff", { value: v })
           : r.mode === "FLAT_OFF"
@@ -137,7 +137,7 @@ export function inheritedPricesLine(
   return orderBySegments(live, segments)
     .map((r) => {
       const after = applyMemberPrice(price, r);
-      return `${segmentName(segments, r.segmentId, tx)} ${after === 0 ? tx("free") : shortMoney(after, currency)}`;
+      return `${segmentName(segments, r.segmentId, tx)} ${shortMoney(after, currency)}`;
     })
     .join(" · ");
 }

@@ -114,7 +114,7 @@ describe("EventForm: Member prices for the whole event", () => {
     const notes = await screen.findAllByTestId("ticket-flat-off-free");
     // Only Early bird (€10 under €10 off); Standard (€40) is fine.
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.textContent).toBe("Pathseekers Coach would get this ticket free");
+    expect(notes[0]!.textContent).toBe("Pathseekers Coach would pay nothing for this ticket");
   });
 
   it("an inherited amount off LARGER than a ticket's price is an error on its row, and the wizard is told (memberPricingError)", async () => {

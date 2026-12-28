@@ -1546,7 +1546,7 @@ export function AttendeesAndInvitationsSection({ event, communityTag, isPublishe
     return sale
       ? money(sale)
       : !isPaid
-        ? tx("free")
+        ? `${SYMBOLS[currency] || currency} 0.00`
         : !a.companion && salesLoaded ? tx("complimentary") : null;
   }
 

@@ -92,7 +92,7 @@ export const OVERVIEW_MESSAGES_EN = {
         title: "Event add-ons",
         subtitle: "Pick what the house brings to this event. Charged upfront, in full, when you publish. Not refundable.",
         noneOffered: "This community hasn't published any add-ons yet.",
-        free: "Free",
+        free: "No charge",
         paidBadge: "paid",
         saving: "Saving…",
         saveSelection: "Save selection",
