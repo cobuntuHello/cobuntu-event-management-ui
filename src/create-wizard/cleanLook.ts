@@ -31,9 +31,9 @@ const SURFACE = "var(--mg-paper,linear-gradient(180deg,#fff 0%,#fafafa 100%))";
 const HAIR = "1px solid color-mix(in srgb,var(--mg-ink,#18181b) 10%,transparent)";
 
 export const CLEAN_LOOK_CSS = `
-.cw2-clean{--primary-btn-bg:var(--mg-ink,#18181b);--brand-contrast:var(--mg-on-ink,#fff);--cw2-accent:${INK};--cw2-edge:${INK};--cw2-wash:var(--mg-wash,#fafafa);--cw2-line:color-mix(in srgb,var(--mg-ink,#18181b) 10%,transparent);
-  /* The form's own pieces (calendar page header, date pills, "done" checks) read these. Pinned to ink so a community's brand never reaches the wizard. */
-  --brand-color:var(--mg-ink,#18181b);--brand-on:var(--mg-on-ink,#fff);--brand-text:var(--mg-ink,#18181b);--cw2-pill:var(--mg-well-flat,#e9e9eb)}
+.cw2-clean{--primary-btn-bg:var(--mg-fill,var(--mg-ink,#18181b));--brand-contrast:var(--mg-on-fill,var(--mg-on-ink,#fff));--cw2-accent:${INK};--cw2-edge:${INK};--cw2-wash:var(--mg-wash,#fafafa);--cw2-line:color-mix(in srgb,var(--mg-ink,#18181b) 10%,transparent);
+  /* The form's own pieces (calendar page header, date pills, "done" checks) read these. The community's colour where the app names it, ink where it does not (admin). */
+  --brand-color:var(--mg-accent,var(--mg-ink,#18181b));--brand-on:var(--mg-on-accent,var(--mg-on-ink,#fff));--brand-text:var(--mg-ink,#18181b);--cw2-pill:var(--mg-well-flat,#e9e9eb)}
 
 /* Page: white, no wash, no drifting aura */
 .cw2-clean .cw2-shell{background:var(--mg-paper,#fff)!important}
@@ -46,7 +46,7 @@ export const CLEAN_LOOK_CSS = `
 .cw2-clean .cw2 .cw2-row:hover,.cw2-clean .cw2 .cw2-card[data-interactive]:hover,.cw2-clean .cw2 .cw2-pick:hover:not(:disabled),.cw2-clean .cw2 .cw2-don .group:hover{
   border-color:color-mix(in srgb,var(--mg-ink,#18181b) 22%,transparent)!important;box-shadow:${RAISED_HOVER}!important;transform:none!important}
 .cw2-clean .cw2 .cw2-row:active{transform:none!important;box-shadow:0 1px 2px rgba(24,24,27,.10) inset!important}
-.cw2-clean .cw2 .cw2-pick[aria-checked=true],.cw2-clean .cw2 .cw2-pick[aria-pressed=true]{border:2px solid ${INK}!important;background:var(--mg-paper,#fff)!important}
+.cw2-clean .cw2 .cw2-pick[aria-checked=true],.cw2-clean .cw2 .cw2-pick[aria-pressed=true]{border:2px solid var(--mg-edge,${INK})!important;background:var(--mg-paper,#fff)!important}
 .cw2-clean .cw2 .cw2-row .cw2-t b{font-weight:600}
 
 /* Existing form rows (EventForm's own cards) get the same lift */
@@ -91,12 +91,12 @@ export const CLEAN_LOOK_CSS = `
 /* No "New" badges anywhere */
 .cw2-clean .cw2 .cw2-new{display:none!important}
 
-/* Toggle: ink when on, a plain knob with a small shadow, a short slide */
+/* Toggle: the community's colour when on, a plain knob with a small shadow, a short slide */
 .cw2-clean .cw2 .cw2-tog{background:var(--mg-track,#d4d4d8)!important;box-shadow:0 1px 2px rgba(24,24,27,.12) inset}
 .cw2-clean .cw2 .cw2-tog::after{box-shadow:0 1px 2px rgba(24,24,27,.28);transition:left .18s ease!important}
-/* A switch that is on is filled with the ink colour: white on a dark community, where a white knob would vanish. */
-.cw2-clean .cw2 .cw2-tog[data-on=true]::after,.cw2-clean [role=switch][data-state=checked]>span{background-color:var(--mg-on-ink,#fff)!important}
-.cw2-clean .cw2 .cw2-tog[data-on=true],.cw2-clean .cw2 .cw2-row[role=switch]>.cw2-tog[data-on=true]{background:var(--mg-ink,#18181b)!important}
+/* The knob follows the fill: on a pale brand, or on ink that is white, a white knob would vanish. */
+.cw2-clean .cw2 .cw2-tog[data-on=true]::after,.cw2-clean [role=switch][data-state=checked]>span{background-color:var(--mg-on-accent,var(--mg-on-ink,#fff))!important}
+.cw2-clean .cw2 .cw2-tog[data-on=true],.cw2-clean .cw2 .cw2-row[role=switch]>.cw2-tog[data-on=true]{background:var(--mg-accent,var(--mg-ink,#18181b))!important}
 
 /* Add ticket: a quiet dashed box */
 .cw2-clean .cw2 .cw2-add{border:1px dashed color-mix(in srgb,var(--mg-ink,#18181b) 22%,transparent)!important;border-radius:14px!important;background:var(--mg-paper,rgba(255,255,255,.7))!important;color:var(--mg-ink2,#3f3f46)!important}
@@ -113,7 +113,7 @@ export const CLEAN_LOOK_CSS = `
 
 /* Progress: a thin track, an ink fill, no riding knob, no shine */
 .cw2-clean .cw2 [role=progressbar]{height:6px!important;background:rgba(24,24,27,.08)!important;box-shadow:none!important;margin-top:12px!important}
-.cw2-clean .cw2 [role=progressbar]>div{background:var(--mg-ink,#18181b)!important;transition:width .3s ease!important;animation:none!important}
+.cw2-clean .cw2 [role=progressbar]>div{background:var(--mg-accent,var(--mg-ink,#18181b))!important;transition:width .3s ease!important;animation:none!important}
 .cw2-clean .cw2 [role=progressbar]>div>span{display:none!important}
 .cw2-clean .cw2 [role=progressbar]>span[aria-hidden]{display:none!important}
 .cw2-clean .cw2 .cw2-shine::after{display:none!important}
@@ -136,7 +136,7 @@ export const CLEAN_LOOK_CSS = `
 .cw2-clean .cw2-shell .rounded-xl.border,.cw2-clean .cw2-shell .rounded-2xl.border,.cw2-clean .cw2-window .rounded-xl.border,.cw2-clean .cw2-window .rounded-2xl.border,
 .cw2-clean .cw2-shell .rounded-2xl.bg-zinc-50,.cw2-clean .cw2-shell .rounded-xl.bg-zinc-50{border:${HAIR}!important;border-bottom-width:1px!important;border-radius:14px!important;box-shadow:${RAISED}!important}
 .cw2-clean .cw2-window .flex.flex-wrap>button:not([data-slot]),.cw2-clean .cw2-shell .flex.flex-wrap>button.border{border:${HAIR}!important;border-bottom-width:1px!important;box-shadow:${RAISED}!important;transform:none!important}
-.cw2-clean .cw2-window .flex.flex-wrap>button[aria-pressed=true],.cw2-clean .cw2-window .flex.flex-wrap>button[aria-checked=true],.cw2-clean .cw2-window .flex.flex-wrap>button[data-state=on]{border:2px solid var(--mg-ink,#18181b)!important;background:var(--mg-paper,#fff)!important}
+.cw2-clean .cw2-window .flex.flex-wrap>button[aria-pressed=true],.cw2-clean .cw2-window .flex.flex-wrap>button[aria-checked=true],.cw2-clean .cw2-window .flex.flex-wrap>button[data-state=on]{border:2px solid var(--mg-edge,var(--mg-ink,#18181b))!important;background:var(--mg-paper,#fff)!important}
 .cw2-clean .cw2-window label.uppercase,.cw2-clean .cw2-shell label.uppercase{color:var(--mg-ink2,#52525b)!important}
 
 /* Buttons: the secondary is a lifted white button, the primary is ink with a soft top highlight */
