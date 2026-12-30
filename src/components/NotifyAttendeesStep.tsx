@@ -195,7 +195,7 @@ function EmailFrame({ email, total }: { email: NonNullable<EventUpdatePreview["e
   }, []);
 
   const doc = React.useMemo(
-    () => `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#f3f2ef}body{zoom:${scale.toFixed(3)}}</style></head><body>${email.html}</body></html>`,
+    () => `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--mg-well-flat,#f3f2ef)}body{zoom:${scale.toFixed(3)}}</style></head><body>${email.html}</body></html>`,
     [email.html, scale],
   );
 
@@ -205,7 +205,7 @@ function EmailFrame({ email, total }: { email: NonNullable<EventUpdatePreview["e
         <span className="text-sm font-semibold text-zinc-900 break-words">{email.subject}</span>
         <span className="text-xs text-zinc-500 break-words">{t("from", { from: email.from, count: total })}</span>
       </div>
-      <div ref={boxRef} className="bg-[#f3f2ef]">
+      <div ref={boxRef} className="bg-[color:var(--mg-well-flat,#f3f2ef)]">
         <iframe
           title={t("frameTitle")}
           sandbox=""

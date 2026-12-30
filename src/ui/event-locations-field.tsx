@@ -152,7 +152,7 @@ export function LocationAddButtons({
 }) {
   const t = useEventT(NS);
   const base = compact
-    ? "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[rgba(21,21,21,.12)] bg-transparent px-3 text-[13px] font-medium text-[rgba(21,21,21,.64)] transition-colors hover:bg-[rgba(21,21,21,.04)] hover:text-[#151515] cursor-pointer disabled:opacity-50"
+    ? "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[color-mix(in_srgb,var(--mg-ink,#151515)_12%,transparent)] bg-transparent px-3 text-[13px] font-medium text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_64%,transparent)] transition-colors hover:bg-[color-mix(in_srgb,var(--mg-ink,#151515)_4%,transparent)] hover:text-[color:var(--mg-ink,#151515)] cursor-pointer disabled:opacity-50"
     : "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer disabled:opacity-50";
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
@@ -306,14 +306,14 @@ function LocationRow({
         <div
           className={cn(
             "flex items-start gap-3 rounded-[10px] border bg-white py-1.5 pl-3 pr-1.5 transition-colors",
-            "focus-within:border-[rgba(21,21,21,.32)]",
-            error ? "border-red-300" : "border-[rgba(21,21,21,.12)]",
+            "focus-within:border-[color-mix(in_srgb,var(--mg-ink,#151515)_32%,transparent)]",
+            error ? "border-red-300" : "border-[color-mix(in_srgb,var(--mg-ink,#151515)_12%,transparent)]",
           )}
         >
           {/* The kind, as a quiet glyph on the field's own line: the window's
               header already carries the pin in a well, so a plate and an
               "In person" heading here only repeated it. */}
-          <span className="mt-2 flex-none text-[rgba(21,21,21,.44)]" aria-hidden>
+          <span className="mt-2 flex-none text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_44%,transparent)]" aria-hidden>
             {isPhysical ? <MapPin className="h-4 w-4" /> : <Video className="h-4 w-4" />}
           </span>
           <div className="min-w-0 flex-1">
@@ -507,7 +507,7 @@ function PhysicalInput({ row, disabled, onPatch, compact = false }: { row: Event
       {loading && <div className="absolute right-3 top-1/2 -translate-y-1/2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-zinc-400" /></div>}
       {row.latitude != null && row.longitude != null && (
         compact ? (
-          <span className="-mt-0.5 mb-1 block text-[12px] text-[rgba(21,21,21,.44)]">{t("pinnedOnMap")}</span>
+          <span className="-mt-0.5 mb-1 block text-[12px] text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_44%,transparent)]">{t("pinnedOnMap")}</span>
         ) : (
           <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><MapPin className="h-3 w-3" /> {t("pinnedOnMap")}</span>
         )

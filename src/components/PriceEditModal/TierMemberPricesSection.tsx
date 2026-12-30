@@ -226,7 +226,7 @@ function OwnMemberPrices({
   }
   if (!state) return null;
   if (state.loading) return <p className="text-[14px] text-zinc-500">{ti("loading")}</p>;
-  if (state.error) return <p className="text-[14px]" style={{ color: "#b42318" }}>{state.error}</p>;
+  if (state.error) return <p className="text-[14px]" style={{ color: "var(--mg-danger,#b42318)" }}>{state.error}</p>;
   const rows = state.rows;
   if (rows.length === 0) {
     return (

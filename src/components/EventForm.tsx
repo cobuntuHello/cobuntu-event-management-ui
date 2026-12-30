@@ -1953,16 +1953,16 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
                   aria-disabled="true"
                   data-testid="item-member-prices-row"
                   data-emui="row"
-                  style={{ cursor: "default", background: "#fafafa", borderColor: "#f1eeea" }}
+                  style={{ cursor: "default", background: "var(--mg-wash,#fafafa)", borderColor: "var(--mg-line,#f1eeea)" }}
                 >
-                  <span aria-hidden className="cw2-bub" data-emui="row-icon" style={{ background: "#f4f4f5", color: "#a1a1aa" }}>
+                  <span aria-hidden className="cw2-bub" data-emui="row-icon" style={{ background: "var(--mg-well-flat,#f4f4f5)", color: "#a1a1aa" }}>
                     <BadgePercent size={19} strokeWidth={1.9} />
                   </span>
                   <span className="cw2-t">
                     <b style={{ color: "#a1a1aa" }}>{tim("row")}</b>
                     <span style={{ color: "#a1a1aa" }}>{itemPricesSub}</span>
                   </span>
-                  <ChevronRight size={16} className="shrink-0" style={{ color: "#e4e4e7" }} aria-hidden />
+                  <ChevronRight size={16} className="shrink-0" style={{ color: "var(--mg-track,#e4e4e7)" }} aria-hidden />
                 </button>
               ))}
               <V2Row

@@ -178,12 +178,12 @@ export function Choice({
         <span
           aria-hidden
           className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
-          style={selected ? { background: INK, color: "var(--bg-color, #fff)" } : { border: "2px solid #d4d4d8" }}
+          style={selected ? { background: INK, color: "var(--bg-color, #fff)" } : { border: "2px solid var(--mg-line,#d4d4d8)" }}
         >
           {selected ? <Check className="h-3.5 w-3.5" /> : null}
         </span>
       ) : (
-        <span aria-hidden className="mt-px h-5 w-5 shrink-0 rounded-full" style={{ border: selected ? `7px solid ${BRAND}` : "2px solid #d4d4d8" }} />
+        <span aria-hidden className="mt-px h-5 w-5 shrink-0 rounded-full" style={{ border: selected ? `7px solid ${BRAND}` : "2px solid var(--mg-track,#d4d4d8)" }} />
       )}
       <span className="min-w-0 flex-1">
         <span className="flex justify-between gap-2.5">

@@ -42,7 +42,7 @@ export function deleteBlockReason(
 const FOCUS_CSS =
   ".emui-wfocus:focus{outline:none}" +
   ".emui-wfocus:focus-visible{outline:none!important;box-shadow:0 0 0 2px #fff,0 0 0 4px #cc8450!important}" +
-  ".emui-wfocus[data-danger]:focus-visible{background:#fef2f2}";
+  ".emui-wfocus[data-danger]:focus-visible{background:var(--mg-danger-wash,#fef2f2)}";
 
 export function WizardFocusStyles() {
   return <style>{FOCUS_CSS}</style>;
@@ -135,7 +135,7 @@ export function DeleteTicketConfirm({
       <span
         aria-hidden
         className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px]"
-        style={{ background: "#fee2e2", color: "#b91c1c" }}
+        style={{ background: "var(--mg-danger-wash,#fee2e2)", color: "var(--mg-danger,#b91c1c)" }}
       >
         <Trash2 size={16} />
       </span>

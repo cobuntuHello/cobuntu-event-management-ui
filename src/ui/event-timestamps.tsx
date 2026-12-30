@@ -403,7 +403,7 @@ export function EventTimestamps({
 
   if (calendar) {
     const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 disabled:opacity-50";
-    const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, #fff)" };
+    const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, var(--mg-paper,#fff))" };
     // --cw2-pill: the clean wizard sets a neutral grey here (white label); everywhere else keeps the warm tone.
     const timePill = { background: "var(--cw2-pill, #f6f2ee)" };
     // Accent-coloured icons on the pale pills: --brand-text when the host set one (TJ-090).
@@ -518,7 +518,7 @@ export function EventTimestamps({
           </div>
         )}
         {onTbaChange && (
-          <div className={cn(!tba && "mt-3.5 border-t-2 border-dashed border-[#f1e8df] pt-3.5")}>
+          <div className={cn(!tba && "mt-3.5 border-t-2 border-dashed border-[color:var(--mg-line,#f1e8df)] pt-3.5")}>
             <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
               <span className="text-sm font-semibold text-zinc-800">{t("tbaLabel")}</span>
               <Switch checked={tba} onCheckedChange={(v) => onTbaChange(!!v)} disabled={disabled} aria-label={t("tbaLabel")} />

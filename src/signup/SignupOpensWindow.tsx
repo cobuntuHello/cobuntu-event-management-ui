@@ -97,7 +97,7 @@ export function SignupOpensWindow({
                 className="cw2-tile"
               >
                 {/* The picked answer's icon becomes a check. */}
-                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "#f4f4f5", color: "#3f3f46" }}>
+                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "var(--mg-well-flat,#f4f4f5)", color: "var(--mg-ink2,#3f3f46)" }}>
                   {picked ? <Check size={18} strokeWidth={2.6} /> : o.icon}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
@@ -118,9 +118,9 @@ export function SignupOpensWindow({
               value={when}
               min={toLocalInput(new Date().toISOString())}
               onChange={(e) => setWhen(e.target.value)}
-              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-zinc-400"
+              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[color:var(--mg-paper,#fff)] px-3 text-[15px] outline-none focus:border-zinc-400"
             />
-            {datePast && <span className="mt-1.5 block text-[13px] text-[#b42318]" data-testid="signup-opens-past">{t("datePast")}</span>}
+            {datePast && <span className="mt-1.5 block text-[13px] text-[color:var(--mg-danger,#b42318)]" data-testid="signup-opens-past">{t("datePast")}</span>}
           </label>
         )}
 
@@ -134,14 +134,15 @@ export function SignupOpensWindow({
               <span className="text-[15px] font-medium">{t("interestList")}</span>
               <span className="text-[13px] text-zinc-500">{t("interestListSub")}</span>
             </span>
-            <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: interestList ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "#d4d4d8" }}>
-              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-[#fff] transition-all" style={{ left: interestList ? 19 : 3 }} />
+            <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: interestList ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "var(--mg-track,#d4d4d8)" }}>
+              {/* fixed-colour: the dot is white off, and what reads on the brand colour on */}
+              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full transition-all" style={{ background: interestList ? "var(--brand-contrast,#fff)" : "#fff", left: interestList ? 19 : 3 }} />
             </span>
           </button>
         )}
 
         {choice !== "now" && <p className="mx-0.5 mt-3 text-xs leading-relaxed text-zinc-500">{priceTba ? t("closedNotePriceTba") : t("closedNote")}</p>}
-        {error && <p className="mx-0.5 mt-3 text-[13px] text-[#b42318]" role="alert">{error}</p>}
+        {error && <p className="mx-0.5 mt-3 text-[13px] text-[color:var(--mg-danger,#b42318)]" role="alert">{error}</p>}
       </div>
     </SharedModalShell>
     </V2WindowProvider>

@@ -103,9 +103,9 @@ function Seats({ view }: { view: TabView }) {
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-[18px]">
         <div className="flex shrink-0 items-center" aria-hidden>
-          <span className="rounded-[16px] bg-white" style={{ border: "3px solid #fff" }}><Logo src={COBUNTU_LOGO} name="" size={58} /></span>
+          <span className="rounded-[16px] bg-white" style={{ border: "3px solid var(--mg-paper,#fff)" }}><Logo src={COBUNTU_LOGO} name="" size={58} /></span>
           {lumaOn ? (
-            <span className="-ml-8 rounded-[16px] bg-white" style={{ border: "3px solid #fff" }}><Logo src={LUMA_LOGO} name="" size={58} /></span>
+            <span className="-ml-8 rounded-[16px] bg-white" style={{ border: "3px solid var(--mg-paper,#fff)" }}><Logo src={LUMA_LOGO} name="" size={58} /></span>
           ) : null}
         </div>
         <div className="min-w-0" style={{ color: INK }}>

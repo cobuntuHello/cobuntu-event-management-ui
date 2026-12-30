@@ -63,7 +63,7 @@ export function PriceWindow({
               <button key={o.testId} type="button" role="radio" aria-checked={picked} data-testid={o.testId}
                 onClick={() => setTba(o.tba)} className="cw2-tile">
                 {/* The picked answer's icon becomes a check. */}
-                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "#f4f4f5", color: "#3f3f46" }}>
+                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "var(--mg-well-flat,#f4f4f5)", color: "var(--mg-ink2,#3f3f46)" }}>
                   {picked ? <Check size={18} strokeWidth={2.6} /> : o.icon}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
@@ -75,7 +75,7 @@ export function PriceWindow({
           })}
         </div>
         <p className="mx-0.5 mt-3 text-xs leading-relaxed text-zinc-500" data-testid="price-note">{t("note", { setting: signupSetting })}</p>
-        {error && <p className="mx-0.5 mt-3 text-[13px] text-[#b42318]" role="alert">{error}</p>}
+        {error && <p className="mx-0.5 mt-3 text-[13px] text-[color:var(--mg-danger,#b42318)]" role="alert">{error}</p>}
       </div>
     </SharedModalShell>
     </V2WindowProvider>

@@ -65,8 +65,8 @@ function draftProgress(step: string | null): number {
    community's brand colour. Inline, so it holds even where a host's stylesheet
    would not reach it. */
 const ROW_RAISED = {
-  background: "linear-gradient(180deg,#fff 0%,#fafafa 100%)",
-  boxShadow: "0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(24,24,27,.07),0 6px 14px -6px rgba(24,24,27,.14)",
+  background: "var(--mg-paper,linear-gradient(180deg,#fff 0%,#fafafa 100%))",
+  boxShadow: "0 1px 0 var(--mg-shine,rgba(255,255,255,.9)) inset,0 1px 2px rgba(24,24,27,.07),0 6px 14px -6px rgba(24,24,27,.14)",
 } as const;
 
 export function ResumeDraftStep({
@@ -174,7 +174,7 @@ export function ResumeDraftStep({
                   style={{
                     background: "var(--primary-btn-bg,#18181b)",
                     color: "var(--brand-contrast,#fff)",
-                    boxShadow: "0 1px 0 rgba(255,255,255,.18) inset,0 2px 4px rgba(24,24,27,.22)",
+                    boxShadow: "0 1px 0 var(--mg-shine,rgba(255,255,255,.18)) inset,0 2px 4px rgba(24,24,27,.22)",
                   }}
                   data-testid="draft-continue"
                 >

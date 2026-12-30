@@ -42,7 +42,7 @@ export function UndatedTermsWindow({ onAgree, onClose, saving, error, removesDat
           <ul className="mt-5 flex flex-col gap-4">
             {terms.map((term) => (
               <li key={term.title} className="flex items-start gap-3">
-                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={{ background: "#f4f4f5", color: "#3f3f46" }}>{term.icon}</span>
+                <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]" style={{ background: "var(--mg-well-flat,#f4f4f5)", color: "var(--mg-ink2,#3f3f46)" }}>{term.icon}</span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-[15px] font-medium text-zinc-900">{term.title}</span>
                   <span className="text-[13.5px] leading-relaxed text-zinc-600">{term.body}</span>
@@ -50,7 +50,7 @@ export function UndatedTermsWindow({ onAgree, onClose, saving, error, removesDat
               </li>
             ))}
           </ul>
-          {error && <p className="mx-0.5 mt-4 text-[13px] text-[#b42318]" role="alert">{error}</p>}
+          {error && <p className="mx-0.5 mt-4 text-[13px] text-[color:var(--mg-danger,#b42318)]" role="alert">{error}</p>}
         </div>
       </SharedModalShell>
     </V2WindowProvider>

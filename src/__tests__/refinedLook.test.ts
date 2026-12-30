@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { lightLook } from "@cobuntu/management-ui-shared";
 
 /*
  * The refined look guard. Cobuntu's manage pages, windows and create wizards
@@ -54,7 +55,7 @@ describe("refined look", () => {
 });
 
 describe("v2 wizard banners are neutral, v1 keeps its tint", () => {
-  const wizard = readFileSync(join(SRC, "create-wizard/EventCreateWizard.tsx"), "utf8");
+  const wizard = lightLook(readFileSync(join(SRC, "create-wizard/EventCreateWizard.tsx"), "utf8"));
   const banners = readFileSync(join(SRC, "create-wizard/banners.tsx"), "utf8");
 
   it("the v2 form scope turns the step banners and tip strip grey", () => {

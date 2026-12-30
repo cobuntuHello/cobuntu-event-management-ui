@@ -94,7 +94,7 @@ export function OpenSignupWindow({
               <button key={c.id} type="button" role="radio" aria-checked={picked} className="cw2-tile"
                 data-testid={`open-signup-${c.id}`} onClick={() => setWhen(c.id)}>
                 <span aria-hidden className="flex h-10 w-10 flex-none items-center justify-center rounded-[13px]"
-                  style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "#f4f4f5", color: "#3f3f46" }}>
+                  style={picked ? { background: "var(--text-color, #18181b)", color: "var(--bg-color, #fff)" } : { background: "var(--mg-well-flat,#f4f4f5)", color: "var(--mg-ink2,#3f3f46)" }}>
                   {picked ? <Check size={18} strokeWidth={2.6} /> : c.icon}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
@@ -111,8 +111,8 @@ export function OpenSignupWindow({
             <span className="mb-1.5 block text-[13px] font-medium text-zinc-700">{t("dateLabel")}</span>
             <input type="datetime-local" value={at} min={toLocalInput(new Date().toISOString())}
               onChange={(e) => setAt(e.target.value)} data-testid="open-signup-at"
-              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[#fff] px-3 text-[15px] outline-none focus:border-zinc-400" />
-            {at && badDate && <span className="mt-1.5 block text-[13px] text-[#b42318]">{t("datePast")}</span>}
+              className="h-11 w-full rounded-[10px] border border-black/[.12] bg-[color:var(--mg-paper,#fff)] px-3 text-[15px] outline-none focus:border-zinc-400" />
+            {at && badDate && <span className="mt-1.5 block text-[13px] text-[color:var(--mg-danger,#b42318)]">{t("datePast")}</span>}
           </label>
         )}
 
@@ -123,8 +123,9 @@ export function OpenSignupWindow({
               <span className="text-[15px] font-medium">{t("emailList")}</span>
               <span className="text-[13px] text-zinc-500">{t("emailListSub", { count: listCount })}</span>
             </span>
-            <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: notify && listCount > 0 ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "#d4d4d8" }}>
-              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-[#fff] transition-all" style={{ left: notify && listCount > 0 ? 19 : 3 }} />
+            <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: notify && listCount > 0 ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "var(--mg-track,#d4d4d8)" }}>
+              {/* fixed-colour: the dot is white off, and what reads on the brand colour on */}
+              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full transition-all" style={{ background: notify && listCount > 0 ? "var(--brand-contrast,#fff)" : "#fff", left: notify && listCount > 0 ? 19 : 3 }} />
             </span>
           </button>
         )}
@@ -137,7 +138,7 @@ export function OpenSignupWindow({
             ) : preview === "failed" ? (
               <p className="text-[13px] text-zinc-500">{t("previewFailed")}</p>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-black/[.08] bg-[#fff]">
+              <div className="overflow-hidden rounded-2xl border border-black/[.08] bg-[color:var(--mg-paper,#fff)]">
                 <p className="truncate border-b border-black/[.07] px-4 py-2.5 text-[13.5px] font-semibold text-zinc-900">{preview.subject}</p>
                 <iframe title={preview.subject} srcDoc={preview.html} sandbox="" className="block w-full border-0" style={{ height: 320 }} />
               </div>
@@ -146,8 +147,8 @@ export function OpenSignupWindow({
           </div>
         )}
 
-        {priceHidden && !error && <p className="mx-0.5 mt-3 text-[13px] text-[#b45309]" data-testid="open-signup-needs-price">{t("needsPrice")}</p>}
-        {error && <p className="mx-0.5 mt-3 text-[13px] text-[#b42318]" role="alert" data-testid="open-signup-error">{error}</p>}
+        {priceHidden && !error && <p className="mx-0.5 mt-3 text-[13px] text-[color:var(--mg-warn,#b45309)]" data-testid="open-signup-needs-price">{t("needsPrice")}</p>}
+        {error && <p className="mx-0.5 mt-3 text-[13px] text-[color:var(--mg-danger,#b42318)]" role="alert" data-testid="open-signup-error">{error}</p>}
       </div>
     </SharedModalShell>
     </V2WindowProvider>

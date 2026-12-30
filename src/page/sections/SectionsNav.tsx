@@ -284,8 +284,8 @@ export function SectionsNav({ communityTag: _communityTag, activeView, onViewCha
               disabled
                 ? "text-zinc-300 cursor-not-allowed"
                 : active
-                  ? "cursor-pointer text-[#151515] shadow-[inset_0_-2px_0_#151515]"
-                  : "text-black/[.44] hover:text-[#151515] cursor-pointer"
+                  ? "cursor-pointer text-[color:var(--mg-ink,#151515)] shadow-[inset_0_-2px_0_var(--mg-ink,#151515)]"
+                  : "text-black/[.44] hover:text-[color:var(--mg-ink,#151515)] cursor-pointer"
             }`}
           >
             {s.label ?? sectionLabel(t, s.key as ViewKey)}

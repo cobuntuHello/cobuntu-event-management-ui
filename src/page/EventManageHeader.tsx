@@ -143,7 +143,7 @@ const CalendarArt = () => (
 const STATE_LOOK: Record<EventManageState, { color: string }> = {
   live: { color: "#16a34a" },
   draft: { color: "#d97706" },
-  cancelled: { color: "#b42318" },
+  cancelled: { color: "var(--mg-danger,#b42318)" },
   paused: { color: "#a1a1aa" },
   ended: { color: "#a1a1aa" },
 };
@@ -160,7 +160,7 @@ const ShieldIcon = () => (
 );
 
 const HEADER_CSS = `
-.emui-hd-badge{--emui-kind:var(--brand-color,#52525b);--emui-kind-tint:color-mix(in srgb,var(--emui-kind) 18%,#fff);width:56px;height:56px;border-radius:15px;background:linear-gradient(180deg,color-mix(in srgb,var(--emui-kind) 9%,#fff),color-mix(in srgb,var(--emui-kind) 5%,#fff));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--emui-kind) 14%,transparent);display:flex;align-items:center;justify-content:center;flex:none}
+.emui-hd-badge{--emui-kind:var(--brand-color,#52525b);--emui-kind-tint:color-mix(in srgb,var(--emui-kind) 18%,var(--mg-paper,#fff));width:56px;height:56px;border-radius:15px;background:linear-gradient(180deg,color-mix(in srgb,var(--emui-kind) 9%,var(--mg-paper,#fff)),color-mix(in srgb,var(--emui-kind) 5%,var(--mg-paper,#fff)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--emui-kind) 14%,transparent);display:flex;align-items:center;justify-content:center;flex:none}
 .emui-hd-art{width:30px;height:30px}
 /* Two rows tall from 768px: level with the title (56px) and the facts under
    it (20px gap + 44px tiles: the owner and the state), so it fills the space
@@ -168,32 +168,32 @@ const HEADER_CSS = `
 /* Phones drop the kind badge: beside the title it pushed the title, hosts and state into an indented column. */
 @media (max-width:767px){.emui-hd-badge{display:none}}
 @media (min-width:768px){.emui-hd-badge{width:120px;height:120px;border-radius:24px}.emui-hd-art{width:56px;height:56px}}
-.emui-hd-title{margin:0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:#18181b;text-wrap:balance;overflow-wrap:anywhere}
+.emui-hd-title{margin:0;font-family:var(--font-bebas,'Bebas Neue'),'Bebas Neue',Oswald,ui-sans-serif,sans-serif;font-weight:400;font-size:38px;line-height:1;color:var(--mg-ink,#18181b);text-wrap:balance;overflow-wrap:anywhere}
 @media (min-width:768px){.emui-hd-title{font-size:56px}}
-.emui-hd-ico{color:rgba(21,21,21,.44)}
-.emui-hd-card{background:#fff;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
-.emui-hd-wash{background:rgba(21,21,21,.06);color:rgba(21,21,21,.64);border-radius:999px!important}
-.emui-hd-lbl{font-size:12.5px;font-weight:500;color:rgba(21,21,21,.44)}
+.emui-hd-ico{color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent)}
+.emui-hd-card{background:var(--mg-paper,#fff);border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
+.emui-hd-wash{background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent);color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent);border-radius:999px!important}
+.emui-hd-lbl{font-size:12.5px;font-weight:500;color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent)}
 /* Unlayered: beats any Tailwind v4 utility (those live in @layer), so never switch a
    .emui-hd-btn on or off with width classes; draw one button that fits every width. */
-.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(21,21,21,.04);color:#151515;border:0;border-radius:10px;font-weight:500;cursor:pointer;transition:background-color .15s ease}
-.emui-hd-btn:hover{background:rgba(21,21,21,.08)}
+.emui-hd-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--mg-ink,#151515) 4%,transparent);color:var(--mg-ink,#151515);border:0;border-radius:10px;font-weight:500;cursor:pointer;transition:background-color .15s ease}
+.emui-hd-btn:hover{background:color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
 /* The facts under the title: a 44px tile, then one or two short lines. */
 .emui-hd-fact{display:flex;align-items:center;gap:12px;min-width:0}
-.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:rgba(21,21,21,.05);color:#27272a;display:flex;align-items:center;justify-content:center}
+.emui-hd-tile{width:44px;height:44px;flex:none;border-radius:12px;background:color-mix(in srgb,var(--mg-ink,#151515) 5%,transparent);color:var(--mg-ink,#27272a);display:flex;align-items:center;justify-content:center}
 .emui-hd-tile svg{width:20px;height:20px}
 /* The state: a dot in the state's colour and its word, no tile (green Active,
    amber Draft, red Cancelled, grey Paused and Ended). From 768px a hairline sets it off
    the owner. */
-.emui-hd-state{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;font-size:14.5px;font-weight:500;line-height:1.25;color:#3f3f46;white-space:nowrap}
+.emui-hd-state{display:inline-flex;align-items:center;gap:9px;align-self:flex-start;font-size:14.5px;font-weight:500;line-height:1.25;color:var(--mg-ink2,#3f3f46);white-space:nowrap}
 .emui-hd-dot{width:8px;height:8px;flex:none;border-radius:999px;background:var(--emui-state)}
 .emui-hd-state[data-state="live"] .emui-hd-dot{box-shadow:0 0 0 4px color-mix(in srgb,var(--emui-state) 18%,transparent)}
-.emui-hd-when{font-weight:400;color:rgba(21,21,21,.44)}
+.emui-hd-when{font-weight:400;color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent)}
 /* The state reads as part of the owner's line: beside it, after a thin divider, on a phone too. */
-.emui-hd-state{align-self:center;margin-left:-6px;padding-left:18px;border-left:1px solid rgba(21,21,21,.1);min-height:28px}
-@media (min-width:768px){.emui-hd-state{align-self:center;margin-left:-16px;padding-left:24px;border-left:1px solid rgba(21,21,21,.1);min-height:28px}}
-.emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:#18181b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.emui-hd-f2{font-size:13px;line-height:1.35;color:rgba(21,21,21,.44);margin-top:2px}
+.emui-hd-state{align-self:center;margin-left:-6px;padding-left:18px;border-left:1px solid color-mix(in srgb,var(--mg-ink,#151515) 10%,transparent);min-height:28px}
+@media (min-width:768px){.emui-hd-state{align-self:center;margin-left:-16px;padding-left:24px;border-left:1px solid color-mix(in srgb,var(--mg-ink,#151515) 10%,transparent);min-height:28px}}
+.emui-hd-f1{font-size:15px;font-weight:600;line-height:1.25;color:var(--mg-ink,#18181b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emui-hd-f2{font-size:13px;line-height:1.35;color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent);margin-top:2px}
 `;
 
 export function EventManageHeader({

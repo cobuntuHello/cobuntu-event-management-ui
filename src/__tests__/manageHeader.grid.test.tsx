@@ -7,6 +7,7 @@
  * ManageAccessGrid words it. These pin the cases an event can produce,
  * including the mixed ones.
  */
+import { lightLook } from "@cobuntu/management-ui-shared";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -199,7 +200,7 @@ describe("EventManageHeader with the grid", () => {
       const fact = screen.getByTestId("header-state");
       expect(fact.textContent).toBe(word);
       // A dot in the state's colour, no tile and no icon: a fact, not a button.
-      expect((fact.querySelector(".emui-hd-dot") as HTMLElement).style.getPropertyValue("--emui-state")).toBe(color);
+      expect(lightLook((fact.querySelector(".emui-hd-dot") as HTMLElement).style.getPropertyValue("--emui-state"))).toBe(color);
       expect(fact.querySelector("svg")).toBeNull();
       expect(fact.querySelector(".emui-hd-tile")).toBeNull();
       unmount();

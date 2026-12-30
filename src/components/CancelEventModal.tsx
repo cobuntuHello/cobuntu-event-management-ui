@@ -112,7 +112,7 @@ export function CancelEventModal({ event, communityTag, isCancelled, isPaid, att
           <ListingRows
             listings={listings}
             ownerLabel={t("ownerLabel")}
-            pill={{ text: t("pausedPill"), bg: "#fdf0dc", fg: "#7c3a06" }}
+            pill={{ text: t("pausedPill"), bg: "var(--mg-warn-wash,#fdf0dc)", fg: "var(--mg-warn,#7c3a06)" }}
           />
         </DialogSection>
       ) : null}

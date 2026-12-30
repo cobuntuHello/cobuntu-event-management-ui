@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CLEAN_LOOK_CSS } from "../create-wizard/cleanLook";
+import { lightLook } from "@cobuntu/management-ui-shared";
 
 /*
  * The event wizard's clean look is a stylesheet, so what is worth pinning is
@@ -7,6 +8,9 @@ import { CLEAN_LOOK_CSS } from "../create-wizard/cleanLook";
  * anything that moves like the old playful chrome. The positive rules are
  * covered by looking at it, not by matching strings.
  */
+/** The sheet as a light community reads it (ENG-006: its colours are names now, with these as the fallbacks). */
+const LIGHT = lightLook(CLEAN_LOOK_CSS);
+
 describe("event wizard clean look", () => {
   it("scopes every rule to .cw2-clean so products and courses keep their chrome", () => {
     const css = CLEAN_LOOK_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -20,21 +24,21 @@ describe("event wizard clean look", () => {
   it("never reads the community's brand colour: depth is neutral greys and ink only", () => {
     // It may PIN the brand variables to ink (so the form's own calendar header, pills and checks go neutral) but never read them.
     expect(CLEAN_LOOK_CSS).not.toMatch(/var\(--brand/);
-    expect(CLEAN_LOOK_CSS).toContain("--brand-color:#18181b");
+    expect(LIGHT).toContain("--brand-color:#18181b");
     expect(CLEAN_LOOK_CSS).not.toMatch(/#cc8450|#ce8147|#2563eb/i);
   });
 
   it("turns the form rows' tinted discs into neutral wells and the date block into a grey panel that does not swing", () => {
     for (const tint of ["green", "amber", "purple", "indigo", "emerald"]) expect(CLEAN_LOOK_CSS).toContain(`.rounded-full.bg-${tint}-100`);
     // A raised white card like the other cards, and its buttons raised like the clickable cards (not a flat grey fill).
-    expect(CLEAN_LOOK_CSS).toMatch(/\.cw2-datepanel\{background:linear-gradient\(180deg,#fff 0%,#fafafa 100%\)!important/);
-    expect(CLEAN_LOOK_CSS).toMatch(/\.cw2-datepanel \[class\*="bg-zinc-50"\]\{background:linear-gradient/);
+    expect(LIGHT).toMatch(/\.cw2-datepanel\{background:linear-gradient\(180deg,#fff 0%,#fafafa 100%\)!important/);
+    expect(LIGHT).toMatch(/\.cw2-datepanel \[class\*="bg-zinc-50"\]\{background:linear-gradient/);
     expect(CLEAN_LOOK_CSS).toContain(".cw2-cal-page{animation:none!important");
   });
 
   it("styles the event name as a boxed field that outranks the generic input rule, and drops the title badge", () => {
-    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:1px solid rgba(24,24,27,.16)!important");
-    expect(CLEAN_LOOK_CSS).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important");
+    expect(LIGHT).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name{border:1px solid rgba(24,24,27,.16)!important");
+    expect(LIGHT).toContain("input.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name.cw2-name:focus{border-color:#18181b!important");
     expect(CLEAN_LOOK_CSS).toContain(".cw2-clean .cw2 .cw2-badge{display:none!important}");
   });
 

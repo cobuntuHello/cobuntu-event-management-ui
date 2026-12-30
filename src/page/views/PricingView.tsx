@@ -144,7 +144,7 @@ const CARD = "rounded-[14px] bg-white border border-black/[.08]";
  * to grey, colour included. Inline styles, because the host app's card
  * backgrounds can outrank a utility class.
  */
-const LOCKED_CARD: CSSProperties = { background: "transparent", borderColor: "rgba(21,21,21,.06)" };
+const LOCKED_CARD: CSSProperties = { background: "transparent", borderColor: "color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent)" };
 const LOCKED_BODY: CSSProperties = { opacity: 0.55, filter: "grayscale(1)" };
 
 /*
@@ -161,13 +161,13 @@ const PRICING_CSS = ".emui-pricing h2{font-family:var(--body-font),ui-sans-serif
    * card a border, radius and shadow, which would turn each row back into a card.
    */
   + "@media (max-width:639px){"
-  + ".emui-pr-tiles{gap:0!important;border-radius:14px;background:#fff;border:1px solid rgba(21,21,21,.08);overflow:hidden}"
+  + ".emui-pr-tiles{gap:0!important;border-radius:14px;background:var(--mg-paper,#fff);border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);overflow:hidden}"
   + ".emui-pr-tiles>.emui-pr-tile{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;min-height:56px!important;padding:12px 14px!important;gap:12px!important}"
-  + ".emui-pr-tiles>.emui-pr-tile+.emui-pr-tile{border-top:1px solid rgba(21,21,21,.07)!important}"
+  + ".emui-pr-tiles>.emui-pr-tile+.emui-pr-tile{border-top:1px solid color-mix(in srgb,var(--mg-ink,#151515) 7%,transparent)!important}"
   + ".emui-pr-tile [data-emui=icon-well]{width:32px!important;height:32px!important;border-radius:9px!important}"
   + ".emui-pr-tile [data-emui=icon-well]>svg{width:17px!important;height:17px!important}"
   + ".emui-pr-txt{display:flex!important;align-items:center;justify-content:space-between;gap:12px}"
-  + ".emui-pr-lbl{font-size:15px!important;color:#27272a!important;white-space:nowrap}"
+  + ".emui-pr-lbl{font-size:15px!important;color:var(--mg-ink,#27272a)!important;white-space:nowrap}"
   + ".emui-pr-val{margin-top:0!important;font-size:14.5px!important;font-weight:500!important;color:#71717a!important;text-align:right;min-width:0}"
   + ".emui-pr-sub{display:none!important}"
   + "}";
@@ -732,8 +732,8 @@ export function PricingView({
                       {(subLine || overNote || freeNote) && (
                         <span className="mt-0.5 block truncate text-[13px] text-zinc-500">
                           {subLine}
-                          {overNote && <>{subLine ? " · " : ""}<span style={{ color: "#b42318" }} data-testid="ticket-flat-off-over">{overNote}</span></>}
-                          {freeNote && <>{subLine ? " · " : ""}<span style={{ color: "#b45309" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
+                          {overNote && <>{subLine ? " · " : ""}<span style={{ color: "var(--mg-danger,#b42318)" }} data-testid="ticket-flat-off-over">{overNote}</span></>}
+                          {freeNote && <>{subLine ? " · " : ""}<span style={{ color: "var(--mg-warn,#b45309)" }} data-testid="ticket-flat-off-free">{freeNote}</span></>}
                         </span>
                       )}
                     </span>
