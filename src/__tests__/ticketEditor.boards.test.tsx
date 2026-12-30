@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { lightLook } from "@cobuntu/management-ui-shared";
+import { WHOLE_ROW_TONES, lightLook } from "@cobuntu/management-ui-shared";
 import * as React from "react";
 import { screen, fireEvent, within, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -337,9 +337,11 @@ describe("T-458 + refined look: every 'For the whole event' row has an icon tile
     const bub = (testId: string) => screen.getByTestId(testId).querySelector(".cw2-bub") as HTMLElement;
     // The pastel per-row tones (sky, violet, teal, green) gave way to one grey
     // well in the refined look: the icon says which row it is, not a colour.
-    for (const id of ["event-capacity-row", "event-form-row", "approval-row", "what-buyers-get-row"]) {
-      expect(bub(id)).toBeTruthy();
-      expect(lightLook(bub(id).style.background)).toBe("rgba(21,21,21,.06)");
+    // The test browser drops a colour written as a name (ENG-006), so the row says
+    // which tone it wears and the tone itself is read from the table.
+    for (const [id, tone] of [["event-capacity-row", "capacity"], ["event-form-row", "form"], ["approval-row", "approval"], ["what-buyers-get-row", "included"]] as const) {
+      expect(bub(id).dataset.tint).toBe(tone);
+      expect(lightLook(WHOLE_ROW_TONES[tone].bg)).toBe("rgba(21,21,21,.06)");
     }
   });
 });
