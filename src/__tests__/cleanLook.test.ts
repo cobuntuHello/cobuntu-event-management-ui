@@ -4,7 +4,7 @@ import { lightLook } from "@cobuntu/management-ui-shared";
 
 /*
  * The event wizard's clean look is a stylesheet, so what is worth pinning is
- * what it must never contain: a brand colour (the wizard is white label), and
+ * what it must never contain: a colour of our own (the wizard is white label), and
  * anything that moves like the old playful chrome. The positive rules are
  * covered by looking at it, not by matching strings.
  */
@@ -21,8 +21,12 @@ describe("event wizard clean look", () => {
     expect(rules.filter((p) => !p.split(",").every((sel) => sel.trim().startsWith(".cw2-clean")))).toEqual([]);
   });
 
-  it("never reads the community's brand colour: depth is neutral greys and ink only", () => {
-    // It may PIN the brand variables to ink (so the form's own calendar header, pills and checks go neutral) but never read them.
+  it("[ENG-007] main buttons, switches, progress and picks wear the community's colour, by name, and are ink where no one sets it", () => {
+    for (const name of ["--mg-fill", "--mg-on-fill", "--mg-accent", "--mg-on-accent", "--mg-edge"]) expect(CLEAN_LOOK_CSS).toContain(`var(${name},`);
+    expect(CLEAN_LOOK_CSS).toMatch(/\[role=progressbar\]>div\{background:var\(--mg-accent,/);
+    expect(CLEAN_LOOK_CSS).toMatch(/\.cw2-tog\[data-on=true\]\{background:var\(--mg-accent,/);
+    expect(LIGHT).toContain("--primary-btn-bg:#18181b");
+    // Never the brand variables themselves: this sheet sets them, and reading them here would be a loop.
     expect(CLEAN_LOOK_CSS).not.toMatch(/var\(--brand/);
     expect(LIGHT).toContain("--brand-color:#18181b");
     expect(CLEAN_LOOK_CSS).not.toMatch(/#cc8450|#ce8147|#2563eb/i);

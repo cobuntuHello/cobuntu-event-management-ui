@@ -108,8 +108,8 @@ export function RefundOrderModal({ open, onClose, onRefunded, communityTag, even
   );
 
   return portalTo(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40" onClick={close}>
-      <div
+    <div data-window-dim="" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40" onClick={close}>
+      <div data-window=""
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

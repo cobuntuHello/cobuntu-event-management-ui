@@ -77,7 +77,7 @@ export function DuplicateModal({ event, communityTag, onClose, showToast, onDupl
               <span
                 aria-hidden="true"
                 className="flex h-7 w-7 flex-none items-center justify-center rounded-[9px] text-[13px] font-bold"
-                style={{ background: "var(--mg-info-wash,#e0f2f6)", color: "var(--mg-info,#0a5468)" }}
+                style={{ background: "var(--mg-tile,#e0f2f6)", color: "var(--mg-tile-ink,#0a5468)" }}
               >
                 {i + 1}
               </span>

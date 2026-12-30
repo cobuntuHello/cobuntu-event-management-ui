@@ -29,6 +29,10 @@
  * (add SHARED_HOME=<shared checkout at the pinned commit> when the installed
  * @cobuntu/management-ui-shared is not the pinned one).
  *
+ * Build with tailwindcss 4.3.5 or later. 4.3.0 writes the space-y rules without
+ * the wizard's class in front, so a host's own margins win over them. Read the
+ * diff before committing: it should hold only the classes that changed.
+ *
  * Re-run and commit the output whenever the wizard's markup changes; a test
  * fails when a class used by the wizard is missing from the built file.
  */

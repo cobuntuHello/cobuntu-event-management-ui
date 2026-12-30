@@ -289,7 +289,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
   // T-450: the page behind does not scroll while this is open (iOS included).
   useScrollLock(true);
   return portalTo(
-    <div
+    <div data-window-dim=""
       data-testid="modal-backdrop"
       className="fixed inset-0 bg-black/40 flex overflow-y-auto overscroll-contain p-4 z-[120]"
       onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
@@ -299,7 +299,7 @@ export function ModalShell({ children, onClose, width = "w-[420px]" }: { childre
         if (startedHere && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`m-auto bg-white rounded-xl shadow-xl ${width} p-6 text-zinc-900`} onClick={e => e.stopPropagation()}>
+      <div data-window="" className={`m-auto bg-white rounded-xl shadow-xl ${width} p-6 text-zinc-900`} onClick={e => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -366,8 +366,8 @@ export function StripeRequiredWarning({ communityTag, onClose }: { communityTag:
   // T-450: the page behind does not scroll while this is open (iOS included).
   useScrollLock(true);
   return portalTo(
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120] text-zinc-900" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[420px] p-6" onClick={e => e.stopPropagation()}>
+    <div data-window-dim="" className="fixed inset-0 bg-black/40 flex items-center justify-center z-[120] text-zinc-900" onClick={onClose}>
+      <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[420px] p-6" onClick={e => e.stopPropagation()}>
         <div className="w-12 h-12 rounded-xl bg-zinc-100 flex items-center justify-center mb-4">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-zinc-500"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
         </div>

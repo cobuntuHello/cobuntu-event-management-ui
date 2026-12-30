@@ -1697,8 +1697,8 @@ export function PriceEditModal({
         by PBN (2026-05-19): "Save button does nothing on price." It
         was firing the prompt, but the prompt was invisible. */}
     {confirmState !== "hidden" && typeof document !== "undefined" && portalTo(
-      <div className="fixed inset-0 z-[120] bg-black/30 flex items-center justify-center">
-        <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[400px] p-6">
+      <div data-window-dim="" className="fixed inset-0 z-[120] bg-black/30 flex items-center justify-center">
+        <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[400px] p-6">
           {confirmState === "options" && (<>
             <ModalHeading icon={<BellRing />} title={tx("confirmTitle")} className="mb-3" />
             <p className="text-[13px] text-zinc-500 mb-4">{tx("confirmBody")}</p>

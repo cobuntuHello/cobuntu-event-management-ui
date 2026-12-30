@@ -2083,8 +2083,9 @@ function MoreMenu({ label, buttonLabel, items }: {
           `fixed` layer cover only the tab's box and sit under the app's bottom bar. */}
       {sheet.mounted && portalTo(
         <>
-          <div ref={sheet.scrimRef} className="fixed inset-0 z-[90] bg-black/35" onClick={sheet.dismiss} aria-hidden="true" />
+          <div data-window-dim="" ref={sheet.scrimRef} className="fixed inset-0 z-[90] bg-black/35" onClick={sheet.dismiss} aria-hidden="true" />
           <div
+            data-window=""
             ref={sheet.panelRef}
             role="menu"
             aria-label={label}
