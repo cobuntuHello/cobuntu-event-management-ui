@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { lightLook } from "@cobuntu/management-ui-shared";
 import * as React from "react";
 import { screen, fireEvent, within, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -338,7 +339,7 @@ describe("T-458 + refined look: every 'For the whole event' row has an icon tile
     // well in the refined look: the icon says which row it is, not a colour.
     for (const id of ["event-capacity-row", "event-form-row", "approval-row", "what-buyers-get-row"]) {
       expect(bub(id)).toBeTruthy();
-      expect(bub(id).style.background.replace(/\s/g, "")).toBe("rgba(21,21,21,.06)");
+      expect(lightLook(bub(id).style.background)).toBe("rgba(21,21,21,.06)");
     }
   });
 });

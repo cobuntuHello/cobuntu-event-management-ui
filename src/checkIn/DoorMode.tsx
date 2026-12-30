@@ -277,7 +277,7 @@ export function DoorMode({
       </div>
 
       {toast && (
-        <div className="fixed inset-x-3.5 bottom-[max(16px,env(safe-area-inset-bottom))] z-[141] mx-auto flex max-w-[612px] items-center gap-3 rounded-2xl py-3 pl-4 pr-3 text-[14px] text-white shadow-lg" style={{ background: "#18181b" }} role="status" data-testid="door-toast">
+        <div className="fixed inset-x-3.5 bottom-[max(16px,env(safe-area-inset-bottom))] z-[141] mx-auto flex max-w-[612px] items-center gap-3 rounded-2xl py-3 pl-4 pr-3 text-[14px] text-[color:var(--mg-on-ink,#fff)] shadow-lg" style={{ background: "var(--mg-ink,#18181b)" }} role="status" data-testid="door-toast">
           <span className="min-w-0 flex-1">{toast.text}</span>
           {toast.undoIds && (
             <button type="button" onClick={() => { const ids = toast.undoIds!; setToast(null); void undo(ids, ids.map((id) => byId.get(id)?.name).filter(Boolean)[0] as string); }} className="h-11 shrink-0 rounded-lg px-3 text-[13.5px] font-semibold" style={{ background: "rgba(255,255,255,.14)" }}>

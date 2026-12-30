@@ -1948,17 +1948,17 @@ function cnJoin(...parts: Array<string | false | null | undefined>): string {
  * wells go neutral grey here, for the same reason.
  */
 const V2_FORM_CSS = `
-.themed-event-form .cw2-form .bg-white{background-color:#fff!important}
-.cw2-form .rounded-2xl.bg-zinc-50{background:#fff!important;border:1px solid rgba(21,21,21,.08);border-radius:14px;box-shadow:none!important;transform:none!important;transition:border-color .15s ease}
-.cw2-form .rounded-2xl.bg-zinc-50.border-dashed{border-style:dashed;border-color:rgba(21,21,21,.16)}
-.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:rgba(21,21,21,.2)}
+.themed-event-form .cw2-form .bg-white{background-color:var(--mg-paper,#fff)!important}
+.cw2-form .rounded-2xl.bg-zinc-50{background:var(--mg-paper,#fff)!important;border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);border-radius:14px;box-shadow:none!important;transform:none!important;transition:border-color .15s ease}
+.cw2-form .rounded-2xl.bg-zinc-50.border-dashed{border-style:dashed;border-color:color-mix(in srgb,var(--mg-ink,#151515) 16%,transparent)}
+.cw2-form button.rounded-2xl.bg-zinc-50:hover,.cw2-form [role=button].rounded-2xl.bg-zinc-50:hover{border-color:color-mix(in srgb,var(--mg-ink,#151515) 20%,transparent)}
 .cw2-form .uppercase{text-transform:none!important;letter-spacing:normal!important}
-.cw2-form p.uppercase.text-zinc-400{color:rgba(21,21,21,.44);font-size:12.5px;font-weight:500}
-.cw2-form .emui-ib,.cw2-form .emui-tip{background:rgba(21,21,21,.04)!important;border:0!important;border-radius:14px}
-.cw2-form .emui-ib-ico,.cw2-form .emui-tip-ico{background:rgba(21,21,21,.06)!important;color:rgba(21,21,21,.64)!important}
-.cw2-form .emui-ib-title,.cw2-form .emui-tip-title{color:#151515!important}
-.cw2-form .emui-tip-body{color:rgba(21,21,21,.64)}
-.cw2-form span.rounded-full.bg-amber-100.shrink-0.h-\\[30px\\]{background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
+.cw2-form p.uppercase.text-zinc-400{color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent);font-size:12.5px;font-weight:500}
+.cw2-form .emui-ib,.cw2-form .emui-tip{background:color-mix(in srgb,var(--mg-ink,#151515) 4%,transparent)!important;border:0!important;border-radius:14px}
+.cw2-form .emui-ib-ico,.cw2-form .emui-tip-ico{background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent)!important;color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)!important}
+.cw2-form .emui-ib-title,.cw2-form .emui-tip-title{color:var(--mg-ink,#151515)!important}
+.cw2-form .emui-tip-body{color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
+.cw2-form span.rounded-full.bg-amber-100.shrink-0.h-\\[30px\\]{background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent);color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
 .cw2-form p.rounded-full.bg-amber-50{background:none;padding-left:0;padding-right:0}
 @media (prefers-reduced-motion:reduce){.cw2-form *{transition:none!important}}
 `;

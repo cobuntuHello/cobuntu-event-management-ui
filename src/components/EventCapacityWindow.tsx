@@ -64,7 +64,8 @@ export function EventCapacityWindow({
             <span className="text-[15px] font-medium">{tcap("limitTitle")}</span>
             <span className="text-[13px] text-zinc-500">{on ? tcap("limitOnHint") : tcap("limitOffHint")}</span>
           </span>
-          <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: on ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "#d4d4d8" }}>
+          <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: on ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "var(--mg-track,#d4d4d8)" }}>
+            {/* fixed-colour: a switch knob */}
             <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-[#fff] transition-all" style={{ left: on ? 19 : 3 }} />
           </span>
         </button>
@@ -90,7 +91,7 @@ export function EventCapacityWindow({
         )}
 
         {on && tickets.length > 0 && (
-          <div className="mt-[18px] rounded-2xl border border-black/[.08] bg-[#fff] px-4 pb-1 pt-1.5">
+          <div className="mt-[18px] rounded-2xl border border-black/[.08] bg-[color:var(--mg-paper,#fff)] px-4 pb-1 pt-1.5">
             <p className="mb-1.5 mt-2.5 text-[12.5px] font-medium text-zinc-500">{tcap("fitTitle")}</p>
             {tickets.map((x, i) => (
               <div key={i} className="flex items-center gap-3 border-t border-zinc-100 py-3">
@@ -104,7 +105,7 @@ export function EventCapacityWindow({
             ))}
             {outcome && outcome.kind !== "exact" && (
               <div className="flex items-start gap-2.5 border-t border-zinc-100 py-3">
-                <Info className="mt-px h-4 w-4 shrink-0 text-[#a65a2a]" />
+                <Info className="mt-px h-4 w-4 shrink-0 text-[color:var(--mg-warn,#a65a2a)]" />
                 <span className="text-[13px] leading-relaxed text-zinc-700">
                   {outcome.kind === "over" ? tcap("outcomeOver", { total: outcome.total, capacity: outcome.capacity })
                     : outcome.kind === "under" ? tcap("outcomeUnder", { total: outcome.total, capacity: outcome.capacity })

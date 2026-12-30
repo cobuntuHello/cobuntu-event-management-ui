@@ -40,7 +40,7 @@ export const THEME_ADAPTER_CSS = `
         .themed-event-form .hover\\:bg-zinc-200\\/70:hover { background-color: color-mix(in srgb, var(--text-color) 9%, transparent) !important; }
         /* Switch ON → brand; keep the thumb bright for contrast. */
         .themed-event-form [data-state="checked"] { background-color: var(--brand-color, #18181b) !important; }
-        .themed-event-form [role="switch"] > span { background-color: #ffffff !important; }
+        /* fixed-colour: a switch knob */.themed-event-form [role="switch"]:not(.cw2-row):not(.cw2-tile) > span { background-color: #ffffff !important; }
       `;
 
 /**

@@ -425,35 +425,35 @@ export function CommunitiesView({ event, communityTag, onUpdate, showToast, list
 
 export const COMMUNITIES_CSS = `
 .emui-cm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.emui-cm-pause{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(21,21,21,.16);background:#fff;color:#18181b;font-size:14px;font-weight:500;cursor:pointer}
-.emui-cm-pause:hover:not(:disabled){background:rgba(21,21,21,.03)}
+.emui-cm-pause{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 16%,transparent);background:var(--mg-paper,#fff);color:var(--mg-ink,#18181b);font-size:14px;font-weight:500;cursor:pointer}
+.emui-cm-pause:hover:not(:disabled){background:color-mix(in srgb,var(--mg-ink,#151515) 3%,transparent)}
 .emui-cm-pause:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:2px}
-.emui-cm-pause:disabled{cursor:not-allowed;color:rgba(21,21,21,.4);border-color:rgba(21,21,21,.08)}
-.emui-cm-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) 132px;align-items:center;gap:20px;padding:18px 20px;color:#18181b;text-decoration:none;box-sizing:border-box}
-.emui-cm-item+.emui-cm-item{border-top:1px solid rgba(21,21,21,.08)}
+.emui-cm-pause:disabled{cursor:not-allowed;color:color-mix(in srgb,var(--mg-ink,#151515) 40%,transparent);border-color:color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
+.emui-cm-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) 132px;align-items:center;gap:20px;padding:18px 20px;color:var(--mg-ink,#18181b);text-decoration:none;box-sizing:border-box}
+.emui-cm-item+.emui-cm-item{border-top:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
 .emui-cm-link{cursor:pointer;transition:background-color .15s ease}
-.emui-cm-link:hover{color:#18181b;background:rgba(21,21,21,.02)}
+.emui-cm-link:hover{color:var(--mg-ink,#18181b);background:color-mix(in srgb,var(--mg-ink,#151515) 2%,transparent)}
 .emui-cm-link:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:-2px}
 .emui-cm-who{display:flex;align-items:center;gap:14px;min-width:0}
-.emui-cm-av{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none;object-fit:cover;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
-.emui-cm-paused{margin-left:8px;font-size:12.5px;font-weight:500;color:#b45309}
+.emui-cm-av{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none;object-fit:cover;background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent);color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
+.emui-cm-paused{margin-left:8px;font-size:12.5px;font-weight:500;color:var(--mg-warn,#b45309)}
 .emui-cm-n{min-width:0}
 .emui-cm-n b{display:block;font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;font-variant-numeric:tabular-nums}
-.emui-cm-n small{display:block;margin-top:3px;font-size:13px;color:#52525b;white-space:nowrap}
-.emui-cm-given{color:rgba(21,21,21,.44)}
+.emui-cm-n small{display:block;margin-top:3px;font-size:13px;color:var(--mg-ink2,#52525b);white-space:nowrap}
+.emui-cm-given{color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent)}
 .emui-cm-end{display:flex;justify-content:flex-end}
 .emui-cm-also{margin-top:20px}
 .emui-cm-chips{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:999px;background:#fff;border:1px solid rgba(21,21,21,.08);font-size:14px;font-weight:500;color:#18181b;box-sizing:border-box}
-.emui-cm-chip-av{width:32px;height:32px;border-radius:999px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
+.emui-cm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 6px;border-radius:999px;background:var(--mg-paper,#fff);border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);font-size:14px;font-weight:500;color:var(--mg-ink,#18181b);box-sizing:border-box}
+.emui-cm-chip-av{width:32px;height:32px;border-radius:999px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent);color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
 @media (max-width:767px){
   /* Phones: the community with a chevron on its own line (the whole card is the
      link, so the "Manage listing" words go), then the four figures as one strip
      with thin dividers, so they read as a set instead of loose numbers. */
   .emui-cm-row{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:16px}
   .emui-cm-who{grid-column:1/-1;padding-right:28px;margin-bottom:14px}
-  .emui-cm-n{padding:12px 2px 2px;border-top:1px solid rgba(21,21,21,.08);text-align:center}
-  .emui-cm-n+.emui-cm-n{border-left:1px solid rgba(21,21,21,.08)}
+  .emui-cm-n{padding:12px 2px 2px;border-top:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);text-align:center}
+  .emui-cm-n+.emui-cm-n{border-left:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
   .emui-cm-n b{font-size:17px}
   .emui-cm-n small{font-size:12px;white-space:normal}
   .emui-cm-end{position:absolute;top:24px;right:12px}

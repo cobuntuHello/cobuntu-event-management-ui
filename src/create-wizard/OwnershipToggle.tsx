@@ -294,7 +294,7 @@ function OwnerAvatar({ shape, src, name }: { shape: "square" | "round"; src: str
 /** Stripe's blurple tile with its S, so the notice reads as being about Stripe at a glance. */
 function StripeMark() {
   return (
-    <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[9px] text-[17px] font-extrabold leading-none text-white" style={{ background: "#635bff" }}>
+    <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[9px] text-[17px] font-extrabold leading-none text-[#fff]" style={{ background: "#635bff" }}>
       S
     </span>
   );
@@ -312,7 +312,7 @@ function StripeNotice({ href, action, children }: { href?: string; action: strin
       {href ? <span className="flex-none whitespace-nowrap text-[13px] font-semibold underline underline-offset-2">{action} &rarr;</span> : null}
     </>
   );
-  const cls = "m-0 flex min-h-[52px] items-center gap-3 rounded-[14px] bg-[#fff8e6] px-3.5 py-2.5 text-[13.5px] leading-snug text-[#5c4300]";
+  const cls = "m-0 flex min-h-[52px] items-center gap-3 rounded-[14px] bg-[color:var(--mg-warn-wash,#fff8e6)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[color:var(--mg-warn,#5c4300)]";
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" className={`${cls} no-underline`} data-stripe-notice>
       {body}

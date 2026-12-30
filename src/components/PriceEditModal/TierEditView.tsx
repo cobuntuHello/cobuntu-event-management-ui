@@ -454,7 +454,7 @@ function TierEditV2({
               height: 46,
               padding: "0 12px",
               borderRadius: 12,
-              border: `1px solid ${nameFocused ? "#cc8450" : "rgba(21,21,21,.12)"}`,
+              border: `1px solid ${nameFocused ? "#cc8450" : "color-mix(in srgb,var(--mg-ink,#151515) 12%,transparent)"}`,
               background: nameFocused ? "#fff" : "#fffdfb",
               boxShadow: nameFocused ? "0 0 0 4px #faf0ea" : "none",
               transition: "border-color .15s, box-shadow .15s",
@@ -483,7 +483,7 @@ function TierEditV2({
             <span className="text-[18px] font-bold text-zinc-900">{tx("anyAmount")}</span>
           ) : (
             <span className="flex items-start gap-[3px] whitespace-nowrap leading-none" data-testid="tier-v2-price">
-              <span style={{ fontSize: 17, fontWeight: 600, color: "#52525b", marginTop: 4 }}>{currencySymbol(t.currency)}</span>
+              <span style={{ fontSize: 17, fontWeight: 600, color: "var(--mg-ink2,#52525b)", marginTop: 4 }}>{currencySymbol(t.currency)}</span>
               <input
                 id="tier-v2-price" value={t.price} inputMode="decimal" placeholder="0" disabled={locked}
                 onChange={(e) => onUpdate({ price: e.target.value.replace(/[^0-9.,]/g, "") })}
@@ -523,9 +523,9 @@ function TierEditV2({
           style={{
             minHeight: 96,
             padding: "12px 14px",
-            border: "1px solid rgba(21,21,21,.12)",
+            border: "1px solid color-mix(in srgb,var(--mg-ink,#151515) 12%,transparent)",
             borderRadius: 12,
-            background: "#fff",
+            background: "var(--mg-paper,#fff)",
             fontSize: 14,
             lineHeight: 1.5,
             outline: "none",
@@ -540,7 +540,7 @@ function TierEditV2({
         <span className="cw2-tt"><b>{tx("morePricing")}</b></span>
         <ChevronRight className={`h-4 w-4 text-zinc-400 transition-transform ${morePricing ? "rotate-90" : ""}`} />
       </button>
-      <div className={morePricing ? "mt-3 space-y-5 rounded-2xl bg-[#fff] p-4" : "hidden"}>
+      <div className={morePricing ? "mt-3 space-y-5 rounded-2xl bg-[color:var(--mg-paper,#fff)] p-4" : "hidden"}>
         {/* Member prices are a section of their own below (T-448), not a
             pricing option hidden in here. */}
         <BasicsStep

@@ -6,7 +6,7 @@ import { useEventT } from "../create-wizard/i18n";
 import { getSymbol } from "./PriceEditModal/helpers";
 import { shortMoney, ITEM_MEMBER_PRICES_NS, type ItemPriceDraftRow } from "./itemMemberPricing";
 
-const BORDER = "rgba(21,21,21,.12)";
+const BORDER = "color-mix(in srgb,var(--mg-ink,#151515) 12%,transparent)";
 const ACCENT = "#cc8450";
 const ERROR = "#b42318";
 /** The boards' amber (their "keeps its own member prices" icon). */
@@ -48,12 +48,12 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
   const tx = useEventT(ITEM_MEMBER_PRICES_NS);
   const sym = getSymbol(currency);
   return (
-    <div data-testid={testId} style={{ background: "#fff", border: "1px solid rgba(21,21,21,.08)", borderRadius: 14 }}>
+    <div data-testid={testId} style={{ background: "var(--mg-paper,#fff)", border: "1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)", borderRadius: 14 }}>
       {items.map(({ row: r, name, isFree, error: err, result: res }, i) => (
         <div
           key={r.segmentId}
           data-testid={`item-price-row-${r.segmentId}`}
-          style={{ padding: "8px 12px 8px 16px", borderTop: i > 0 ? "1px solid rgba(21,21,21,.08)" : undefined }}
+          style={{ padding: "8px 12px 8px 16px", borderTop: i > 0 ? "1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)" : undefined }}
         >
           <div className="flex items-center gap-3.5" style={{ minHeight: 44 }}>
             <span className="flex-1 min-w-0 flex flex-col gap-px">
@@ -69,7 +69,7 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
           {r.on && (
             <>
               <div className="flex items-center gap-2.5 flex-wrap" style={{ margin: "4px 0 6px" }}>
-                <span role="group" aria-label={tx("kindLabel")} className="inline-flex gap-0.5 p-[3px] rounded-xl bg-[#f4f4f5]">
+                <span role="group" aria-label={tx("kindLabel")} className="inline-flex gap-0.5 p-[3px] rounded-xl bg-[color:var(--mg-well-flat,#f4f4f5)]">
                   {(["percent", "amount"] as const).map((k) => {
                     const pressed = r.kind === k;
                     return (
@@ -81,8 +81,8 @@ export function MemberPriceFlatList({ items, currency, onPatch, resultSuffix, te
                         onClick={() => pressed || onPatch(r.segmentId, { kind: k, value: "" })}
                         className="flex items-center h-11 px-3.5 rounded-[9px] text-[14px] cursor-pointer"
                         style={pressed
-                          ? { background: "#fff", color: "#18181b", fontWeight: 600, boxShadow: "0 1px 2px rgba(0,0,0,.08)" }
-                          : { color: "#52525b", fontWeight: 500 }}
+                          ? { background: "var(--mg-paper,#fff)", color: "var(--mg-ink,#18181b)", fontWeight: 600, boxShadow: "0 1px 2px rgba(0,0,0,.08)" }
+                          : { color: "var(--mg-ink2,#52525b)", fontWeight: 500 }}
                       >
                         {k === "percent" ? tx("percentOff") : tx("amountOff", { symbol: sym })}
                       </button>
@@ -163,7 +163,7 @@ function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange:
       <span
         aria-hidden
         className="relative block w-10 h-6 rounded-full transition-colors"
-        style={{ background: on ? ACCENT : "#d4d4d8" }}
+        style={{ background: on ? ACCENT : "var(--mg-track,#d4d4d8)" }}
       >
         <span
           className="absolute top-[3px] w-[18px] h-[18px] rounded-full bg-white transition-[left]"

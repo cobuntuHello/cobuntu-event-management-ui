@@ -45,12 +45,12 @@ const SEG_BTN: React.CSSProperties = {
   font: "inherit",
   fontSize: 14,
   fontWeight: 500,
-  color: "#52525b",
+  color: "var(--mg-ink2,#52525b)",
   cursor: "pointer",
 };
 const SEG_ON: React.CSSProperties = {
-  background: "#fff",
-  color: "#18181b",
+  background: "var(--mg-paper,#fff)",
+  color: "var(--mg-ink,#18181b)",
   fontWeight: 600,
   boxShadow: "0 1px 2px rgba(0,0,0,.08), 0 0 0 1px rgba(21,21,21,.12)",
 };
@@ -62,7 +62,7 @@ const STEP_BTN: React.CSSProperties = {
   justifyContent: "center",
   border: 0,
   background: "transparent",
-  color: "#3f3f46",
+  color: "var(--mg-ink2,#3f3f46)",
   cursor: "pointer",
 };
 
@@ -122,7 +122,7 @@ export function PlacesField({ value, onChange, min = 0, max, unlimitedSub, subTe
           role="group"
           aria-label={tx("places")}
           className="flex-none"
-          style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: 3, borderRadius: 12, background: "#f4f4f5" }}
+          style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: 3, borderRadius: 12, background: "var(--mg-well-flat,#f4f4f5)" }}
         >
           <button
             type="button"
@@ -144,13 +144,13 @@ export function PlacesField({ value, onChange, min = 0, max, unlimitedSub, subTe
       </div>
       {limited && (
         <div className="flex flex-wrap items-center gap-x-[14px] gap-y-2" style={{ marginTop: 10, paddingLeft: 32 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", borderRadius: 10, background: "#f4f4f5", flex: "none" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", borderRadius: 10, background: "var(--mg-well-flat,#f4f4f5)", flex: "none" }}>
             <button
               type="button"
               aria-label={tx("oneFewer")}
               disabled={atFloor}
               onClick={() => setNumber(n - 1)}
-              style={{ ...STEP_BTN, color: atFloor ? "#d4d4d8" : "#3f3f46", cursor: atFloor ? "default" : "pointer" }}
+              style={{ ...STEP_BTN, color: atFloor ? "var(--mg-track,#d4d4d8)" : "var(--mg-ink2,#3f3f46)", cursor: atFloor ? "default" : "pointer" }}
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -177,7 +177,7 @@ export function PlacesField({ value, onChange, min = 0, max, unlimitedSub, subTe
               aria-label={tx("oneMore")}
               disabled={atCeil}
               onClick={() => setNumber(n + 1)}
-              style={{ ...STEP_BTN, color: atCeil ? "#d4d4d8" : "#3f3f46", cursor: atCeil ? "default" : "pointer" }}
+              style={{ ...STEP_BTN, color: atCeil ? "var(--mg-track,#d4d4d8)" : "var(--mg-ink2,#3f3f46)", cursor: atCeil ? "default" : "pointer" }}
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -185,7 +185,7 @@ export function PlacesField({ value, onChange, min = 0, max, unlimitedSub, subTe
           {soldOut && (
             <span
               className="flex items-center gap-2"
-              style={{ fontSize: 13, color: "#b45309", fontWeight: 500 }}
+              style={{ fontSize: 13, color: "var(--mg-warn,#b45309)", fontWeight: 500 }}
               data-testid="places-sold-out"
             >
               <Lock size={15} color="#b45309" aria-hidden />

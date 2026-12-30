@@ -62,7 +62,7 @@
 .themed-event-form .hover\:bg-zinc-200\/70:hover { background-color: color-mix(in srgb, var(--text-color) 9%, transparent) !important; }
 /* Switch ON → brand; keep the thumb bright for contrast. */
 .themed-event-form [data-state="checked"] { background-color: var(--brand-color, #18181b) !important; }
-.themed-event-form [role="switch"] > span { background-color: #ffffff !important; }
+/* fixed-colour: a switch knob */.themed-event-form [role="switch"]:not(.cw2-row):not(.cw2-tile) > span { background-color: #ffffff !important; }
 
 /* Themed root and portal (the `theme` prop adds these classes). */
 .cbt-event-wizard--themed { color: var(--text-color); font-family: var(--body-font, inherit); }

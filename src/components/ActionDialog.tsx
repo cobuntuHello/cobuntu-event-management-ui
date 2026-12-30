@@ -104,8 +104,8 @@ const toneRules = (Object.keys(ACTION_TONES) as ActionTone[])
 export const ACTION_DIALOG_CSS = `${toneRules}
 .emui-foot{display:flex;justify-content:flex-end;align-items:center;gap:10px}
 .emui-btn{font:inherit;font-size:14.5px;font-weight:500;line-height:1;height:46px;padding:0 20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:0;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,filter .15s ease}
-.emui-btn-s{background:rgba(21,21,21,.04);color:#151515}
-.emui-btn-s:hover:not(:disabled){background:rgba(21,21,21,.08)}
+.emui-btn-s{background:color-mix(in srgb,var(--mg-ink,#151515) 4%,transparent);color:var(--mg-ink,#151515)}
+.emui-btn-s:hover:not(:disabled){background:color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
 .emui-btn-p{background:var(--primary-btn-bg,var(--brand-color,#cc8450));color:var(--brand-contrast,#fff)}
 .emui-btn-warn{background:#b45309;color:#fff}
 .emui-btn-danger{background:#c0392b;color:#fff}
@@ -113,26 +113,26 @@ export const ACTION_DIALOG_CSS = `${toneRules}
 .emui-btn:disabled{opacity:.4;cursor:not-allowed}
 .emui-btn:focus-visible{outline:2px solid var(--brand-color,#cc8450);outline-offset:2px}
 .emui-sec+.emui-sec,.emui-sec+.emui-note,.emui-note+.emui-sec{margin-top:22px}
-.emui-lbl{margin:0 0 10px;font-size:12.5px;font-weight:500;color:rgba(21,21,21,.44)}
+.emui-lbl{margin:0 0 10px;font-size:12.5px;font-weight:500;color:color-mix(in srgb,var(--mg-ink,#151515) 44%,transparent)}
 .emui-note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;font-size:13.5px;line-height:1.5}
 .emui-note+.emui-note{margin-top:10px}
-.emui-note-ico{width:32px;height:32px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.emui-note-ico{width:32px;height:32px;border-radius:999px;background:var(--mg-paper,#fff);display:flex;align-items:center;justify-content:center;flex:none}
 .emui-note-t{margin:0;font-size:14px;font-weight:600}
 .emui-note-b{margin:2px 0 0}
-.emui-note-amber{background:#fdf3e4;color:#5c2d0c}.emui-note-amber .emui-note-ico{color:#b45309}
-.emui-note-red{background:#fdecea;color:#6e1710}.emui-note-red .emui-note-ico{color:#b42318}
-.emui-note-green{background:#e8f6ee;color:#14532d}.emui-note-green .emui-note-ico{color:#1a7f45}
-.emui-note-neutral{background:rgba(21,21,21,.04);color:#3f3f46}.emui-note-neutral .emui-note-ico{color:rgba(21,21,21,.64)}
-.emui-rows{border:1px solid rgba(21,21,21,.08);border-radius:14px;background:#fff;overflow:hidden}
-.emui-rows>*+*{border-top:1px solid rgba(21,21,21,.08)}
+.emui-note-amber{background:var(--mg-warn-wash,#fdf3e4);color:var(--mg-warn,#5c2d0c)}.emui-note-amber .emui-note-ico{color:var(--mg-warn,#b45309)}
+.emui-note-red{background:var(--mg-danger-wash,#fdecea);color:var(--mg-danger,#6e1710)}.emui-note-red .emui-note-ico{color:var(--mg-danger,#b42318)}
+.emui-note-green{background:var(--mg-ok-wash,#e8f6ee);color:var(--mg-ok,#14532d)}.emui-note-green .emui-note-ico{color:var(--mg-ok,#1a7f45)}
+.emui-note-neutral{background:color-mix(in srgb,var(--mg-ink,#151515) 4%,transparent);color:var(--mg-ink2,#3f3f46)}.emui-note-neutral .emui-note-ico{color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
+.emui-rows{border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);border-radius:14px;background:var(--mg-paper,#fff);overflow:hidden}
+.emui-rows>*+*{border-top:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent)}
 .emui-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 14px}
-.emui-av{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none;background:rgba(21,21,21,.06);color:rgba(21,21,21,.64)}
+.emui-av{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none;background:color-mix(in srgb,var(--mg-ink,#151515) 6%,transparent);color:color-mix(in srgb,var(--mg-ink,#151515) 64%,transparent)}
 .emui-pill{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.emui-opt{display:flex;gap:12px;align-items:flex-start;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:#18181b;padding:14px 16px;background:#fff;border:1px solid rgba(21,21,21,.08);border-radius:14px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
-.emui-opt:hover{border-color:rgba(21,21,21,.2)}
+.emui-opt{display:flex;gap:12px;align-items:flex-start;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:var(--mg-ink,#18181b);padding:14px 16px;background:var(--mg-paper,#fff);border:1px solid color-mix(in srgb,var(--mg-ink,#151515) 8%,transparent);border-radius:14px;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
+.emui-opt:hover{border-color:color-mix(in srgb,var(--mg-ink,#151515) 20%,transparent)}
 .emui-opt[aria-checked=true]{border-color:var(--brand-color,#cc8450);box-shadow:inset 0 0 0 1px var(--brand-color,#cc8450)}
 .emui-opt+.emui-opt{margin-top:10px}
-.emui-dot{margin-top:2px;width:18px;height:18px;border-radius:999px;border:2px solid #d4d4d8;flex:none;display:flex;align-items:center;justify-content:center}
+.emui-dot{margin-top:2px;width:18px;height:18px;border-radius:999px;border:2px solid var(--mg-line,#d4d4d8);flex:none;display:flex;align-items:center;justify-content:center}
 .emui-opt[aria-checked=true] .emui-dot{border-color:var(--brand-color,#cc8450)}
 .emui-opt[aria-checked=true] .emui-dot::after{content:"";width:8px;height:8px;border-radius:999px;background:var(--brand-color,#cc8450)}
 @keyframes emuiSheetUp{from{transform:translateY(40px);opacity:.4}}

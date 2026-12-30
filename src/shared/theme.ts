@@ -48,8 +48,11 @@ export const theme = {
 
   /** The primary action. THE token that carries the community's identity. */
   brand: "var(--brand-color, #18181b)",
-  /** Text on top of `brand`. */
-  onBrand: "#ffffff",
+  /**
+   * Text on top of `brand`: the community's own contrast colour. It was always
+   * white, which cannot be read on a light brand (white on yellow, ENG-006).
+   */
+  onBrand: "var(--brand-contrast, #ffffff)",
 
   /** Corner radii, so a community with square or very round cards is honoured. */
   cardRadius: "var(--card-radius, 16px)",

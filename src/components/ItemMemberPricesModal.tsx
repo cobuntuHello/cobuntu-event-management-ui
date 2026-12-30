@@ -160,7 +160,7 @@ export function ItemMemberPricesModal({
         {loading ? (
           <p className="text-[14px] text-zinc-500">{tx("loading")}</p>
         ) : loadError ? (
-          <p className="text-[14px] text-[#b42318]">{loadError}</p>
+          <p className="text-[14px] text-[color:var(--mg-danger,#b42318)]">{loadError}</p>
         ) : segments.length === 0 ? (
           <p className="text-[14px] text-zinc-500">
             {scope === "seller" ? tx("noPublicMemberships") : tx("noMemberships")}
@@ -193,7 +193,7 @@ export function ItemMemberPricesModal({
                 type="button"
                 onClick={() => onEditTier(t.key)}
                 className="inline-flex items-center h-11 font-semibold cursor-pointer"
-                style={{ color: "#8f5c38" }}
+                style={{ color: "var(--mg-warn,#8f5c38)" }}
               >
                 {tx("edit")}
                 <ChevronRight size={15} aria-hidden />
@@ -203,7 +203,7 @@ export function ItemMemberPricesModal({
         ))}
 
         {saveError && (
-          <p role="alert" className="mt-3 text-[13px]" style={{ color: "#b42318" }}>{saveError}</p>
+          <p role="alert" className="mt-3 text-[13px]" style={{ color: "var(--mg-danger,#b42318)" }}>{saveError}</p>
         )}
       </div>
     </SharedModalShell>

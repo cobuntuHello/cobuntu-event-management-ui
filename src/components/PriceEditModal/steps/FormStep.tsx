@@ -368,7 +368,7 @@ export function FormStep({ t, communityTag, showToast, draftMode, onDraftFormCha
   // ─── Default list view ────────────────────────────────────────────
 
   if (v2) {
-    const gbtn = "cw2-gbtn !bg-[#ececee] !text-[15px] !text-zinc-700";
+    const gbtn = "cw2-gbtn !bg-[color:var(--mg-well-flat,#ececee)] !text-[15px] !text-zinc-700";
     return (
       <div data-testid="form-step-v2" className="cw2-wrise">
         <div className="cw2-wsec" style={{ marginTop: 4 }}>
@@ -379,7 +379,7 @@ export function FormStep({ t, communityTag, showToast, draftMode, onDraftFormCha
           <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">{tx("noEmailField")}</div>
         )}
         {items.length === 0 ? (
-          <div className="rounded-[14px] border border-dashed border-black/[.12] bg-[#fff] px-4 py-8 text-center">
+          <div className="rounded-[14px] border border-dashed border-black/[.12] bg-[color:var(--mg-paper,#fff)] px-4 py-8 text-center">
             <p className="text-[15px] font-medium text-zinc-800">{tx("noQuestions")}</p>
             <p className="mt-1 text-[13px] text-zinc-500">{tx("emptyHint")}</p>
           </div>

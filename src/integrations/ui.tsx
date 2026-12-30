@@ -176,7 +176,8 @@ export function SwitchRow({
         onClick={() => onChange(!on)}
         className="flex h-11 w-12 shrink-0 items-center cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <span className="relative block h-7 w-12 rounded-full transition-colors" style={{ background: on ? BRAND : "#d4d4d8" }}>
+        <span className="relative block h-7 w-12 rounded-full transition-colors" style={{ background: on ? BRAND : "var(--mg-track,#d4d4d8)" }}>
+          {/* fixed-colour: a switch knob */}
           <span className="absolute top-0.5 block h-6 w-6 rounded-full bg-[#fff] transition-all" style={{ left: on ? 22 : 2 }} />
         </span>
       </button>

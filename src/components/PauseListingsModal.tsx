@@ -75,7 +75,7 @@ export function PauseListingsModal({ eventId, communityTag, listings, onClose, o
     >
       {listings.length > 0 ? (
         <DialogSection label={t("listingsLabel", { count: listings.length })}>
-          <ListingRows listings={listings} ownerLabel={t("ownerLabel")} pill={{ text: t("pausedPill"), bg: "#fdf0dc", fg: "#7c3a06" }} />
+          <ListingRows listings={listings} ownerLabel={t("ownerLabel")} pill={{ text: t("pausedPill"), bg: "var(--mg-warn-wash,#fdf0dc)", fg: "var(--mg-warn,#7c3a06)" }} />
         </DialogSection>
       ) : null}
       <div className={listings.length > 0 ? "mt-4" : undefined}>

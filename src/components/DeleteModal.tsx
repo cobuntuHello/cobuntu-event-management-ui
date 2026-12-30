@@ -79,7 +79,7 @@ export function DeleteModal({
         <DialogSection label={t("insteadLabel")}>
           {onCancelInstead ? (
             <button type="button" className="emui-opt" onClick={onCancelInstead}>
-              <span className="emui-av" aria-hidden="true" style={{ background: "#fdf0dc", color: "#b45309" }}>{CANCEL}</span>
+              <span className="emui-av" aria-hidden="true" style={{ background: "var(--mg-warn-wash,#fdf0dc)", color: "var(--mg-warn,#b45309)" }}>{CANCEL}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14.5px] font-semibold">{t("insteadCancelTitle")}</span>
                 <span className="block text-[13px] leading-snug text-zinc-600">{t("insteadCancelBody")}</span>
@@ -141,7 +141,7 @@ export function DeleteModal({
       </DialogSection>
       {onCancelInstead && !isPast ? (
         <DialogNote tone="amber" icon={CANCEL} title={t("onlyCallOffTitle")}>
-          <button type="button" onClick={onCancelInstead} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#7c3a06] underline">
+          <button type="button" onClick={onCancelInstead} className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[color:var(--mg-warn,#7c3a06)] underline">
             {t("cancelInstead")}
           </button>{" "}
           {t("onlyCallOffBody")}

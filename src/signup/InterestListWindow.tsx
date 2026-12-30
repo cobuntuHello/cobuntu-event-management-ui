@@ -59,7 +59,7 @@ export function InterestListWindow({ api, timezone, onClose }: { api: SignupApi;
         {data === "loading" ? (
           <p className="py-6 text-center text-[14px] text-zinc-500">…</p>
         ) : typeof data === "string" ? (
-          <p className="py-6 text-[14px] text-[#b42318]" role="alert">{data}</p>
+          <p className="py-6 text-[14px] text-[color:var(--mg-danger,#b42318)]" role="alert">{data}</p>
         ) : data.entries.length === 0 ? (
           <p className="py-6 text-[14px] leading-relaxed text-zinc-500" data-testid="interest-empty">{t("listEmpty")}</p>
         ) : (
