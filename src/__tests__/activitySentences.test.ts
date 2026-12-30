@@ -292,3 +292,14 @@ describe("registrations and cancellations", () => {
             .toBe("rita@example.com registered");
     });
 });
+
+describe("[ENG-008] renderActivitySentence, a guest's ticket given to someone else", () => {
+    it("names both people, and a buyer without an account by their address", () => {
+        expect(renderActivitySentence(eventAuditEntry("TICKET_GIVEN", { attendeeName: "Rui", previousName: "Ana" })))
+            .toEqual({ text: "Bea Host gave Ana's ticket to Rui", subjectName: "Rui" });
+        expect(renderActivitySentence(eventAuditEntry("TICKET_GIVEN", { attendeeName: "Rui", previousName: null })).text)
+            .toBe("Bea Host gave a guest's ticket to Rui");
+        expect(renderActivitySentence({ source: "EVENT_AUDIT", action: "TICKET_GIVEN", actor: null, payload: { attendeeName: "Rui", previousName: "Ana", buyerEmail: "marta@example.com" } }).text)
+            .toBe("marta@example.com gave Ana's ticket to Rui");
+    });
+});
