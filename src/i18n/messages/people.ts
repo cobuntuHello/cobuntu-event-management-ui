@@ -660,6 +660,8 @@ export const PEOPLE_MESSAGES_EN = {
         registrationCancelledLuma: "{actor} cancelled their Luma place",
         registrationRequested: "{actor} asked to join",
         registrationCancelled: "{actor} cancelled their place",
+        ticketGiven: "{actor} gave {from}'s ticket to {to}",
+        ticketGivenUnnamed: "{actor} gave a guest's ticket to {to}",
         eventUpdated: "{actor} updated the event",
         justNow: "just now",
         minutesAgo: "{count}m ago",

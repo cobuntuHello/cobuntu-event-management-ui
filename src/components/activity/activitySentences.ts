@@ -345,6 +345,14 @@ export function renderActivitySentence(entry: ActivityEntryForRender): RenderedS
         case 'REGISTRATION_CANCELLED':
             return { text: t(str(entry.payload, 'via') === 'luma' ? 'registrationCancelledLuma' : 'registrationCancelled', { actor }) };
 
+        // A buyer gave their guest's ticket to someone else (ENG-008): the first
+        // person's QR code stopped working, so the host should see both names.
+        case 'TICKET_GIVEN': {
+            const to = str(entry.payload, 'attendeeName') ?? t('anAttendee');
+            const from = str(entry.payload, 'previousName');
+            return { text: from ? t('ticketGiven', { actor, from, to }) : t('ticketGivenUnnamed', { actor, to }), subjectName: to };
+        }
+
         default:
             // Unknown action — render a non-misleading fallback so the
             // feed keeps moving when a new enum value ships before the
