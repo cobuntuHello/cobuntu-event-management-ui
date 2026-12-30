@@ -105,11 +105,11 @@ export function ConfirmRemoveHostModal({
     if (typeof document === "undefined") return null;
 
     const modal = (
-        <div
+        <div data-window-dim=""
             className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40"
             onClick={() => { if (!submitting) onClose(); }}
         >
-            <div
+            <div data-window=""
                 onClick={(e) => e.stopPropagation()}
                 className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
                 role="dialog"

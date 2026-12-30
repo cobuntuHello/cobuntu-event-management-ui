@@ -200,13 +200,14 @@ export function HostPanel({
 
   return portalTo(
     <>
-      <div
+      <div data-window-dim=""
         ref={sheet.scrimRef}
         className="fixed inset-0 z-[120]"
         style={{ background: "rgba(10,10,10,0.32)" }}
         onClick={dismiss}
       />
       <aside
+        data-window=""
         ref={setPanel}
         role="dialog"
         aria-modal="true"

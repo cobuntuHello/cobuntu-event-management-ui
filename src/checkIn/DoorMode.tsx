@@ -166,7 +166,7 @@ export function DoorMode({
   };
 
   const ui = (
-    <div className="fixed inset-0 z-[140] flex flex-col" style={{ background: PAGE_BG, color: TEXT }} role="dialog" aria-modal="true" aria-label={t("cardTitle")} data-testid="door-mode">
+    <div /* not-a-window: the door screen fills the phone */ className="fixed inset-0 z-[140] flex flex-col" style={{ background: PAGE_BG, color: TEXT }} role="dialog" aria-modal="true" aria-label={t("cardTitle")} data-testid="door-mode">
       <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col overflow-hidden">
         <header className="px-4 pb-3 pt-[max(16px,env(safe-area-inset-top))] sm:px-5" style={{ borderBottom: `1px solid ${tone(6)}` }}>
           <div className="flex items-center justify-between gap-3">

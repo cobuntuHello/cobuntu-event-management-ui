@@ -146,7 +146,7 @@ export function Scanner({
   const next = () => { setResult(null); paused.current = false; last.current = null; };
 
   return (
-    <div className="fixed inset-0 z-[150] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={t("scanTitle")} data-testid="door-scanner">
+    <div /* not-a-window: the camera, black in every community */ className="fixed inset-0 z-[150] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={t("scanTitle")} data-testid="door-scanner">
       <div className="flex items-center justify-between px-4 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
         <div className="text-[16px] font-semibold">{t("scanTitle")}</div>
         <button type="button" onClick={onClose} aria-label={t("scanByName")} className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.14)" }}>

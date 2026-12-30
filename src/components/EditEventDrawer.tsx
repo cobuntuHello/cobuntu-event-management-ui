@@ -271,7 +271,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
     if (typeof document === "undefined") return null;
     return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
-        <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[640px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[640px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Description" onClose={() => closeSubModal(false)} />
           <div className="flex-1 overflow-y-auto px-6 py-5">
             <MarkdownEditor value={tempDesc} onChange={setTempDesc} placeholder="Describe your event..." />
@@ -287,7 +287,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
     if (typeof document === "undefined") return null;
     return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
-        <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[520px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[520px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Location" onClose={() => closeSubModal(false)} />
           <div className="px-6 py-5">
             <p className="text-[13px] text-zinc-500 mb-4">Add a physical location and/or online event link.</p>
@@ -314,7 +314,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
     if (typeof document === "undefined") return null;
     return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
-        <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[440px] p-0 overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[440px] p-0 overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Visibility" onClose={() => closeSubModal(false)} />
           <div className="px-6 py-5 space-y-5">
             <div className="flex items-center justify-between gap-4">
@@ -346,7 +346,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
     if (typeof document === "undefined") return null;
     return portalTo(
       <ModalOverlay onClose={() => closeSubModal(false)}>
-        <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[480px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[480px] max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <ModalHeader title="Event Tags" onClose={() => closeSubModal(false)} />
           <div className="px-6 py-5">
             <p className="text-[13px] text-zinc-500 mb-4">Add tags to help people discover your event.</p>
@@ -382,9 +382,9 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
   if (typeof document === "undefined") return null;
   return portalTo(
     <>
-      <div className={`fixed inset-0 z-[120] transition-opacity duration-300 ${animating ? "bg-black/50" : "bg-black/0"}`} onClick={handleClose} />
+      <div data-window-dim="" className={`fixed inset-0 z-[120] transition-opacity duration-300 ${animating ? "bg-black/50" : "bg-black/0"}`} onClick={handleClose} />
 
-      <div className={`fixed inset-y-0 right-0 z-[120] w-full max-w-lg bg-white shadow-2xl flex flex-col rounded-l-2xl overflow-hidden transition-transform duration-300 ease-out ${animating ? "translate-x-0" : "translate-x-full"}`}>
+      <div data-window="sm" className={`fixed inset-y-0 right-0 z-[120] w-full max-w-lg bg-white shadow-2xl flex flex-col rounded-l-2xl overflow-hidden transition-transform duration-300 ease-out ${animating ? "translate-x-0" : "translate-x-full"}`}>
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-zinc-100 shrink-0">
           <button onClick={handleClose} className="w-8 h-8 rounded-lg hover:bg-zinc-100 flex items-center justify-center cursor-pointer shrink-0">
@@ -498,8 +498,8 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
           rendered BEHIND the drawer that opened it, so saving appeared to do
           nothing — the dialog was there, underneath.
         */
-        <div className="fixed inset-0 z-[130] bg-black/30 flex items-center justify-center">
-          <div className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[400px] p-6">
+        <div data-window-dim="" className="fixed inset-0 z-[130] bg-black/30 flex items-center justify-center">
+          <div data-window="" className="bg-white rounded-xl shadow-xl w-[calc(100vw-2rem)] md:w-[400px] p-6">
             {confirmState === "options" && (<>
               <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">Update this event?</h3>
               <div className="flex flex-col gap-3">
@@ -532,7 +532,7 @@ export function EditEventDrawer({ event, communityTag, isOpen, onClose, onSaved,
 // ─── Shared sub-components ────────────────────────
 
 function ModalOverlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return <div className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center text-zinc-900" onClick={onClose}>{children}</div>;
+  return <div data-window-dim="" className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center text-zinc-900" onClick={onClose}>{children}</div>;
 }
 
 function ModalHeader({ title, onClose }: { title: string; onClose: () => void }) {
