@@ -33,7 +33,7 @@ export function Btn({
       className={`inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-button,10px)] px-4 text-[14px] font-medium cursor-pointer transition-[filter,opacity] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:h-4 [&_svg]:w-4 ${className}`}
       style={{
         background: kind === "primary" ? BRAND : FILL,
-        color: kind === "primary" ? "#fff" : kind === "danger" ? DANGER_TEXT : INK,
+        color: kind === "primary" ? "var(--brand-contrast,#fff)" : kind === "danger" ? DANGER_TEXT : INK,
         ...style,
       }}
       {...rest}
@@ -177,8 +177,8 @@ export function SwitchRow({
         className="flex h-11 w-12 shrink-0 items-center cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
       >
         <span className="relative block h-7 w-12 rounded-full transition-colors" style={{ background: on ? BRAND : "var(--mg-track,#d4d4d8)" }}>
-          {/* fixed-colour: a switch knob */}
-          <span className="absolute top-0.5 block h-6 w-6 rounded-full bg-[#fff] transition-all" style={{ left: on ? 22 : 2 }} />
+          {/* fixed-colour: the dot is white off, and what reads on the brand colour on */}
+          <span className="absolute top-0.5 block h-6 w-6 rounded-full transition-all" style={{ background: on ? "var(--brand-contrast,#fff)" : "#fff", left: on ? 22 : 2 }} />
         </span>
       </button>
     </div>

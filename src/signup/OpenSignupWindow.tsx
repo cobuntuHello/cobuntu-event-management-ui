@@ -124,8 +124,8 @@ export function OpenSignupWindow({
               <span className="text-[13px] text-zinc-500">{t("emailListSub", { count: listCount })}</span>
             </span>
             <span aria-hidden className="relative h-6 w-10 flex-none rounded-full transition-colors" style={{ background: notify && listCount > 0 ? "var(--primary-btn-bg, var(--brand-color, #cc8450))" : "var(--mg-track,#d4d4d8)" }}>
-              {/* fixed-colour: a switch knob */}
-              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-[#fff] transition-all" style={{ left: notify && listCount > 0 ? 19 : 3 }} />
+              {/* fixed-colour: the dot is white off, and what reads on the brand colour on */}
+              <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full transition-all" style={{ background: notify && listCount > 0 ? "var(--brand-contrast,#fff)" : "#fff", left: notify && listCount > 0 ? 19 : 3 }} />
             </span>
           </button>
         )}
