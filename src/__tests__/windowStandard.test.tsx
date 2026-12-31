@@ -4,8 +4,8 @@
  * buttons where the secondary (Cancel / Close / Back) is a MUTED FILL, never a
  * ghost word, and the primary is the brand colour.
  *
- * Plus the Edit location window's own redesign: one line per location, no
- * repeated pins, and no suggestion list opening by itself.
+ * Plus the address field of the location windows: no suggestion list opening by
+ * itself, and the same content creating and editing.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -26,7 +26,8 @@ vi.mock("../lib/google-maps", async (orig) => {
 
 import { searchLocations } from "../lib/google-maps";
 import { ModalHeading, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE, MODAL_BUTTON_PRIMARY } from "../ui/modal-heading";
-import { EventLocationsField, type EventLocationValue } from "../ui/event-locations-field";
+import type { EventLocationValue } from "../ui/event-locations-field";
+import { LocationChoices } from "../ui/location-choices";
 
 const src = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 
@@ -89,7 +90,7 @@ describe("Edit location", () => {
   });
 
   it("does not open the place list by itself for a saved address", async () => {
-    renderWithConfig(<EventLocationsField compact value={[saved]} onChange={() => {}} />);
+    renderWithConfig(<LocationChoices value={[saved]} onChange={() => {}} />);
     await act(async () => { vi.advanceTimersByTime(500); });
     expect(searchLocations).not.toHaveBeenCalled();
     expect(screen.queryByText("TEJÁ HOUSE")).toBeNull();
@@ -98,24 +99,20 @@ describe("Edit location", () => {
 
   it("searches once the host types", async () => {
     const onChange = vi.fn();
-    const { rerender } = renderWithConfig(<EventLocationsField compact value={[saved]} onChange={onChange} />);
+    const { rerender } = renderWithConfig(<LocationChoices value={[saved]} onChange={onChange} />);
     fireEvent.change(screen.getByDisplayValue(saved.address), { target: { value: "TEJÁ" } });
     const next = onChange.mock.calls[0][0];
-    rerender(<EventLocationsField compact value={next} onChange={onChange} />);
+    rerender(<LocationChoices value={next} onChange={onChange} />);
     await act(async () => { vi.advanceTimersByTime(400); });
     expect(searchLocations).toHaveBeenCalledWith("TEJÁ");
     vi.useRealTimers();
   });
 
-  it("is one line per location: no 'In person' heading", () => {
-    renderWithConfig(<EventLocationsField compact value={[saved]} onChange={() => {}} />);
-    expect(screen.getByTestId("location-row-compact")).toBeTruthy();
-    expect(screen.queryByText("In person")).toBeNull();
+  it("has the create window's content, and is a drawer on a phone like it", () => {
+    for (const f of ["components/LocationEditModal.tsx", "components/EventLocationWindow.tsx"]) {
+      expect(src(f), f).toContain("<LocationChoices");
+      expect(src(f), f).toContain("sheetOnPhone");
+    }
     vi.useRealTimers();
-  });
-
-  it("is switched on by the window only, so the classic create dialog is unchanged", () => {
-    expect(src("components/LocationEditModal.tsx")).toContain("compact");
-    expect(src("components/EventForm.tsx")).not.toMatch(/<EventLocationsField[^/]*compact/);
   });
 });

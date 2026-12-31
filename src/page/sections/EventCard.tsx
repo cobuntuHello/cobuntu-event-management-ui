@@ -71,6 +71,10 @@ export function EventCard({
   const curateLocked = curateReadOnly ?? readOnly;
   const [urlCopied, setUrlCopied] = useState(false);
   const t = useEventT("eventsUi.manageUi.eventCard");
+  const tl = useEventT("eventsUi.manageUi.eventLocationsField");
+  // Online, with the link still to be added.
+  const linkToCome = !event.onlineUrl
+    && !!event.locations?.some((l: { kind?: string; url?: string | null }) => l.kind === "ONLINE" && !(l.url || "").trim());
   const [imgSize, setImgSize] = useState(280);
   const rightRef = useRef<HTMLDivElement>(null);
   const startDate = event?.startDate ? new Date(event.startDate) : null;
@@ -156,13 +160,14 @@ export function EventCard({
 
             {/* Location */}
             <InfoRow onClick={!whenWhereLocked ? onEditLocation : undefined} disabled={whenWhereLocked}
-              icon={event.onlineUrl && !event.physicalLocation
+              icon={(event.onlineUrl || linkToCome) && !event.physicalLocation
                 ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
                 : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-400"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               }>
               {event.physicalLocation && <p className="text-sm font-medium text-zinc-900">{event.physicalLocation}</p>}
               {event.onlineUrl && <p className="text-sm font-medium text-zinc-900 truncate">{event.onlineUrl}</p>}
-              {!event.physicalLocation && !event.onlineUrl && (
+              {linkToCome && <p className="text-sm font-medium text-zinc-900">{tl("linkToCome")}</p>}
+              {!event.physicalLocation && !event.onlineUrl && !linkToCome && (
                 <p className="text-sm text-zinc-400 italic">{isPast ? t("locationNeverSet") : t("locationTba")}</p>
               )}
             </InfoRow>

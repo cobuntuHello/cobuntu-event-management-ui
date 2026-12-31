@@ -212,8 +212,8 @@ describe("a location row is one frame, not two", () => {
     expect(field).toContain("rounded-xl border bg-white");
     // Both inputs go bare — leaving one of them framed is the half-fix that
     // makes the two kinds of row look like different components.
-    const bare = field.split("border-0 bg-transparent px-0").length - 1;
-    expect(bare).toBe(2);
+    expect(field).toMatch(/BARE_INPUT = "[^"]*border-0 bg-transparent px-0/);
+    expect(field.split("className={BARE_INPUT}").length - 1).toBe(2);
   });
 
   it("gives the whole row a focus state", () => {
