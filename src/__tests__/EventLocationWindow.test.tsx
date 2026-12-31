@@ -1,13 +1,14 @@
 /**
- * The Event Location window in the creation wizard (v2): the same window as the
- * capacity and sign-up form windows, with the two ways to hold an event as
- * tiles, the field's own rows, and one Save that refuses an empty row.
+ * The Event Location window in the creation wizard (v2): the two ways to hold an
+ * event as cards, what each one needs inside its own card, and one Save that
+ * refuses an empty place.
  */
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { useState } from "react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EventLocationWindow } from "../components/EventLocationWindow";
-import { makeLocation } from "../ui/event-locations-field";
+import { makeLocation, type EventLocationValue } from "../ui/event-locations-field";
 import { renderWithConfig } from "./test-utils";
 
 const setup = (value: any[] = []) => {
@@ -28,19 +29,12 @@ describe("EventLocationWindow", () => {
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
   });
 
-  it("offers In person and Online as tiles that add a row of that kind", async () => {
+  it("offers In person and Online as cards that add a place of that kind", async () => {
     const { onChange } = setup();
-    await userEvent.click(screen.getByTestId("location-tile-physical"));
+    await userEvent.click(screen.getByRole("checkbox", { name: /In person/ }));
     expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ kind: "PHYSICAL", isPrimary: true })]);
-    await userEvent.click(screen.getByTestId("location-tile-online"));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Online/ }));
     expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ kind: "ONLINE" })]);
-  });
-
-  it("shows how many of each kind are added on its tile", () => {
-    const a = makeLocation("PHYSICAL", true);
-    const b = makeLocation("PHYSICAL");
-    setup([{ ...a, address: "Cais do Sodré 5, Lisboa" }, { ...b, address: "Rua Augusta 1" }]);
-    expect(screen.getByTestId("location-tile-physical").textContent).toContain("2");
   });
 
   it("refuses to save an empty row and says why, then saves once it has an address", async () => {
@@ -57,17 +51,75 @@ describe("EventLocationWindow", () => {
   });
 });
 
-describe("EventLocationWindow, bare rows", () => {
-  it("says nothing extra when empty: the tiles already do", () => {
-    setup();
+/** With real state behind it, as the form holds it. */
+function Held({ start, seen }: { start: EventLocationValue[]; seen?: (v: EventLocationValue[]) => void }) {
+  const [value, setValue] = useState(start);
+  return <EventLocationWindow value={value} onChange={(v) => { setValue(v); seen?.(v); }} onSave={() => {}} onClose={() => {}} />;
+}
+const at = (address: string, isPrimary = false): EventLocationValue => ({ ...makeLocation("PHYSICAL", isPrimary), address });
+const link = (url: string): EventLocationValue => ({ ...makeLocation("ONLINE"), url });
+const card = (kind: "physical" | "online") => within(screen.getByTestId(`location-card-${kind}`));
+
+describe("the cards", () => {
+  it("open what they need inside themselves, and say nothing more when empty", async () => {
+    renderWithConfig(<Held start={[]} />);
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText("No location yet. Add a place or an online link.")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Online/ }));
+    expect(card("online").getByLabelText("Meeting link")).toBeTruthy();
+    expect(card("physical").queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /Online/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /In person/ })).not.toBeChecked();
   });
 
-  it("shows a row without its own 'In person' heading or frame", () => {
-    const loc = { ...makeLocation("PHYSICAL", true), address: "Cais do Sodré 5, Lisboa" };
-    setup([loc]);
-    expect(screen.getByTestId("location-row-bare")).toBeTruthy();
-    // the only 'In person' text left is the tile's
-    expect(screen.getAllByText("In person")).toHaveLength(1);
+  it("picking a card again takes it off, and once more brings back what was typed", async () => {
+    const seen = vi.fn();
+    renderWithConfig(<Held start={[at("Rua Augusta 1", true), link("https://zoom.us/j/1")]} seen={seen} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /In person/ }));
+    // The one that is left becomes the main place.
+    expect(seen.mock.lastCall![0]).toEqual([expect.objectContaining({ kind: "ONLINE", isPrimary: true })]);
+    await userEvent.click(screen.getByRole("checkbox", { name: /In person/ }));
+    expect(screen.getByLabelText("Address")).toHaveValue("Rua Augusta 1");
+    expect(seen.mock.lastCall![0].filter((r: EventLocationValue) => r.isPrimary)).toHaveLength(1);
+  });
+
+  it("the X takes a place out, and is only there once there is something to take out", async () => {
+    const seen = vi.fn();
+    renderWithConfig(<Held start={[makeLocation("PHYSICAL", true)]} seen={seen} />);
+    expect(screen.queryByRole("button", { name: "Remove location" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Address"), "Porto");
+    await userEvent.click(screen.getByRole("button", { name: "Remove location" }));
+    expect(seen.mock.lastCall![0]).toEqual([]);
+    expect(screen.getByRole("checkbox", { name: /In person/ })).not.toBeChecked();
+  });
+
+  it("offers another of a kind only once the first says something", async () => {
+    const seen = vi.fn();
+    renderWithConfig(<Held start={[makeLocation("PHYSICAL", true)]} seen={seen} />);
+    expect(screen.queryByRole("button", { name: "Add another" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Address"), "Porto");
+    await userEvent.click(screen.getByRole("button", { name: "Add another" }));
+    expect(card("physical").getAllByLabelText("Address")).toHaveLength(2);
+    expect(seen.mock.lastCall![0].map((r: EventLocationValue) => r.isPrimary)).toEqual([true, false]);
+  });
+
+  it("does not offer another link while the first is still to come", () => {
+    renderWithConfig(<Held start={[{ ...makeLocation("ONLINE", true), linkLater: true }]} />);
+    expect(screen.queryByRole("button", { name: "Add another" })).toBeNull();
+  });
+
+  it("asks which one is the main place once two of them say something", async () => {
+    const seen = vi.fn();
+    renderWithConfig(<Held start={[at("Rua Augusta 1", true), makeLocation("ONLINE")]} seen={seen} />);
+    expect(screen.queryByText("Primary")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Meeting link"), "https://zoom.us/j/1");
+    expect(card("physical").getByText("Primary")).toBeTruthy();
+    await userEvent.click(card("online").getByRole("button", { name: "Make primary" }));
+    expect(seen.mock.lastCall![0].map((r: EventLocationValue) => [r.kind, r.isPrimary])).toEqual([["PHYSICAL", false], ["ONLINE", true]]);
+  });
+
+  it("leaves the question about the link out when the event already has one", () => {
+    renderWithConfig(<Held start={[link("https://zoom.us/j/1")]} />);
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });

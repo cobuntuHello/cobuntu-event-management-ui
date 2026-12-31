@@ -25,12 +25,14 @@ function CreateWindow({ start = [], onSave, seen }: { start?: EventLocationValue
 }
 
 describe("[ENG-009] the field in the create window", () => {
-  it.each([["ONLINE", "Meeting link"], ["PHYSICAL", "Address"]] as const)("%s sits inside a framed row, under its label", (kind, label) => {
-    renderWithConfig(<CreateWindow start={[makeLocation(kind, true)]} onSave={() => {}} />);
+  it.each([["ONLINE", "Meeting link"], ["PHYSICAL", "Address"]] as const)("%s sits inside a framed row, inside its card", (kind, label) => {
+    renderWithConfig(<CreateWindow start={[{ ...makeLocation(kind, true), url: "zoom.us/j/1", address: "Porto" }]} onSave={() => {}} />);
     const input = screen.getByLabelText(label);
     const frame = input.closest('[data-testid="location-row-frame"]')!;
     expect(frame).toBeTruthy();
-    // The X is inside the same frame, not beside it.
+    expect(screen.getByTestId(`location-card-${kind.toLowerCase()}`).contains(frame)).toBe(true);
+    // The icon and the X are inside the same frame, not beside it.
+    expect(frame.querySelector("svg")).toBeTruthy();
     expect(frame.contains(screen.getByRole("button", { name: "Remove location" }))).toBe(true);
     // The window's general style draws a border round every input but these.
     expect(input.className).toContain("cw2-bare");
@@ -132,7 +134,7 @@ describe("[ENG-010] I'll add the link later", () => {
     const fetchMock = mockFetch([{ method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
     const user = userEvent.setup();
     renderWithConfig(<LocationEditModal event={{ id: "evt-1", physicalLocation: "Rua Augusta 1" }} communityTag="c" onClose={() => {}} onSaved={() => {}} showToast={() => {}} />);
-    await user.click(screen.getByRole("button", { name: /add online link/i }));
+    await user.click(screen.getByRole("checkbox", { name: /Online/ }));
     await user.click(screen.getByRole("switch", { name: LATER }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(1));

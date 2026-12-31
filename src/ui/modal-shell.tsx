@@ -34,9 +34,11 @@ export interface ModalShellProps {
   className?: string;
   /** v2 wizard windows: the icon circle above the title. */
   icon?: React.ReactNode;
+  /** On a phone it rises from the bottom as a drawer. For a window with a field to type in. */
+  sheetOnPhone?: boolean;
 }
 
-export function ModalShell({ children, onClose, width, className, icon }: ModalShellProps) {
+export function ModalShell({ children, onClose, width, className, icon, sheetOnPhone }: ModalShellProps) {
   // Width is passed through verbatim. Call-sites that want a mobile-
   // responsive modal pass the FULL string literally (e.g.
   // `w-full sm:w-[600px]`) so Tailwind's static class extractor sees
@@ -67,6 +69,7 @@ export function ModalShell({ children, onClose, width, className, icon }: ModalS
         width={width ?? "w-full sm:w-[420px]"}
         hideCloseButton
         icon={icon}
+        sheetOnPhone={sheetOnPhone}
         maxHeight="90vh"
         className={["emui-modal-panel", className].filter(Boolean).join(" ")}
       >

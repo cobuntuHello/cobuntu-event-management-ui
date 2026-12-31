@@ -40,7 +40,7 @@ async function addLinkAndSave(previewRoute: any) {
   ]);
   const p = props();
   renderWithConfig(<LocationEditModal {...p} />);
-  await user.type(screen.getByPlaceholderText(/zoom\.us/i), LINK);
+  await user.type(screen.getByLabelText("Meeting link"), LINK);
   await user.click(screen.getByRole("button", { name: /^save$/i }));
   return { user, fetchMock, p };
 }

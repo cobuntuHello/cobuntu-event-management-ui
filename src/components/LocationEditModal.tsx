@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
-import { EventLocationsField, makeLocation, locationErrors, locationsFromSaved, locationsPayloadOf, type EventLocationValue } from "../ui/event-locations-field";
+import { makeLocation, locationErrors, locationsFromSaved, locationsPayloadOf, type EventLocationValue } from "../ui/event-locations-field";
+import { LocationChoices } from "../ui/location-choices";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { MapPin } from "lucide-react";
@@ -91,10 +92,9 @@ export function LocationEditModal({ event, communityTag, onClose, onSaved, showT
   }
 
   return (
-    <ModalShell onClose={onClose} width="w-full sm:w-[480px]">
+    <ModalShell onClose={onClose} sheetOnPhone width="w-full max-w-full sm:w-[520px]">
       <ModalHeading onClose={onClose} icon={<MapPin />} title={t("title")} className="mb-5" />
-      <EventLocationsField
-        compact
+      <LocationChoices
         value={locations}
         onChange={setLocations}
         errors={submitted ? locationErrors(locations) : undefined}

@@ -38,7 +38,7 @@ describe("EventForm — multiple locations", () => {
     const addressInputs = screen.getAllByPlaceholderText(/search for a place/i);
     await user.type(addressInputs[0], "Venue A");
     await user.type(addressInputs[1], "Venue B");
-    await user.type(screen.getByPlaceholderText(/zoom.us/i), "https://zoom.us/j/1");
+    await user.type(screen.getByLabelText("Meeting link"), "https://zoom.us/j/1");
 
     await waitFor(() => {
       const locs = lastEmit(onChange)?.locations || [];

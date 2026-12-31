@@ -176,7 +176,7 @@ export function locationErrors(rows: EventLocationValue[]): Record<string, strin
 }
 
 /** Ensure exactly one primary — the current one, else the first row. */
-function withOnePrimary(rows: EventLocationValue[]): EventLocationValue[] {
+export function withOnePrimary(rows: EventLocationValue[]): EventLocationValue[] {
   if (rows.length === 0) return rows;
   let idx = rows.findIndex((r) => r.isPrimary);
   if (idx === -1) idx = 0;
@@ -209,18 +209,14 @@ export function LocationAddButtons({
   onAdd,
   disabled = false,
   className,
-  compact = false,
 }: {
   onAdd: (kind: "PHYSICAL" | "ONLINE") => void;
   disabled?: boolean;
   className?: string;
-  /** The edit-location window's look: hairline outline, no grey block. */
-  compact?: boolean;
 }) {
   const t = useEventT(NS);
-  const base = compact
-    ? "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[color-mix(in_srgb,var(--mg-ink,#151515)_12%,transparent)] bg-transparent px-3 text-[13px] font-medium text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_64%,transparent)] transition-colors hover:bg-[color-mix(in_srgb,var(--mg-ink,#151515)_4%,transparent)] hover:text-[color:var(--mg-ink,#151515)] cursor-pointer disabled:opacity-50"
-    : "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer disabled:opacity-50";
+  const base =
+    "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer disabled:opacity-50";
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       <button type="button" disabled={disabled} onClick={() => onAdd("PHYSICAL")} className={base}>
@@ -248,22 +244,6 @@ interface Props {
    * field does not scold anyone for a row they are still filling in.
    */
   errors?: Record<string, string>;
-  /**
-   * For a caller that already names the kind and says "nothing yet" itself (the
-   * creation wizard's location window, whose tiles do both): no empty-state
-   * line and no repeated "In person" / "Online" heading. Each row is the edit
-   * window's one-line frame under a label, with the primary / remove controls
-   * inside it.
-   */
-  bare?: boolean;
-  /**
-   * The manage page's Edit location window. Each row is ONE line: the kind's
-   * glyph, the field, and its controls. The window's header already says
-   * "location" with a pin, so the row drops its own "In person" heading and
-   * icon plate, and the add buttons become hairline outlines instead of grey
-   * blocks. Off by default so the classic create form's dialog is unchanged.
-   */
-  compact?: boolean;
 }
 
 /**
@@ -271,7 +251,7 @@ interface Props {
  * with one marked primary (the one cards/emails feature). Physical rows get
  * Google Places autocomplete; online rows a validated URL field.
  */
-export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors, bare = false, compact = false }: Props) {
+export function EventLocationsField({ value, onChange, disabled = false, hideAddButtons = false, errors }: Props) {
   const t = useEventT(NS);
   const rows = value;
 
@@ -295,12 +275,12 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
     onChange(rows.map((r) => ({ ...r, isPrimary: r.key === key })));
 
   return (
-    <div className={compact ? "space-y-3" : "space-y-4"}>
-      {rows.length === 0 && !bare && (
+    <div className="space-y-4">
+      {rows.length === 0 && (
         <p className="text-[13px] text-zinc-500">{t("noLocationYet")}</p>
       )}
 
-      <div className={compact ? "space-y-2" : "space-y-3"}>
+      <div className="space-y-3">
         {rows.map((row) => (
           <LocationRow
             key={row.key}
@@ -308,8 +288,6 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
             disabled={disabled}
             canRemove={rows.length > 0}
             showPrimary={filledCount > 1}
-            bare={bare}
-            compact={compact}
             onPatch={(patch) => update(row.key, patch)}
             onRemove={() => remove(row.key)}
             onMakePrimary={() => setPrimary(row.key)}
@@ -318,7 +296,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
         ))}
       </div>
 
-      {!hideAddButtons && <LocationAddButtons onAdd={add} disabled={disabled} compact={compact} />}
+      {!hideAddButtons && <LocationAddButtons onAdd={add} disabled={disabled} />}
 
       {!isGoogleMapsConfigured() && (
         <div className="text-xs text-zinc-500 flex items-center gap-1">
@@ -331,7 +309,7 @@ export function EventLocationsField({ value, onChange, disabled = false, hideAdd
 }
 
 function LocationRow({
-  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error, bare = false, compact = false,
+  row, disabled, canRemove, showPrimary, onPatch, onRemove, onMakePrimary, error,
 }: {
   row: EventLocationValue;
   disabled: boolean;
@@ -341,73 +319,10 @@ function LocationRow({
   onRemove: () => void;
   onMakePrimary: () => void;
   error?: string;
-  bare?: boolean;
-  compact?: boolean;
 }) {
   const t = useEventT(NS);
   const isPhysical = row.kind === "PHYSICAL";
   const fieldId = useId();
-  const controls = (
-    <div className="flex flex-none items-center gap-1.5">
-      {showPrimary && (
-        <button type="button" onClick={onMakePrimary} disabled={disabled}
-          className={cn("text-[11.5px] font-semibold rounded-full px-2.5 py-1 transition-colors cursor-pointer",
-            row.isPrimary
-              ? "bg-zinc-900 text-white"
-              : "bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700")}>
-          {row.isPrimary ? t("primary") : t("makePrimary")}
-        </button>
-      )}
-      {canRemove && (
-        <button type="button" aria-label={t("removeLocation")} onClick={onRemove} disabled={disabled}
-          className="h-7 w-7 rounded-full flex items-center justify-center text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer">
-          <X className="h-4 w-4" />
-        </button>
-      )}
-    </div>
-  );
-  /*
-   * Both windows draw the row the same way [ENG-009]: one line, in one frame,
-   * with the controls inside it. A field is never shown without its frame: it
-   * has no spacing or border of its own, and in the creation window it opts out
-   * of the general style that draws a border round every input (cw2-bare).
-   */
-  if (compact || bare) {
-    return (
-      <div data-testid={bare ? "location-row-bare" : "location-row-compact"}>
-        {bare && (
-          <label htmlFor={fieldId} className="mb-1.5 block text-[13px] font-medium text-zinc-700">
-            {isPhysical ? t("address") : t("meetingLink")}
-          </label>
-        )}
-        <div
-          data-testid="location-row-frame"
-          className={cn(
-            "flex items-start gap-3 rounded-[10px] border bg-white py-1.5 pl-3 pr-1.5 transition-colors",
-            "focus-within:border-[color-mix(in_srgb,var(--mg-ink,#151515)_32%,transparent)]",
-            error ? "border-red-300" : "border-[color-mix(in_srgb,var(--mg-ink,#151515)_12%,transparent)]",
-          )}
-        >
-          {/* The kind, as a quiet glyph on the field's own line: the window's
-              header already carries the pin in a well, so a plate and an
-              "In person" heading here only repeated it. */}
-          <span className="mt-2 flex-none text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_44%,transparent)]" aria-hidden>
-            {isPhysical ? <MapPin className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            {isPhysical ? (
-              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} compact id={fieldId} />
-            ) : (
-              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} id={fieldId} quiet={!!error} />
-            )}
-          </div>
-          {controls}
-        </div>
-        {error && <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>}
-        {!isPhysical && <LinkLater row={row} disabled={disabled} onPatch={onPatch} />}
-      </div>
-    );
-  }
   return (
     /*
       ONE frame per row, not two.
@@ -487,7 +402,7 @@ function LocationRow({
 }
 
 /** Under an online row: the event is online, and its link comes later [ENG-010]. */
-function LinkLater({ row, disabled, onPatch }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void }) {
+export function LinkLater({ row, disabled, onPatch }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void }) {
   const t = useEventT(NS);
   const id = useId();
   return (
@@ -502,11 +417,14 @@ function LinkLater({ row, disabled, onPatch }: { row: EventLocationValue; disabl
 }
 
 /** cw2-bare: the frame around the field draws it, so the creation window's general input style must not. */
-const BARE_INPUT = "cw2-bare w-full h-8 rounded-none border-0 bg-transparent px-0 text-[14px] focus:border-0 focus:ring-0";
+const BARE_INPUT = "cw2-bare w-full h-8 rounded-none border-0 bg-transparent px-0 text-[16px] sm:text-[14px] focus:border-0 focus:ring-0";
 /** cw2-bare drops the height, so the line keeps it. */
 const BARE_LINE = { lineHeight: "32px" } as const;
 
-function PhysicalInput({ row, disabled, onPatch, compact = false, id }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; compact?: boolean; id: string }) {
+/** Draws the box round a field's line. What the field says about itself stays under it. */
+type Frame = (field: React.ReactNode) => React.ReactNode;
+
+export function PhysicalInput({ row, disabled, onPatch, id, frame }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; id: string; frame?: Frame }) {
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -582,21 +500,21 @@ function PhysicalInput({ row, disabled, onPatch, compact = false, id }: { row: E
 
   return (
     <div className="relative" ref={boxRef}>
-      {/* The room for the spinner is on this line, not on the input: cw2-bare drops the input's own padding. */}
-      <div className="relative pr-8">
-        <Input id={id} aria-label={t("address")} type="text" value={row.address} disabled={disabled}
-          placeholder={t("searchPlacePlaceholder")}
-          // Any hand-edit drops the pin — it's only valid for the picked address.
-          onChange={(e) => { typed.current = true; onPatch({ address: e.target.value, latitude: null, longitude: null }); }}
-          className={BARE_INPUT} style={BARE_LINE} />
-        {loading && <div className="absolute right-3 top-1/2 -translate-y-1/2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-zinc-400" /></div>}
-      </div>
-      {row.latitude != null && row.longitude != null && (
-        compact ? (
-          <span className="-mt-0.5 mb-1 block text-[12px] text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_44%,transparent)]">{t("pinnedOnMap")}</span>
-        ) : (
-          <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><MapPin className="h-3 w-3" /> {t("pinnedOnMap")}</span>
-        )
+      {(frame ?? ((field) => field))(
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {/* The wrapper takes the width: Input draws a div of its own. */}
+          <div className="min-w-0 flex-1">
+            <Input id={id} aria-label={t("address")} type="text" value={row.address} disabled={disabled}
+              placeholder={t("searchPlacePlaceholder")}
+              // Any hand-edit drops the pin — it's only valid for the picked address.
+              onChange={(e) => { typed.current = true; onPatch({ address: e.target.value, latitude: null, longitude: null }); }}
+              className={BARE_INPUT} style={BARE_LINE} />
+          </div>
+          {loading && <div className="h-4 w-4 flex-none animate-spin rounded-full border-b-2 border-zinc-400" />}
+        </div>,
+      )}
+      {!frame && row.latitude != null && row.longitude != null && (
+        <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><MapPin className="h-3 w-3" /> {t("pinnedOnMap")}</span>
       )}
       {/*
         * The suggestion list sits IN FLOW, not absolutely positioned.
@@ -644,10 +562,11 @@ function PhysicalInput({ row, disabled, onPatch, compact = false, id }: { row: E
   );
 }
 
-function OnlineInput({ row, disabled, onPatch, id, quiet = false }: {
+export function OnlineInput({ row, disabled, onPatch, id, quiet = false, frame }: {
   row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; id: string;
   /** The row already says what is wrong. */
   quiet?: boolean;
+  frame?: Frame;
 }) {
   const t = useEventT(NS);
   // Only once they leave the field: half a link is not a mistake yet.
@@ -656,18 +575,22 @@ function OnlineInput({ row, disabled, onPatch, id, quiet = false }: {
   return (
     <div>
       {/* type="text" with a url keyboard: a browser's own url check would refuse a link without https://. */}
-      <Input id={id} aria-label={t("meetingLink")} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-        value={row.url} disabled={disabled}
-        placeholder="https://zoom.us/j/... or https://meet.google.com/..."
-        // A host coming back with the link just pastes it: "later" goes off by itself.
-        onChange={(e) => { setLeft(false); onPatch({ url: e.target.value, ...(row.linkLater && e.target.value.trim() ? { linkLater: false } : {}) }); }}
-        onBlur={() => {
-          setLeft(true);
-          const full = completeOnlineUrl(row.url);
-          if (full !== row.url && isValidOnlineUrl(full)) onPatch({ url: full });
-        }}
-        className={BARE_INPUT} style={BARE_LINE} />
-      {wrong && <p className="mt-1 text-[12px] text-red-600">{t("invalidUrl")}</p>}
+      {(frame ?? ((field) => field))(
+        <div className="min-w-0 flex-1">
+          <Input id={id} aria-label={t("meetingLink")} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            value={row.url} disabled={disabled}
+            placeholder="https://meet.google.com/..."
+            // A host coming back with the link just pastes it: "later" goes off by itself.
+            onChange={(e) => { setLeft(false); onPatch({ url: e.target.value, ...(row.linkLater && e.target.value.trim() ? { linkLater: false } : {}) }); }}
+            onBlur={() => {
+              setLeft(true);
+              const full = completeOnlineUrl(row.url);
+              if (full !== row.url && isValidOnlineUrl(full)) onPatch({ url: full });
+            }}
+            className={BARE_INPUT} style={BARE_LINE} />
+        </div>,
+      )}
+      {wrong && <p className="mt-1.5 text-[12px] text-red-600">{t("invalidUrl")}</p>}
     </div>
   );
 }
