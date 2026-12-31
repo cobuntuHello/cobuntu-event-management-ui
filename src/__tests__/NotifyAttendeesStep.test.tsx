@@ -7,10 +7,12 @@
  */
 import { NotifyAttendeesStep } from "../components/NotifyAttendeesStep";
 import { describe, it, expect, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LocationEditModal } from "../components/LocationEditModal";
 import { NameEditModal } from "../components/NameEditModal";
+import { DateTimeEditModal } from "../components/DateTimeEditModal";
+import { EmailPreviewFrame } from "../components/EmailPreviewFrame";
 import { renderWithConfig, mockFetch, putCalls } from "./test-utils";
 
 const LINK = "https://zoom.example/j/123";
@@ -54,7 +56,7 @@ describe("Tell your attendees?", () => {
     expect(screen.getByText(/38 with an account, 23 by email/)).toBeInTheDocument();
     expect(screen.getByText("Sessão de Boas-Vindas foi atualizado")).toBeInTheDocument();
     const frame = screen.getByTitle("The email your attendees will get") as HTMLIFrameElement;
-    expect(frame.getAttribute("sandbox")).toBe("");
+    expect(frame.getAttribute("sandbox")).not.toMatch(/allow-scripts/);
     expect(frame.getAttribute("srcdoc")).toContain("<p>O que mudou</p>");
 
     // The preview was asked with the very body the save will send.
@@ -131,23 +133,49 @@ describe("Tell your attendees?", () => {
   });
 });
 
-describe("the first date of an event that was to be announced", () => {
+/*
+ * These two used to offer only "Save and email", because the server emailed
+ * people whatever the host picked. Finance Social Club could not set the Porto
+ * date without it. The server honours the choice now, so both are always there.
+ */
+describe("setting the first date, or taking the date back", () => {
   const preview = {
     changedFields: [{ key: "dateTime", label: "Date & time" }],
-    recipients: { total: 3, withAccount: 2, emailOnly: 1 },
+    recipients: { total: 5, withAccount: 5, emailOnly: 0 },
     email: null,
   };
+  const dated = { id: "evt-1", startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z", timezone: "UTC" };
 
-  it("offers only Save and email: the server emails people either way", async () => {
-    const onConfirm = vi.fn();
-    renderWithConfig(<NotifyAttendeesStep preview={preview} saving={false} onBack={vi.fn()} onConfirm={onConfirm} alwaysEmails />);
-    expect(screen.queryByRole("button", { name: "Save only" })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Save and email 3" }));
-    expect(onConfirm).toHaveBeenCalledWith(true);
+  it.each([
+    ["Save only", false],
+    ["Save and email 5", true],
+  ])("%s sends the host's choice", async (button, notify) => {
+    const user = userEvent.setup();
+    const fetchMock = mockFetch([previewOk(preview), { method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
+    const p = props({ event: dated });
+    renderWithConfig(<DateTimeEditModal {...p} />);
+    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await user.click(await screen.findByRole("button", { name: button }));
+    await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
+    expect(JSON.parse(putCalls(fetchMock)[0][1]!.body as string)).toMatchObject({ startDate: null, notifyAttendees: notify });
   });
 
-  it("any other change still lets the host save without emailing", () => {
+  it("the step itself never hides Save only", () => {
     renderWithConfig(<NotifyAttendeesStep preview={preview} saving={false} onBack={vi.fn()} onConfirm={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Save only" })).toBeInTheDocument();
+  });
+});
+
+describe("the email preview", () => {
+  it("runs no scripts, stays in the page's own process, and loads the email once", () => {
+    const { rerender } = render(<EmailPreviewFrame title="Email" html="<p>Olá</p>" />);
+    const frame = screen.getByTitle("Email") as HTMLIFrameElement;
+    // No allow-scripts, allow-popups or allow-forms; same origin, or the
+    // browser gives the frame its own process and shows an empty box if that dies.
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+    const first = frame.getAttribute("srcdoc");
+    rerender(<EmailPreviewFrame title="Email" html="<p>Olá</p>" />);
+    expect((screen.getByTitle("Email") as HTMLIFrameElement).getAttribute("srcdoc")).toBe(first);
   });
 });

@@ -4,6 +4,7 @@ import * as React from "react";
 import { CalendarClock, Check, Zap } from "lucide-react";
 import { ModalShell as SharedModalShell, V2WindowProvider, WizardMotionStyles } from "@cobuntu/management-ui-shared";
 import { useEventT } from "../create-wizard/i18n";
+import { EmailPreviewFrame } from "../components/EmailPreviewFrame";
 import { SignupApiError, type EventSignup, type SignupApi } from "./api";
 import { formatOpensAt } from "./format";
 import { fromLocalInput, toLocalInput } from "./SignupOpensWindow";
@@ -140,7 +141,7 @@ export function OpenSignupWindow({
             ) : (
               <div className="overflow-hidden rounded-2xl border border-black/[.08] bg-[color:var(--mg-paper,#fff)]">
                 <p className="truncate border-b border-black/[.07] px-4 py-2.5 text-[13.5px] font-semibold text-zinc-900">{preview.subject}</p>
-                <iframe title={preview.subject} srcDoc={preview.html} sandbox="" className="block w-full border-0" style={{ height: 320 }} />
+                <EmailPreviewFrame title={preview.subject} html={preview.html} className="h-80" />
               </div>
             )}
             <p className="mx-0.5 mt-2 text-xs leading-relaxed text-zinc-500">{t("previewEdit")}</p>

@@ -222,8 +222,7 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
   if (flow.pending) {
     return (
       <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
-        {/* The first date, and taking the date back, are always emailed to the people signed up. */}
-        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} alwaysEmails={tba !== !event.startDate} />
+        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
       </ModalShell>
     );
   }
