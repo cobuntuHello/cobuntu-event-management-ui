@@ -25,6 +25,7 @@ import { ChevronLeft, Users, BellRing } from "lucide-react";
 import { useEventManagementConfig, useJsonHeaders, useUpdateEvent, useEventManageClient } from "../config";
 import { useEventT } from "../create-wizard/i18n";
 import { ModalHeading } from "../ui/modal-heading";
+import { EmailPreviewFrame } from "./EmailPreviewFrame";
 
 export interface EventUpdatePreview {
   changedFields: Array<{ key: string; label: string }>;
@@ -37,9 +38,6 @@ export interface EventUpdatePreview {
  * Tailwind's class scanner sees both variants in source.
  */
 export const NOTIFY_STEP_WIDTH = "w-full sm:w-[640px]";
-
-/** The email's own design width; narrower frames scale it down to fit. */
-const EMAIL_WIDTH = 600;
 
 /**
  * Save an event edit, asking first when it changes something attendees should
@@ -98,15 +96,9 @@ interface StepProps {
   onBack: () => void;
   /** true = save and email the attendees; false = save only. */
   onConfirm: (notify: boolean) => void;
-  /**
-   * The server emails people about this change whatever the host picks (the
-   * first date of an event that was "to be announced", or taking the date back), so "Save only" is not
-   * offered: it would promise a silence that does not happen.
-   */
-  alwaysEmails?: boolean;
 }
 
-export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm, alwaysEmails = false }: StepProps) {
+export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm }: StepProps) {
   const t = useEventT("eventsUi.manageUi.notifyAttendees");
   const { total, withAccount, emailOnly } = preview.recipients;
   const onlyTheLink = preview.changedFields.length > 0 && preview.changedFields.every((c) => c.key === "onlineUrl");
@@ -135,7 +127,7 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm, always
       </div>
 
       {preview.email ? (
-        <EmailFrame email={preview.email} total={total} />
+        <EmailCard email={preview.email} total={total} />
       ) : (
         <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-[13px] text-zinc-600">{t("previewUnavailable")}</p>
       )}
@@ -144,18 +136,17 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm, always
 
       {/* Pinned to the bottom of the screen: these two buttons are what saves
           the edit, so they are in view without scrolling past the email. The
-          negative margins cover ModalShell's padding. */}
-      <div className="sticky -bottom-4 -mx-6 -mb-6 flex gap-2 rounded-b-xl border-t border-zinc-100 bg-white px-6 pt-3 pb-6">
-        {!alwaysEmails && (
-          <button
-            type="button"
-            onClick={() => onConfirm(false)}
-            disabled={saving}
-            className="flex-1 min-h-11 rounded-[10px] border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
-          >
-            {t("saveOnly")}
-          </button>
-        )}
+          negative offsets are ModalShell's body padding (px-6 py-5) exactly:
+          any less and the text behind shows under the buttons. */}
+      <div className="sticky -bottom-5 -mx-6 -mb-5 flex gap-2 rounded-b-xl border-t border-zinc-100 bg-white px-6 pt-3 pb-5">
+        <button
+          type="button"
+          onClick={() => onConfirm(false)}
+          disabled={saving}
+          className="flex-1 min-h-11 rounded-[10px] border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
+        >
+          {t("saveOnly")}
+        </button>
         <button
           type="button"
           onClick={() => onConfirm(true)}
@@ -169,50 +160,16 @@ export function NotifyAttendeesStep({ preview, saving, onBack, onConfirm, always
   );
 }
 
-/**
- * The email in a sandboxed frame: its own styles cannot reach the page, and a
- * sandbox with no permissions runs no script and follows no link. Scaled down
- * to fit when the frame is narrower than the email (a phone), the way an inbox
- * preview is, rather than cropped.
- */
-function EmailFrame({ email, total }: { email: NonNullable<EventUpdatePreview["email"]>; total: number }) {
+/** The email under its subject and sender, the way an inbox shows it. */
+function EmailCard({ email, total }: { email: NonNullable<EventUpdatePreview["email"]>; total: number }) {
   const t = useEventT("eventsUi.manageUi.notifyAttendees");
-  const boxRef = React.useRef<HTMLDivElement>(null);
-  const [scale, setScale] = React.useState(1);
-
-  React.useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const measure = () => {
-      const width = el.clientWidth;
-      if (width > 0) setScale(Math.min(1, width / EMAIL_WIDTH));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const doc = React.useMemo(
-    () => `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--mg-well-flat,#f3f2ef)}body{zoom:${scale.toFixed(3)}}</style></head><body>${email.html}</body></html>`,
-    [email.html, scale],
-  );
-
   return (
     <div className="rounded-xl border border-zinc-200 overflow-hidden">
       <div className="px-3.5 py-2.5 border-b border-zinc-200 bg-white flex flex-col gap-0.5 min-w-0">
         <span className="text-sm font-semibold text-zinc-900 break-words">{email.subject}</span>
         <span className="text-xs text-zinc-500 break-words">{t("from", { from: email.from, count: total })}</span>
       </div>
-      <div ref={boxRef} className="bg-[color:var(--mg-well-flat,#f3f2ef)]">
-        <iframe
-          title={t("frameTitle")}
-          sandbox=""
-          srcDoc={doc}
-          className="block w-full h-[50vh] max-h-[380px] border-0"
-        />
-      </div>
+      <EmailPreviewFrame title={t("frameTitle")} html={email.html} className="h-[50vh] max-h-[380px] bg-[color:var(--mg-well-flat,#f3f2ef)]" />
     </div>
   );
 }

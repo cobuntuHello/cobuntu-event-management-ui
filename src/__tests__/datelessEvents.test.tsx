@@ -87,7 +87,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
   });
 
   it.each([
-    ["taking the date back offers only Save and email", { startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z" }, true],
+    ["taking the date back offers Save only too", { startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z" }, true],
     ["moving a date still offers Save only", { startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z" }, false],
   ])("%s", async (_name, dates, takeBack) => {
     mockFetch([
@@ -99,7 +99,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
     if (takeBack) await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     expect(await screen.findByRole("button", { name: "Save and email 2" })).toBeInTheDocument();
-    expect(!!screen.queryByRole("button", { name: "Save only" })).toBe(!takeBack);
+    expect(screen.getByRole("button", { name: "Save only" })).toBeInTheDocument();
   });
 
   it("shows the server's refusal (someone already has a place) and does not report a save", async () => {
