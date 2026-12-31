@@ -17,15 +17,23 @@
 
 import * as React from "react";
 
-/** The email's own design width; narrower frames scale it down to fit. */
+/** The email's own width on a computer; narrower frames scale it down to fit. */
 const EMAIL_WIDTH = 600;
 
 // fixed-colour: behind the email, not the page; an inbox does not follow the community's theme.
 const GROUND = "#f3f2ef";
 
-const scaleFor = (width: number) => (width > 0 ? Math.min(1, width / EMAIL_WIDTH) : 1);
+const scaleFor = (width: number, designWidth: number) => (width > 0 ? Math.min(1, width / designWidth) : 1);
 
-export function EmailPreviewFrame({ title, html, className }: { title: string; html: string; className?: string }) {
+interface Props {
+  title: string;
+  html: string;
+  /** The width the email is laid out for before it is scaled: a phone's, to show it as a phone does. */
+  designWidth?: number;
+  className?: string;
+}
+
+export function EmailPreviewFrame({ title, html, designWidth = EMAIL_WIDTH, className }: Props) {
   const boxRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   // Null until the box has been measured, so the email loads once, at its size.
@@ -34,11 +42,11 @@ export function EmailPreviewFrame({ title, html, className }: { title: string; h
   // Scaled down to fit a frame narrower than the email (a phone), the way an
   // inbox preview is, rather than cropped.
   const fit = React.useCallback(() => {
-    const scale = scaleFor(boxRef.current?.clientWidth ?? 0);
+    const scale = scaleFor(boxRef.current?.clientWidth ?? 0, designWidth);
     setFirstScale((s) => s ?? scale);
     const body = frameRef.current?.contentDocument?.body;
     if (body) body.style.setProperty("zoom", scale.toFixed(3));
-  }, []);
+  }, [designWidth]);
 
   React.useLayoutEffect(() => {
     fit();

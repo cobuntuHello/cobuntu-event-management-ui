@@ -6,7 +6,7 @@ import { EventTimestamps } from "../ui/event-timestamps";
 import { useEventT } from "../create-wizard/i18n";
 import { useUpdateEvent } from "../config";
 import { UndatedTermsWindow } from "../signup/UndatedTermsWindow";
-import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { CalendarClock } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
@@ -220,11 +220,7 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
   }
 
   if (flow.pending) {
-    return (
-      <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
-        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
-      </ModalShell>
-    );
+    return <NotifyAttendeesStep event={event} preview={flow.pending.preview} saving={saving} onBack={flow.back} onClose={onClose} onConfirm={confirm} />;
   }
 
   return (

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { useEventT } from "../create-wizard/i18n";
-import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { PenLine } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
@@ -57,11 +57,7 @@ export function NameEditModal({ event, communityTag, onClose, onSaved, showToast
   }
 
   if (flow.pending) {
-    return (
-      <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
-        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
-      </ModalShell>
-    );
+    return <NotifyAttendeesStep event={event} preview={flow.pending.preview} saving={saving} onBack={flow.back} onClose={onClose} onConfirm={confirm} />;
   }
 
   return (
