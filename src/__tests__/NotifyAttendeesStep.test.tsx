@@ -51,7 +51,9 @@ describe("Tell your attendees?", () => {
   it("shows the real email and who gets it, and saves nothing yet", async () => {
     const { fetchMock } = await addLinkAndSave(previewOk());
 
-    expect(await screen.findByRole("heading", { name: "Tell your attendees about the new link?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tell your attendees?" })).toBeInTheDocument();
+    // Named here, so a host reads it in their language; the server's label is English.
+    expect(screen.getByText("Online link")).toBeInTheDocument();
     expect(screen.getByText("61 registered")).toBeInTheDocument();
     expect(screen.getByText(/38 with an account, 23 by email/)).toBeInTheDocument();
     expect(screen.getByText("Sessão de Boas-Vindas foi atualizado")).toBeInTheDocument();
@@ -120,16 +122,23 @@ describe("Tell your attendees?", () => {
     expect(JSON.parse(putCalls(fetchMock)[0][1]!.body as string).notifyAttendees).toBe(true);
   });
 
-  it("asks for a change that is not the link with the general title", async () => {
+  it("the X leaves without saving", async () => {
+    const { user, fetchMock, p } = await addLinkAndSave(previewOk());
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() => expect(p.onClose).toHaveBeenCalled());
+    expect(putCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it("names every change it asks about", async () => {
     const user = userEvent.setup();
     mockFetch([
-      previewOk({ ...PREVIEW, changedFields: [{ key: "name", label: "Event name" }] }),
+      previewOk({ ...PREVIEW, changedFields: [{ key: "name", label: "x" }, { key: "dateTime", label: "x" }, { key: "tierName", label: "Ticket tier name" }] }),
       { method: "PUT", url: "/events/evt-1", body: { ok: true } },
     ]);
     renderWithConfig(<NameEditModal {...props()} />);
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
-    expect(await screen.findByRole("heading", { name: "Tell your attendees about this change?" })).toBeInTheDocument();
+    expect(await screen.findByText("Event name, Date and time, Ticket tier name")).toBeInTheDocument();
   });
 });
 
@@ -138,6 +147,8 @@ describe("Tell your attendees?", () => {
  * people whatever the host picked. Finance Social Club could not set the Porto
  * date without it. The server honours the choice now, so both are always there.
  */
+const step = { event: {}, saving: false, onBack: vi.fn(), onClose: vi.fn(), onConfirm: vi.fn() };
+
 describe("setting the first date, or taking the date back", () => {
   const preview = {
     changedFields: [{ key: "dateTime", label: "Date & time" }],
@@ -162,8 +173,37 @@ describe("setting the first date, or taking the date back", () => {
   });
 
   it("the step itself never hides Save only", () => {
-    renderWithConfig(<NotifyAttendeesStep preview={preview} saving={false} onBack={vi.fn()} onConfirm={vi.fn()} />);
+    renderWithConfig(<NotifyAttendeesStep {...step} preview={preview} />);
     expect(screen.getByRole("button", { name: "Save only" })).toBeInTheDocument();
+  });
+
+  it("says Saving on the button that was pressed, never on the one that emails", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithConfig(<NotifyAttendeesStep {...step} preview={preview} />);
+    await user.click(screen.getByRole("button", { name: "Save only" }));
+    rerender(<NotifyAttendeesStep {...step} preview={preview} saving />);
+    expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save and email 5" })).toBeDisabled();
+  });
+});
+
+describe("the sender above the email", () => {
+  const communities = [
+    { community: { name: "Another Club", iconUrl: "https://img.example/other.png" } },
+    { community: { name: "Finance Social Club", iconUrl: "https://img.example/fsc.png" } },
+  ];
+  const logos = () => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src"));
+
+  it("has the logo of the community that sends it, not of the first one listing the event", () => {
+    renderWithConfig(<NotifyAttendeesStep {...step} event={{ communities }} preview={PREVIEW} />);
+    expect(screen.getByText("Finance Social Club")).toBeInTheDocument();
+    expect(logos()).toEqual(["https://img.example/fsc.png"]);
+  });
+
+  it("falls back to the sender's initial", () => {
+    renderWithConfig(<NotifyAttendeesStep {...step} event={{ communities: communities.slice(0, 1) }} preview={PREVIEW} />);
+    expect(logos()).toEqual([]);
+    expect(screen.getByText("F")).toBeInTheDocument();
   });
 });
 

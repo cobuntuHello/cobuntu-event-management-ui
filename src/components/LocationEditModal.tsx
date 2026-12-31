@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
 import { EventLocationsField, makeLocation, locationErrors, type EventLocationValue } from "../ui/event-locations-field";
 import { useEventT } from "../create-wizard/i18n";
-import { NotifyAttendeesStep, NOTIFY_STEP_WIDTH, useSaveWithNotify } from "./NotifyAttendeesStep";
+import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { MapPin } from "lucide-react";
 import { ModalHeading, MODAL_BUTTON_PRIMARY, MODAL_BUTTON_PRIMARY_STYLE, MODAL_BUTTON_SECONDARY, MODAL_BUTTON_SECONDARY_STYLE } from "../ui/modal-heading";
 
@@ -104,11 +104,7 @@ export function LocationEditModal({ event, communityTag, onClose, onSaved, showT
   }
 
   if (flow.pending) {
-    return (
-      <ModalShell onClose={onClose} width={NOTIFY_STEP_WIDTH}>
-        <NotifyAttendeesStep preview={flow.pending.preview} saving={saving} onBack={flow.back} onConfirm={confirm} />
-      </ModalShell>
-    );
+    return <NotifyAttendeesStep event={event} preview={flow.pending.preview} saving={saving} onBack={flow.back} onClose={onClose} onConfirm={confirm} />;
   }
 
   return (
