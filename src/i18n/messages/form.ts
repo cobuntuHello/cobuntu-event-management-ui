@@ -251,8 +251,14 @@ export const FORM_MESSAGES_EN = {
       },
       eventLocationsField: {
         errAddAddress: "Add an address, or remove this location.",
-        errAddLink: "Add a link, or remove this location.",
-        errNotALink: "That does not look like a link. It should start with https://",
+        errAddLink: "Add a link, or choose to add it later.",
+        errNotALink: "That doesn't look like a link. Paste all of it, like meet.google.com/abc.",
+        address: "Address",
+        meetingLink: "Meeting link",
+        // An online event whose link the host does not have yet (ENG-010).
+        linkLater: "I'll add the link later",
+        linkLaterHint: "People see \"Online, link to come\" until you add it. If it's still missing, we email you 3 days and 1 day before the event.",
+        linkToCome: "Online, link to come",
         addPlace: "Add place",
         addOnlineLink: "Add online link",
         noLocationYet: "No location yet. Add a place or an online link.",

@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { MapPin, Video, X, Plus, Search } from "lucide-react";
 import { Input } from "./input";
+import { Switch } from "./switch";
 import { cn } from "./utils";
 import {
   searchLocations,
   getLocationDetails,
   placeAddress,
-  isValidUrl,
   isGoogleMapsConfigured,
   type LocationSuggestion,
 } from "../lib/google-maps";
@@ -30,6 +30,22 @@ export interface EventLocationValue {
   longitude: number | null;
   url: string;
   isPrimary: boolean;
+  /**
+   * ONLINE only: the host has no link yet and said so. The event is online all
+   * the same, and is sent with no url. Typing a link switches it off.
+   */
+  linkLater?: boolean;
+}
+
+/** One location as the server takes it. */
+export interface EventLocationWire {
+  kind: "PHYSICAL" | "ONLINE";
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  url: string | null;
+  isPrimary: boolean;
+  sortOrder: number;
 }
 
 let seq = 0;
@@ -50,7 +66,46 @@ export function makeLocation(kind: "PHYSICAL" | "ONLINE", isPrimary = false): Ev
 export function locationHasContent(row: EventLocationValue): boolean {
   return row.kind === "PHYSICAL"
     ? !!row.address.trim() || (row.latitude != null && row.longitude != null)
-    : !!row.url.trim();
+    : !!row.linkLater || !!row.url.trim();
+}
+
+/**
+ * Rows as an event or a saved draft holds them. An online place without a url
+ * was saved that way on purpose: it opens with "I'll add the link later" on.
+ */
+export function locationsFromSaved(saved: ReadonlyArray<{
+  kind: "PHYSICAL" | "ONLINE"; address?: string | null; latitude?: number | null; longitude?: number | null; url?: string | null; isPrimary?: boolean | null;
+}>): EventLocationValue[] {
+  return saved.map((l, i) => ({
+    key: `seed-${i}`,
+    kind: l.kind,
+    address: l.address || "",
+    latitude: l.latitude ?? null,
+    longitude: l.longitude ?? null,
+    url: l.url || "",
+    isPrimary: !!l.isPrimary,
+    ...(l.kind === "ONLINE" ? { linkLater: !(l.url || "").trim() } : {}),
+  }));
+}
+
+/**
+ * The rows as the server takes them: empty ones dropped, each kind carrying
+ * only its own field. An online row without a link goes only when the host
+ * chose to add it later.
+ */
+export function locationsPayloadOf(rows: EventLocationValue[]): EventLocationWire[] {
+  return rows
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => locationHasContent(l))
+    .map(({ l, i }) => ({
+      kind: l.kind,
+      address: l.kind === "PHYSICAL" ? (l.address.trim() || null) : null,
+      latitude: l.kind === "PHYSICAL" ? l.latitude : null,
+      longitude: l.kind === "PHYSICAL" ? l.longitude : null,
+      url: l.kind === "ONLINE" && !l.linkLater ? completeOnlineUrl(l.url) : null,
+      isPrimary: l.isPrimary,
+      sortOrder: i,
+    }));
 }
 
 /**
@@ -78,6 +133,17 @@ export function isValidOnlineUrl(raw: string): boolean {
 }
 
 /**
+ * The link with "https://" in front when it was pasted without one, as meeting
+ * tools often show it ("meet.google.com/abc-defg-hij"). Anything with a scheme
+ * of its own, a space or an @ is left as typed, for the check to refuse.
+ */
+export function completeOnlineUrl(raw: string): string {
+  const v = raw.trim();
+  if (!v || /^[a-z][a-z0-9+-]*:/i.test(v) || /[\s@]/.test(v)) return v;
+  return `https://${v}`;
+}
+
+/**
  * What is wrong with this row, or null when it is fine.
  *
  * Returned as a message rather than a boolean because the caller shows it on
@@ -94,8 +160,9 @@ export function locationRowError(row: EventLocationValue): string | null {
   if (row.kind === "PHYSICAL") {
     return locationHasContent(row) ? null : t("errAddAddress");
   }
+  if (row.linkLater) return null;
   if (!row.url.trim()) return t("errAddLink");
-  return isValidOnlineUrl(row.url) ? null : t("errNotALink");
+  return isValidOnlineUrl(completeOnlineUrl(row.url)) ? null : t("errNotALink");
 }
 
 /** Every row's error, keyed by row key. Empty object = the set is saveable. */
@@ -184,8 +251,9 @@ interface Props {
   /**
    * For a caller that already names the kind and says "nothing yet" itself (the
    * creation wizard's location window, whose tiles do both): no empty-state
-   * line, and each row loses its own frame and its repeated "In person" /
-   * "Online" heading, keeping the field and the primary / remove controls.
+   * line and no repeated "In person" / "Online" heading. Each row is the edit
+   * window's one-line frame under a label, with the primary / remove controls
+   * inside it.
    */
   bare?: boolean;
   /**
@@ -278,6 +346,7 @@ function LocationRow({
 }) {
   const t = useEventT(NS);
   const isPhysical = row.kind === "PHYSICAL";
+  const fieldId = useId();
   const controls = (
     <div className="flex flex-none items-center gap-1.5">
       {showPrimary && (
@@ -297,13 +366,22 @@ function LocationRow({
       )}
     </div>
   );
-  // In the wizard's location window the tile above already names the kind, so
-  // the row is just its field and its controls: no second frame, no repeated
-  // heading (the box-in-a-box the window was meant to get rid of).
-  if (compact) {
+  /*
+   * Both windows draw the row the same way [ENG-009]: one line, in one frame,
+   * with the controls inside it. A field is never shown without its frame: it
+   * has no spacing or border of its own, and in the creation window it opts out
+   * of the general style that draws a border round every input (cw2-bare).
+   */
+  if (compact || bare) {
     return (
-      <div data-testid="location-row-compact">
+      <div data-testid={bare ? "location-row-bare" : "location-row-compact"}>
+        {bare && (
+          <label htmlFor={fieldId} className="mb-1.5 block text-[13px] font-medium text-zinc-700">
+            {isPhysical ? t("address") : t("meetingLink")}
+          </label>
+        )}
         <div
+          data-testid="location-row-frame"
           className={cn(
             "flex items-start gap-3 rounded-[10px] border bg-white py-1.5 pl-3 pr-1.5 transition-colors",
             "focus-within:border-[color-mix(in_srgb,var(--mg-ink,#151515)_32%,transparent)]",
@@ -318,31 +396,15 @@ function LocationRow({
           </span>
           <div className="min-w-0 flex-1">
             {isPhysical ? (
-              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} compact />
+              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} compact id={fieldId} />
             ) : (
-              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} />
+              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} id={fieldId} quiet={!!error} />
             )}
           </div>
           {controls}
         </div>
         {error && <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>}
-      </div>
-    );
-  }
-  if (bare) {
-    return (
-      <div data-testid="location-row-bare">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            {isPhysical ? (
-              <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} />
-            ) : (
-              <OnlineInput row={row} disabled={disabled} onPatch={onPatch} />
-            )}
-          </div>
-          {controls}
-        </div>
-        {error && <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>}
+        {!isPhysical && <LinkLater row={row} disabled={disabled} onPatch={onPatch} />}
       </div>
     );
   }
@@ -406,9 +468,9 @@ function LocationRow({
       */}
       <div className="mt-1.5 pl-9">
         {isPhysical ? (
-          <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} />
+          <PhysicalInput row={row} disabled={disabled} onPatch={onPatch} id={fieldId} />
         ) : (
-          <OnlineInput row={row} disabled={disabled} onPatch={onPatch} />
+          <OnlineInput row={row} disabled={disabled} onPatch={onPatch} id={fieldId} quiet={!!error} />
         )}
         {/*
           On the ROW, not the modal. A single "something is invalid" on a sheet
@@ -418,12 +480,33 @@ function LocationRow({
         {error && (
           <p role="alert" className="mt-1.5 text-[12px] text-red-600">{error}</p>
         )}
+        {!isPhysical && <LinkLater row={row} disabled={disabled} onPatch={onPatch} />}
       </div>
     </div>
   );
 }
 
-function PhysicalInput({ row, disabled, onPatch, compact = false }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; compact?: boolean }) {
+/** Under an online row: the event is online, and its link comes later [ENG-010]. */
+function LinkLater({ row, disabled, onPatch }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void }) {
+  const t = useEventT(NS);
+  const id = useId();
+  return (
+    <div>
+      <div className="flex min-h-11 items-center gap-2.5">
+        <Switch id={id} checked={!!row.linkLater} disabled={disabled} onCheckedChange={(v) => onPatch(v ? { linkLater: true, url: "" } : { linkLater: false })} />
+        <label htmlFor={id} className="cursor-pointer text-[13px] text-zinc-700">{t("linkLater")}</label>
+      </div>
+      {row.linkLater && <p className="text-[12px] text-zinc-500">{t("linkLaterHint")}</p>}
+    </div>
+  );
+}
+
+/** cw2-bare: the frame around the field draws it, so the creation window's general input style must not. */
+const BARE_INPUT = "cw2-bare w-full h-8 rounded-none border-0 bg-transparent px-0 text-[14px] focus:border-0 focus:ring-0";
+/** cw2-bare drops the height, so the line keeps it. */
+const BARE_LINE = { lineHeight: "32px" } as const;
+
+function PhysicalInput({ row, disabled, onPatch, compact = false, id }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; compact?: boolean; id: string }) {
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -499,12 +582,15 @@ function PhysicalInput({ row, disabled, onPatch, compact = false }: { row: Event
 
   return (
     <div className="relative" ref={boxRef}>
-      <Input type="text" value={row.address} disabled={disabled}
-        placeholder={t("searchPlacePlaceholder")}
-        // Any hand-edit drops the pin — it's only valid for the picked address.
-        onChange={(e) => { typed.current = true; onPatch({ address: e.target.value, latitude: null, longitude: null }); }}
-        className="w-full pr-8 h-8 rounded-none border-0 bg-transparent px-0 text-[14px] focus:border-0 focus:ring-0" />
-      {loading && <div className="absolute right-3 top-1/2 -translate-y-1/2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-zinc-400" /></div>}
+      {/* The room for the spinner is on this line, not on the input: cw2-bare drops the input's own padding. */}
+      <div className="relative pr-8">
+        <Input id={id} aria-label={t("address")} type="text" value={row.address} disabled={disabled}
+          placeholder={t("searchPlacePlaceholder")}
+          // Any hand-edit drops the pin — it's only valid for the picked address.
+          onChange={(e) => { typed.current = true; onPatch({ address: e.target.value, latitude: null, longitude: null }); }}
+          className={BARE_INPUT} style={BARE_LINE} />
+        {loading && <div className="absolute right-3 top-1/2 -translate-y-1/2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-zinc-400" /></div>}
+      </div>
       {row.latitude != null && row.longitude != null && (
         compact ? (
           <span className="-mt-0.5 mb-1 block text-[12px] text-[color:color-mix(in_srgb,var(--mg-ink,#151515)_44%,transparent)]">{t("pinnedOnMap")}</span>
@@ -558,15 +644,30 @@ function PhysicalInput({ row, disabled, onPatch, compact = false }: { row: Event
   );
 }
 
-function OnlineInput({ row, disabled, onPatch }: { row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void }) {
+function OnlineInput({ row, disabled, onPatch, id, quiet = false }: {
+  row: EventLocationValue; disabled: boolean; onPatch: (p: Partial<EventLocationValue>) => void; id: string;
+  /** The row already says what is wrong. */
+  quiet?: boolean;
+}) {
   const t = useEventT(NS);
-  const valid = !row.url || isValidUrl(row.url);
+  // Only once they leave the field: half a link is not a mistake yet.
+  const [left, setLeft] = useState(false);
+  const wrong = left && !quiet && !!row.url.trim() && !isValidOnlineUrl(completeOnlineUrl(row.url));
   return (
     <div>
-      <Input type="url" value={row.url} disabled={disabled}
+      {/* type="text" with a url keyboard: a browser's own url check would refuse a link without https://. */}
+      <Input id={id} aria-label={t("meetingLink")} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+        value={row.url} disabled={disabled}
         placeholder="https://zoom.us/j/... or https://meet.google.com/..."
-        onChange={(e) => onPatch({ url: e.target.value })} className="w-full h-8 rounded-none border-0 bg-transparent px-0 text-[14px] focus:border-0 focus:ring-0" />
-      {row.url && !valid && <p className="mt-1 text-[12px] text-red-600">{t("invalidUrl")}</p>}
+        // A host coming back with the link just pastes it: "later" goes off by itself.
+        onChange={(e) => { setLeft(false); onPatch({ url: e.target.value, ...(row.linkLater && e.target.value.trim() ? { linkLater: false } : {}) }); }}
+        onBlur={() => {
+          setLeft(true);
+          const full = completeOnlineUrl(row.url);
+          if (full !== row.url && isValidOnlineUrl(full)) onPatch({ url: full });
+        }}
+        className={BARE_INPUT} style={BARE_LINE} />
+      {wrong && <p className="mt-1 text-[12px] text-red-600">{t("invalidUrl")}</p>}
     </div>
   );
 }

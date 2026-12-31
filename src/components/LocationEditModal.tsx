@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ModalShell } from "../ui/modal-shell";
-import { EventLocationsField, makeLocation, locationErrors, type EventLocationValue } from "../ui/event-locations-field";
+import { EventLocationsField, makeLocation, locationErrors, locationsFromSaved, locationsPayloadOf, type EventLocationValue } from "../ui/event-locations-field";
 import { useEventT } from "../create-wizard/i18n";
 import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { MapPin } from "lucide-react";
@@ -20,15 +20,7 @@ interface Props {
 function seedLocations(event: any): EventLocationValue[] {
   const seed = event.locations as any[] | undefined;
   if (seed && seed.length) {
-    return seed.map((l, i) => ({
-      key: `seed-${i}`,
-      kind: l.kind,
-      address: l.address || "",
-      latitude: l.latitude ?? null,
-      longitude: l.longitude ?? null,
-      url: l.url || "",
-      isPrimary: !!l.isPrimary,
-    }));
+    return locationsFromSaved(seed);
   }
   const rows: EventLocationValue[] = [];
   if ((event.physicalLocation || "").trim() || (event.physicalLatitude != null && event.physicalLongitude != null)) {
@@ -55,7 +47,8 @@ export function LocationEditModal({ event, communityTag, onClose, onSaved, showT
     /*
      * Refuse an empty or malformed row rather than dropping it. The payload
      * below FILTERS contentless locations out, so before this an online row
-     * left blank disappeared on save with nothing said about it (T-270).
+     * left blank disappeared on save with nothing said about it (T-270). A
+     * link still to come is a choice, not a blank row.
      */
     setSubmitted(true);
     if (Object.keys(locationErrors(locations)).length > 0) return;
@@ -64,17 +57,7 @@ export function LocationEditModal({ event, communityTag, onClose, onSaved, showT
       // Send the full set (Phase 2). The server persists locations[] as the
       // source of truth and mirrors the primary to the legacy columns, so
       // editing here never drops the event's other locations.
-      const payload = locations
-        .map((l, i) => ({
-          kind: l.kind,
-          address: l.kind === "PHYSICAL" ? (l.address.trim() || null) : null,
-          latitude: l.kind === "PHYSICAL" ? l.latitude : null,
-          longitude: l.kind === "PHYSICAL" ? l.longitude : null,
-          url: l.kind === "ONLINE" ? (l.url.trim() || null) : null,
-          isPrimary: l.isPrimary,
-          sortOrder: i,
-        }))
-        .filter((l) => l.kind === "PHYSICAL" ? (!!l.address || (l.latitude != null && l.longitude != null)) : !!l.url);
+      const payload = locationsPayloadOf(locations);
       // Asks "tell your attendees?" first when people are registered: a new
       // meeting link or venue is exactly what they need to hear about.
       const outcome = await flow.save({ locations: payload });

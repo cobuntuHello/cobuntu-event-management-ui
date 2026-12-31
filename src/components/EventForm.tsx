@@ -9,7 +9,7 @@ import {
 } from "../ui/dialog";
 import { EventTimestamps } from "../ui/event-timestamps";
 import { LISTING_NAME_MAX, NAME_COUNTER_FROM, listingNameTooLong } from "../lib/listingNameLimit";
-import { EventLocationsField, LocationAddButtons, addLocation, makeLocation, locationErrors, type EventLocationValue } from "../ui/event-locations-field";
+import { EventLocationsField, LocationAddButtons, addLocation, makeLocation, locationErrors, locationsFromSaved, locationsPayloadOf, type EventLocationValue } from "../ui/event-locations-field";
 import { EventTags } from "../ui/event-tags";
 import { EventImagesEditor, imageKey, type EventImage } from "./EventImagesEditor";
 import { DescriptionDialog, coverFromEvent, type MediaCover } from "@cobuntu/management-ui-shared";
@@ -667,15 +667,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
   const [locations, setLocations] = useState<EventLocationValue[]>(() => {
     const seed = initialData?.locations;
     if (seed && seed.length) {
-      return seed.map((l, i) => ({
-        key: `seed-${i}`,
-        kind: l.kind,
-        address: l.address || "",
-        latitude: l.latitude ?? null,
-        longitude: l.longitude ?? null,
-        url: l.url || "",
-        isPrimary: !!l.isPrimary,
-      }));
+      return locationsFromSaved(seed);
     }
     const rows: EventLocationValue[] = [];
     if ((initialData?.physicalLocation || "").trim() || (initialData?.physicalLatitude != null && initialData?.physicalLongitude != null)) {
@@ -689,27 +681,16 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
     return rows;
   });
 
-  // The wire shape of `locations`: drop empty rows, stamp sortOrder, and only
-  // carry the field each kind actually uses. This is what the server persists.
-  const locationsPayload = useMemo<EventLocationPayload[]>(() => locations
-    .map((l, i): EventLocationPayload => ({
-      kind: l.kind,
-      address: l.kind === "PHYSICAL" ? (l.address.trim() || null) : null,
-      latitude: l.kind === "PHYSICAL" ? l.latitude : null,
-      longitude: l.kind === "PHYSICAL" ? l.longitude : null,
-      url: l.kind === "ONLINE" ? (l.url.trim() || null) : null,
-      isPrimary: l.isPrimary,
-      sortOrder: i,
-    }))
-    .filter((l) => l.kind === "PHYSICAL" ? (!!l.address || (l.latitude != null && l.longitude != null)) : !!l.url),
-    [locations]);
+  // What the server persists: empty rows dropped, an online place with its link
+  // still to come kept (locationsPayloadOf).
+  const locationsPayload = useMemo<EventLocationPayload[]>(() => locationsPayloadOf(locations), [locations]);
 
   // Keep the legacy flat fields (physicalLocation/…/onlineUrl) mirroring the
-  // primary — the first physical + first online — so every existing consumer of
+  // primary — the first physical + first online link — so every existing consumer of
   // this form (summary, back-compat payload) keeps working unchanged while
   // `locations` is the real source of truth.
   const primaryPhysical = locationsPayload.find((l) => l.kind === "PHYSICAL");
-  const primaryOnline = locationsPayload.find((l) => l.kind === "ONLINE");
+  const primaryOnline = locationsPayload.find((l) => l.kind === "ONLINE" && l.url);
   useEffect(() => {
     setPhysicalLocation(primaryPhysical?.address || "");
     setPhysicalLatitude(primaryPhysical?.latitude ?? null);
@@ -1451,10 +1432,11 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
   const hasLocation = locationsPayload.length > 0;
   // Summary line under the "Location" row: the primary, plus a "+N more" when
   // the event carries several locations.
+  const tl = useEventT("eventsUi.manageUi.eventLocationsField");
   const locationSummary = (() => {
     if (locationsPayload.length === 0) return "";
     const primary = locationsPayload.find((l) => l.isPrimary) || locationsPayload[0];
-    const primaryLabel = primary.kind === "PHYSICAL" ? (primary.address || tf("inPerson")) : tf("online");
+    const primaryLabel = primary.kind === "PHYSICAL" ? (primary.address || tf("inPerson")) : primary.url ? tf("online") : tl("linkToCome");
     const extra = locationsPayload.length - 1;
     return extra > 0 ? tf("locationSummaryMore", { primary: primaryLabel, extra }) : primaryLabel;
   })();
