@@ -20,6 +20,9 @@ import * as React from "react";
 /** The email's own design width; narrower frames scale it down to fit. */
 const EMAIL_WIDTH = 600;
 
+// fixed-colour: behind the email, not the page; an inbox does not follow the community's theme.
+const GROUND = "#f3f2ef";
+
 const scaleFor = (width: number) => (width > 0 ? Math.min(1, width / EMAIL_WIDTH) : 1);
 
 export function EmailPreviewFrame({ title, html, className }: { title: string; html: string; className?: string }) {
@@ -49,7 +52,7 @@ export function EmailPreviewFrame({ title, html, className }: { title: string; h
     () =>
       firstScale === null
         ? null
-        : `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;background:#f3f2ef}body{zoom:${firstScale.toFixed(3)}}</style></head><body>${html}</body></html>`,
+        : `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;background:${GROUND}}body{zoom:${firstScale.toFixed(3)}}</style></head><body>${html}</body></html>`,
     [html, firstScale],
   );
 
