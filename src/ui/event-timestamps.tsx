@@ -46,6 +46,13 @@ interface EventTimestampsProps {
   tba?: boolean;
   onTbaChange?: (tba: boolean) => void;
   /**
+   * "Time to be announced" (events.timeToBeAnnounced). Opt-in like `tba`: pass
+   * `onTimeTbaChange` and a second switch appears. While it is on the days stay
+   * and the hours are hidden. It is not offered while there is no day.
+   */
+  timeTba?: boolean;
+  onTimeTbaChange?: (timeTba: boolean) => void;
+  /**
    * Creation wizard v2's calendar-page layout (approved 28 Nov 2026): the
    * start day as a tear-off calendar page (tappable: it opens the start date),
    * then Starts and Ends each with their date and time, how long it runs, and
@@ -169,7 +176,7 @@ const TIMEZONE_OPTIONS = [
 export function EventTimestamps({
   startDate, endDate, startTime, endTime, timezone,
   onStartDateChange, onEndDateChange, onStartTimeChange, onEndTimeChange, onTimezoneChange,
-  className, disabled = false, errors, flat = false, tba = false, onTbaChange, calendar = false, clean = false,
+  className, disabled = false, errors, flat = false, tba = false, onTbaChange, timeTba = false, onTimeTbaChange, calendar = false, clean = false,
 }: EventTimestampsProps) {
   const [isStartDateOpen, setIsStartDateOpen] = useState(false);
   const [isEndDateOpen, setIsEndDateOpen] = useState(false);
@@ -191,6 +198,8 @@ export function EventTimestamps({
 
   // Auto-update end time when same day
   useEffect(() => {
+    // The hours are hidden, and moving them could move the end to the next day.
+    if (timeTba) return;
     if (startDate && endDate && startTime && endTime && startDate.getTime() === endDate.getTime()) {
       const [sh, sm] = startTime.split(":").map(Number);
       const [eh, em] = endTime.split(":").map(Number);
@@ -208,7 +217,7 @@ export function EventTimestamps({
         }
       }
     }
-  }, [startDate, endDate, startTime, endTime, onEndDateChange, onEndTimeChange]);
+  }, [startDate, endDate, startTime, endTime, timeTba, onEndDateChange, onEndTimeChange]);
 
   const formatDateDisplay = (date: Date | null) => {
     if (!date) return t("selectDate");
@@ -308,7 +317,7 @@ export function EventTimestamps({
     const isStart = kind === "start";
     const selected = isStart ? startDate : endDate;
     const isOff = (d: Date) => (isStart ? d < today : d < (startDate || today));
-    const when = (d: Date | null, hm: string) => (d ? `${format(d, "EEE, d MMM", { locale: dateLocale })}${hm ? `, ${hm}` : ""}` : "");
+    const when = (d: Date | null, hm: string) => (d ? `${format(d, "EEE, d MMM", { locale: dateLocale })}${hm && !timeTba ? `, ${hm}` : ""}` : "");
     const note = isStart
       ? (endDate ? t("calendarEnds", { when: when(endDate, endTime) }) : "")
       : (startDate ? t("calendarStarts", { when: when(startDate, startTime) }) : "");
@@ -401,6 +410,25 @@ export function EventTimestamps({
     );
   };
 
+  /**
+   * What is still to be announced: the time, then the date. With no date there
+   * is no time to speak of, so only that switch is left. A label wraps each
+   * switch, so the whole row is the tap target; a note only shows while its
+   * switch is on, because that is when it is true.
+   */
+  const toBeAnnounced = (labelClass: string) => ([
+    !tba && onTimeTbaChange && { label: t("timeTbaLabel"), hint: t("timeTbaHint"), on: timeTba, change: onTimeTbaChange },
+    onTbaChange && { label: t("tbaLabel"), hint: t("tbaHint"), on: tba, change: onTbaChange },
+  ]).map((row) => row && (
+    <div key={row.label}>
+      <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
+        <span className={labelClass}>{row.label}</span>
+        <Switch checked={row.on} onCheckedChange={(v) => row.change(!!v)} disabled={disabled} aria-label={row.label} />
+      </label>
+      {row.on && <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{row.hint}</p>}
+    </div>
+  ));
+
   if (calendar) {
     const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 disabled:opacity-50";
     const datePill = { background: "color-mix(in srgb, var(--brand-color, #cc8450) 9%, var(--mg-paper,#fff))" };
@@ -408,7 +436,7 @@ export function EventTimestamps({
     const timePill = { background: "var(--cw2-pill, #f6f2ee)" };
     // Accent-coloured icons on the pale pills: --brand-text when the host set one (TJ-090).
     const accentIcon = { color: "var(--brand-text, color-mix(in srgb, var(--brand-color, #cc8450) 78%, #000))" };
-    const runs = durationLabel(startDate, startTime, endDate, endTime, t);
+    const runs = timeTba ? null : durationLabel(startDate, startTime, endDate, endTime, t);
     const timeList = (options: string[], pick: (v: string) => void) => (
       <div className="max-h-60 overflow-y-auto">
         {options.map((opt) => (
@@ -460,7 +488,7 @@ export function EventTimestamps({
                       disabled={(date) => date < today} />
                   </PopoverContent>
                 </Popover>
-                <Popover open={isStartTimeOpen} onOpenChange={setIsStartTimeOpen}>
+                {!timeTba && (<Popover open={isStartTimeOpen} onOpenChange={setIsStartTimeOpen}>
                   <PopoverTrigger asChild>
                     <button type="button" disabled={disabled} className={pill} style={timePill}>
                       <ClockFace time={startTime || "15:00"} />{startTime || "15:00"}
@@ -469,7 +497,7 @@ export function EventTimestamps({
                   <PopoverContent className="w-32 p-0">
                     {timeList(getAvailableTimeOptions(startDate), (v) => { onStartTimeChange(v); setIsStartTimeOpen(false); })}
                   </PopoverContent>
-                </Popover>
+                </Popover>)}
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="w-12 text-sm text-zinc-600">{t("ends")}</span>
@@ -485,7 +513,7 @@ export function EventTimestamps({
                       disabled={(date) => date < (startDate || today)} />
                   </PopoverContent>
                 </Popover>
-                <Popover open={isEndTimeOpen} onOpenChange={setIsEndTimeOpen}>
+                {!timeTba && (<Popover open={isEndTimeOpen} onOpenChange={setIsEndTimeOpen}>
                   <PopoverTrigger asChild>
                     <button type="button" disabled={disabled} className={pill} style={timePill}>
                       <ClockFace time={endTime || "16:00"} />{endTime || "16:00"}
@@ -494,7 +522,7 @@ export function EventTimestamps({
                   <PopoverContent className="w-32 p-0">
                     {timeList(getAvailableTimeOptions(endDate, true), (v) => { onEndTimeChange(v); setIsEndTimeOpen(false); })}
                   </PopoverContent>
-                </Popover>
+                </Popover>)}
                 {runs && <span className="text-[13px] text-zinc-500">{runs}</span>}
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -517,13 +545,9 @@ export function EventTimestamps({
             </div>
           </div>
         )}
-        {onTbaChange && (
-          <div className={cn(!tba && "mt-3.5 border-t-2 border-dashed border-[color:var(--mg-line,#f1e8df)] pt-3.5")}>
-            <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
-              <span className="text-sm font-semibold text-zinc-800">{t("tbaLabel")}</span>
-              <Switch checked={tba} onCheckedChange={(v) => onTbaChange(!!v)} disabled={disabled} aria-label={t("tbaLabel")} />
-            </label>
-            {tba && <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{t("tbaHint")}</p>}
+        {(onTbaChange || onTimeTbaChange) && (
+          <div className={cn("space-y-3", !tba && "mt-3.5 border-t-2 border-dashed border-[color:var(--mg-line,#f1e8df)] pt-3.5")}>
+            {toBeAnnounced("text-sm font-semibold text-zinc-800")}
           </div>
         )}
         <style>{".cw2-cal-page{transform-origin:50% 0;animation:cw2-swing 4s ease-in-out infinite}@keyframes cw2-swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-1deg)}}@media (prefers-reduced-motion:reduce){.cw2-cal-page{animation:none}}"}</style>
@@ -563,7 +587,7 @@ export function EventTimestamps({
                   )}
                 </PopoverContent>
               </Popover>
-              <Popover open={isStartTimeOpen} onOpenChange={setIsStartTimeOpen}>
+              {!timeTba && (<Popover open={isStartTimeOpen} onOpenChange={setIsStartTimeOpen}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" disabled={disabled} className={cn("group flex-1 min-w-0 sm:flex-none sm:w-[110px] h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", flatTrigger)}>
                     <Clock className={cn("h-4 w-4 mr-1.5 sm:h-[18px] sm:w-[18px] sm:mr-2", flatIcon)} />
@@ -582,7 +606,7 @@ export function EventTimestamps({
                   </div>
                   )}
                 </PopoverContent>
-              </Popover>
+              </Popover>)}
             </div>
             {(errors?.startDate || errors?.startTime) && (
               <p className="text-xs text-red-500 ml-11 sm:ml-[60px]">{errors.startDate || errors.startTime}</p>
@@ -610,7 +634,7 @@ export function EventTimestamps({
                   )}
                 </PopoverContent>
               </Popover>
-              <Popover open={isEndTimeOpen} onOpenChange={setIsEndTimeOpen}>
+              {!timeTba && (<Popover open={isEndTimeOpen} onOpenChange={setIsEndTimeOpen}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" disabled={disabled} className={cn("group flex-1 min-w-0 sm:flex-none sm:w-[110px] h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", flatTrigger)}>
                     <Clock className={cn("h-4 w-4 mr-1.5 sm:h-[18px] sm:w-[18px] sm:mr-2", flatIcon)} />
@@ -632,7 +656,7 @@ export function EventTimestamps({
                   </div>
                   )}
                 </PopoverContent>
-              </Popover>
+              </Popover>)}
             </div>
             {(errors?.endDate || errors?.endTime) && (
               <p className="text-xs text-red-500 ml-11 sm:ml-[60px]">{errors.endDate || errors.endTime}</p>
@@ -672,16 +696,9 @@ export function EventTimestamps({
       </div>
       )}
 
-      {/* "Date to be announced" (T-320). A label wrapping the switch, so the
-          whole row is the tap target; the note only shows while it is on,
-          because that is when it is true. */}
-      {onTbaChange && (
-        <div className={cn(!tba && "mt-2.5 pt-2.5")}>
-          <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
-            <span className="text-sm font-medium text-zinc-700">{t("tbaLabel")}</span>
-            <Switch checked={tba} onCheckedChange={(v) => onTbaChange(!!v)} disabled={disabled} aria-label={t("tbaLabel")} />
-          </label>
-          {tba && <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{t("tbaHint")}</p>}
+      {(onTbaChange || onTimeTbaChange) && (
+        <div className={cn("space-y-3", !tba && "mt-2.5 pt-2.5")}>
+          {toBeAnnounced("text-sm font-medium text-zinc-700")}
         </div>
       )}
     </div>

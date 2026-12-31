@@ -260,6 +260,27 @@ describe("transport", () => {
     expect(body.timezone).toBe("Europe/Lisbon");
   });
 
+  it("[ENG-011] creates a Time to be announced event with its days and the flag, and no hour from the pickers", async () => {
+    h.fake = fake({ timeTba: true, startTime: "20:00", endTime: "23:00" });
+    const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
+    await screen.findByTestId("event-form");
+    walk();
+    press("Create & Request Listing");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
+    const body = (tr.createEvent as any).mock.calls[0][0];
+    expect(body).toMatchObject({ timeToBeAnnounced: true, startDate: "2026-11-01T12:00:00.000Z", endDate: "2026-11-01T13:00:00.000Z" });
+  });
+
+  it("[ENG-011] sends no flag for an event with an hour", async () => {
+    h.fake = fake();
+    const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });
+    await screen.findByTestId("event-form");
+    walk();
+    press("Create & Request Listing");
+    await waitFor(() => expect(tr.createEvent).toHaveBeenCalledTimes(1));
+    expect((tr.createEvent as any).mock.calls[0][0]).not.toHaveProperty("timeToBeAnnounced");
+  });
+
   it("still requires both dates when Date to be announced is off", async () => {
     h.fake = fake({ dateTba: false, startDate: null, endDate: null });
     const { tr } = renderWizard({ initialDrafts: [], canCreateForCommunity: false });

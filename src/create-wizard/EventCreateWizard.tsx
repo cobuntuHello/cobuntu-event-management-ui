@@ -28,7 +28,8 @@ import { forgetStripeStatus } from "../components/stripe-status";
 import { draftTiersToCreatePayload, donationDraftToPayload } from "../components/PriceEditModal/helpers";
 import { LISTING_NAME_MAX, listingNameTooLong } from "../lib/listingNameLimit";
 import type { CategoryOption } from "../components/CategoryPickerRow";
-import { WizardCopyProvider, useWizardT } from "./i18n";
+import { WizardCopyProvider, useEventT, useWizardT } from "./i18n";
+import { daysWithoutAnHour } from "../shared/eventDay";
 import { WizardNavProvider, DefaultLink, browserNavigate } from "./navigation";
 import { useAutosaveDraft } from "./useAutosaveDraft";
 import { eventDraftToForm, draftOwnership } from "./draftResume";
@@ -877,8 +878,10 @@ function WizardInner({
      * null (create stores an absent date as null). The timezone still goes:
      * the server requires one on every non-draft event, dated or not.
      */
-    let schedule: { startDate?: string; endDate?: string } = {};
-    if (!d.dateTba) {
+    let schedule: { startDate?: string; endDate?: string; timeToBeAnnounced?: true } = {};
+    if (!d.dateTba && d.timeTba) {
+      schedule = daysWithoutAnHour(d.startDate!, d.endDate!, d.timezone);
+    } else if (!d.dateTba) {
       const sd = new Date(d.startDate!);
       const [sh, sm] = d.startTime.split(":").map(Number);
       sd.setHours(sh, sm, 0, 0);
@@ -1852,6 +1855,7 @@ function v2NextOf(steps: readonly string[], step: string): string | null {
  * (its picture, or its made cover), beside what the host just filled in.
  */
 function EventPreview({ d, cover }: { d: EventFormData | null; cover: CoverEvent }) {
+  const noTime = useEventT("eventsUi.manageUi.eventCard")("noTime");
   if (!d) return null;
   const when = !d.dateTba && d.startDate ? new Date(d.startDate) : null;
   const where = d.physicalLocation?.trim();
@@ -1865,7 +1869,7 @@ function EventPreview({ d, cover }: { d: EventFormData | null; cover: CoverEvent
         {when && (
           <span className="text-sm font-semibold text-zinc-900">
             {when.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-            <span className="block text-xs font-normal text-zinc-500">{d.startTime}–{d.endTime}</span>
+            <span className="block text-xs font-normal text-zinc-500">{d.timeTba ? noTime : <>{d.startTime}–{d.endTime}</>}</span>
           </span>
         )}
         {where && <span className="text-sm text-zinc-700">{where}</span>}

@@ -402,6 +402,7 @@ export const OVERVIEW_MESSAGES_EN = {
         locationNeverSet: "Location was never set",
         locationTba: "Location to be announced",
         noDate: "Date to be announced", // T-320: the one label for an undated event
+        noTime: "Time to be announced", // the one label for an event with a day and no hour
         live: "Live",
         ended: "Ended",
         tags: "Tags",

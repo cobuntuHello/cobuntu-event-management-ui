@@ -261,6 +261,11 @@ export interface EventFormData {
    * display only until a date is saved.
    */
   dateTba?: boolean;
+  /**
+   * "Time to be announced": the event has its days and no hours yet. The times
+   * below keep their values only so switching back does not lose them.
+   */
+  timeTba?: boolean;
   startTime: string;
   endTime: string;
   timezone: string;
@@ -654,6 +659,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
   // in to "Date to be announced". A fresh form starts with NO date (see
   // pickStartDate below for why it is never pre-filled).
   const [dateTba, setDateTba] = useState<boolean>(initialData?.dateTba === true);
+  const [timeTba, setTimeTba] = useState<boolean>(initialData?.timeTba === true);
   const [startTime, setStartTime] = useState(initialData?.startTime || "15:00");
   const [endTime, setEndTime] = useState(initialData?.endTime || "16:00");
   const [timezone, setTimezone] = useState(initialData?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -794,6 +800,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
         name,
         startDate: at(startDate, startTime),
         endDate: at(endDate, endTime),
+        timeToBeAnnounced: timeTba,
         timezone,
         locationVisibility,
         locations: locationsPayload.map((l) => ({ kind: l.kind, isPrimary: l.isPrimary ?? null })),
@@ -801,7 +808,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
       style: coverStyle,
       onStyleChange: chooseCoverStyle,
     };
-  }, [listingId, name, startDate, endDate, startTime, endTime, dateTba, timezone, locationVisibility, locationsPayload, coverStyle, chooseCoverStyle]);
+  }, [listingId, name, startDate, endDate, startTime, endTime, dateTba, timeTba, timezone, locationVisibility, locationsPayload, coverStyle, chooseCoverStyle]);
   /**
    * The default "Standard" ticket tier.
    *
@@ -1257,7 +1264,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
   onChangeRef.current = onChange;
   useLayoutEffect(() => {
     onChangeRef.current?.({
-      name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
+      name, description, bannerUrl, media, startDate, endDate, dateTba, timeTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl,
       ...(coverStyleSent.current ? { coverStyle } : {}),
       // Phase 2: the full set. The flat fields above stay as the primary mirror.
@@ -1298,7 +1305,7 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
       memberPricingError,
       itemMemberPricing: itemPrices,
     });
-  }, [name, description, bannerUrl, media, startDate, endDate, dateTba, startTime, endTime, timezone,
+  }, [name, description, bannerUrl, media, startDate, endDate, dateTba, timeTba, startTime, endTime, timezone,
       physicalLocation, physicalLatitude, physicalLongitude, onlineUrl, locationsPayload,
       viewAccess, buyAccess, requiresApproval, listed, refundPolicy, attendeeVisibility, locationVisibility, submittableTiers, tags,
       categoryId, subCategoryId, donation, valueLines, memberPricingError, itemPrices, eventCapacity, sharedForm, signup, coverStyle]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1642,6 +1649,8 @@ function EventFormInner({ communityTag, initialData, listingId, onChange, showEr
               errors={formErrors}
               tba={dateTba}
               onTbaChange={setDateTba}
+              timeTba={timeTba}
+              onTimeTbaChange={setTimeTba}
             />
           </div>
 

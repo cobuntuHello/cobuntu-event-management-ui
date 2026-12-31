@@ -48,9 +48,10 @@ function validDate(v: unknown): Date | null {
  * "Sun 13 Dec · 09:00–11:00" on one day; "Sun 13 Dec, 09:00 – Mon 14 Dec, 11:00"
  * across days. In the host's language and its own clock (English says 9:00 AM),
  * and in the event's own time zone when the payload names one (a Lisbon event
- * read from New York is still at 09:00).
+ * read from New York is still at 09:00). With no hour yet (`noHour`), the days
+ * alone: "Sun 13 Dec", "Sun 13 Dec – Mon 14 Dec".
  */
-export function formatEventWhen(start: unknown, end?: unknown, timeZone?: string | null): string | null {
+export function formatEventWhen(start: unknown, end?: unknown, timeZone?: string | null, noHour = false): string | null {
   const s = validDate(start);
   if (!s) return null;
   const e = validDate(end);
@@ -63,6 +64,7 @@ export function formatEventWhen(start: unknown, end?: unknown, timeZone?: string
   const time = (d: Date) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: tz }).format(d);
   const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: tz }).format(d);
 
+  if (noHour) return !e || dayKey(s) === dayKey(e) ? day(s) : `${day(s)} – ${day(e)}`;
   if (!e) return `${day(s)} · ${time(s)}`;
   if (dayKey(s) === dayKey(e)) return `${day(s)} · ${time(s)}–${time(e)}`;
   return `${day(s)}, ${time(s)} – ${day(e)}, ${time(e)}`;
@@ -72,9 +74,9 @@ export function formatEventWhen(start: unknown, end?: unknown, timeZone?: string
  * The same moment as formatEventWhen, in the date tile's pieces: "NOV" and
  * "29" on the tile, "Sunday, November 29" and "5:00–6:00 PM" beside it. Across
  * days the second line carries the end: "9:00 AM – Mon 14 Dec, 11:00 AM".
- * Same language, clock and time zone rules as formatEventWhen.
+ * Same language, clock, time zone and `noHour` rules as formatEventWhen.
  */
-export function eventWhenParts(start: unknown, end?: unknown, timeZone?: string | null): HeaderWhen | null {
+export function eventWhenParts(start: unknown, end?: unknown, timeZone?: string | null, noHour = false): HeaderWhen | null {
   const s = validDate(start);
   if (!s) return null;
   const e = validDate(end);
@@ -85,7 +87,7 @@ export function eventWhenParts(start: unknown, end?: unknown, timeZone?: string 
   const shortDay = (d: Date) => fmt({ weekday: "short", day: "numeric", month: "short" })(d).replace(/,/g, "");
   const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: tz }).format(d);
   const month = fmt({ month: "short" })(s).replace(/\.$/, "").toLocaleUpperCase(locale);
-  const secondary = !e ? time(s) : dayKey(s) === dayKey(e) ? `${time(s)}–${time(e)}` : `${time(s)} – ${shortDay(e)}, ${time(e)}`;
+  const secondary = noHour ? (e && dayKey(s) !== dayKey(e) ? `– ${shortDay(e)}` : null) : !e ? time(s) : dayKey(s) === dayKey(e) ? `${time(s)}–${time(e)}` : `${time(s)} – ${shortDay(e)}, ${time(e)}`;
   return {
     month,
     day: fmt({ day: "numeric" })(s),
@@ -119,9 +121,10 @@ export function eventPlaces(event: any): HeaderPlace[] {
 
 export function eventHeaderMeta(event: any, now: Date = new Date()): HeaderMeta {
   const tz = event?.timezone ?? event?.timeZone ?? null;
+  const noHour = event?.timeToBeAnnounced === true;
   return {
-    when: formatEventWhen(event?.startDate, event?.endDate, tz),
-    date: eventWhenParts(event?.startDate, event?.endDate, tz),
+    when: formatEventWhen(event?.startDate, event?.endDate, tz, noHour),
+    date: eventWhenParts(event?.startDate, event?.endDate, tz, noHour),
     places: eventPlaces(event),
     endedOn: formatEndedOn(event?.endDate, tz, now),
   };

@@ -9,7 +9,7 @@ import type { HttpMethod } from "../client/eventManageClient";
  */
 
 export type TabPlatform = "luma" | "shotgun";
-export type CopyState = "linked" | "kept_off" | "on_publish" | "off" | "started" | "elsewhere";
+export type CopyState = "linked" | "kept_off" | "on_publish" | "off" | "no_hour" | "started" | "elsewhere";
 
 export interface AccountView {
   accountName: string | null;
