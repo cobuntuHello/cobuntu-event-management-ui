@@ -58,7 +58,10 @@ export function CheckInCard({
   const start = event?.startDate ? new Date(event.startDate) : null;
 
   let sub = "";
-  if (phase === "before" && start) sub = t("cardBefore", { date: dateOf(start), time: timeOf(start, tz), tickets: total });
+  const noHour = event?.timeToBeAnnounced === true;
+  if (phase === "before" && start && noHour) sub = t("cardBeforeNoTime", { date: dateOf(start), tickets: total });
+  else if (phase === "day" && start && noHour) sub = t("cardTodayNoTime", { date: dateOf(start) });
+  else if (phase === "before" && start) sub = t("cardBefore", { date: dateOf(start), time: timeOf(start, tz), tickets: total });
   else if (phase === "day" && start) sub = t("cardTonight", { date: dateOf(start), time: timeOf(start, tz) });
   else if (phase === "after") {
     const times = tickets.map((a) => a.checkIn?.at).filter(Boolean).map((s) => new Date(s as string).getTime()).sort((a, b) => a - b);

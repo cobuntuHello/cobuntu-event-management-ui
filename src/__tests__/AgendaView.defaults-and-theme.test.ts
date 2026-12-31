@@ -32,8 +32,9 @@ describe("a new agenda item starts somewhere sensible", () => {
          */
         // The event's END rides along too (PBN Bug 2b): defaults are capped
         // at it. Behaviour pinned in pbn-event-bugs.test.ts.
-        expect(view).toContain("defaultTimesFor(items, event?.startDate, event?.endDate)");
-        expect(view).toContain("defaultTimesFor([], event?.startDate, event?.endDate)");
+        // Through hoursFrom/hoursTo, which are empty while the event has no hour ([ENG-011]).
+        expect(view).toContain("defaultTimesFor(items, hoursFrom, hoursTo)");
+        expect(view).toContain("defaultTimesFor([], hoursFrom, hoursTo)");
     });
 
     it("continues from the last item when there is one", () => {

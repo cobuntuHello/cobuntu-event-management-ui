@@ -10,6 +10,8 @@ export const DOOR_MESSAGES_EN = {
         cardTitle: "Check-in",
         cardBefore: "{date}, doors {time} · {tickets, plural, one {# ticket} other {# tickets}}",
         cardTonight: "Tonight · {date}, doors {time}",
+        cardBeforeNoTime: "{date} · {tickets, plural, one {# ticket} other {# tickets}}",
+        cardTodayNoTime: "Today · {date}",
         cardEnded: "Ended {date} · checked in {from} to {to}",
         cardEndedNone: "Ended {date} · nobody checked in",
         ofTickets: "of {count}",

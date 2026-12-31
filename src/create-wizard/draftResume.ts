@@ -1,6 +1,7 @@
 import type { EventFormData } from "../components/EventForm";
 import type { EventDraftRow } from "./types";
 import { readDraftForm } from "./draftForm";
+import { eventDay, type EventTimes } from "../shared/eventDay";
 
 /**
  * Turning a stored draft back into the form that wrote it. Lifted from the
@@ -47,10 +48,12 @@ export function eventDraftToForm(row: EventDraftRow): Partial<EventFormData> {
     categoryId: (row.categoryId as string) ?? null,
     subCategoryId: (row.subCategoryId as string) ?? null,
     bannerUrl: typeof row.bannerUrl === "string" ? row.bannerUrl : "",
-    startDate: start.date,
-    endDate: end.date,
-    ...(start.time ? { startTime: start.time } : {}),
-    ...(end.time ? { endTime: end.time } : {}),
+    startDate: eventDay(row.startDate as string | null, row as EventTimes),
+    endDate: eventDay(row.endDate as string | null, row as EventTimes),
+    // With no hour the stored times are the edges of the day, not hours anyone picked.
+    ...(row.timeToBeAnnounced === true
+      ? { timeTba: true }
+      : { ...(start.time ? { startTime: start.time } : {}), ...(end.time ? { endTime: end.time } : {}) }),
     ...(typeof row.timezone === "string" && row.timezone ? { timezone: row.timezone } : {}),
     physicalLocation: typeof row.physicalLocation === "string" ? row.physicalLocation : "",
     onlineUrl: typeof row.onlineUrl === "string" ? row.onlineUrl : "",

@@ -65,6 +65,8 @@ export const INTEGRATIONS_MESSAGES_EN = {
         sentOnPublish: "Your calendar sends new events to Luma automatically",
         onlyOnCobuntu: "Only on Cobuntu",
         alreadyStarted: "This event has already started",
+        statusNoTime: "Waiting for its time",
+        noTimeForLuma: "Luma needs a start time. Add one first.",
         cameFromElsewhere: "This event came from another platform",
         keepOff: "Keep it off",
         createOnLuma: "Create it on Luma",

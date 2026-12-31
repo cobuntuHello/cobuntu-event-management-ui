@@ -7,6 +7,7 @@ import { getEventManagementConfig, useEventManageClient } from "../../config";
 import { EmptyState, CalendarIcon, ManageSectionHeader, Select } from "@cobuntu/management-ui-shared";
 import { useCan } from "../../lib/manageAccess";
 import { apiBase, eventDateLocale } from "../helpers";
+import { eventDay } from "../../shared/eventDay";
 import { useEventT } from "../../create-wizard/i18n";
 
 
@@ -23,7 +24,7 @@ interface AgendaItem {
 const TIME_STEP_MINUTES = 5;
 /** Last slot the picker offers, 23:55. */
 const LAST_SLOT_MINUTES = 23 * 60 + 55;
-/** Only reachable for an event with no start date at all. */
+/** For an event with no start date, or with a day and no hour yet. */
 const FALLBACK_START = "09:00";
 
 const TIME_OPTIONS: string[] = [];
@@ -178,7 +179,9 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
    * first render, so this is the event-start case; resetForm recomputes with
    * the loaded schedule every time the form is opened.
    */
-  const initialTimes = defaultTimesFor([], event?.startDate, event?.endDate);
+  // With no hour yet, any time of the day will do: the event's own say nothing.
+  const [hoursFrom, hoursTo] = event?.timeToBeAnnounced ? [null, null] : [event?.startDate, event?.endDate];
+  const initialTimes = defaultTimesFor([], hoursFrom, hoursTo);
   const [startTime, setStartTime] = useState(initialTimes.start);
   const [endTime, setEndTime] = useState(initialTimes.end);
 
@@ -205,7 +208,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
      * the time someone adds a third item the schedule has moved, and the
      * useful default moved with it.
      */
-    const next = defaultTimesFor(items, event?.startDate, event?.endDate);
+    const next = defaultTimesFor(items, hoursFrom, hoursTo);
     setEditingId(null); setTitle(""); setDescription("");
     setStartTime(next.start); setEndTime(next.end);
   }
@@ -220,7 +223,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
   /** The reason an item can't be saved, worded for the host, or null. */
   function timesProblem(): string | null {
     if (toMinutes(endTime) <= toMinutes(startTime)) return tr("endAfterStart");
-    const w = eventWindow(event?.startDate, event?.endDate);
+    const w = eventWindow(hoursFrom, hoursTo);
     if (w && (toMinutes(startTime) < w.start || toMinutes(endTime) > w.end)) {
       return tr("outsideEvent", { start: toHhmm(w.start), end: toHhmm(w.end) });
     }
@@ -232,7 +235,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
     const body = await res.json().catch(() => null);
     const msg: string = typeof body?.error === "string" ? body.error : "";
     if (/within the event duration/i.test(msg)) {
-      const w = eventWindow(event?.startDate, event?.endDate);
+      const w = eventWindow(hoursFrom, hoursTo);
       return w ? tr("outsideEvent", { start: toHhmm(w.start), end: toHhmm(w.end) }) : tr("outsideEventDays");
     }
     if (/end time must be after start time/i.test(msg)) return tr("endAfterStart");
@@ -250,7 +253,7 @@ export function AgendaView({ event, communityTag, eventId, showToast }: Props) {
     const problem = timesProblem();
     if (problem) { showToast(problem); return; }
     setSaving(true);
-    const eventDate = new Date(event.startDate);
+    const eventDate = eventDay(event.startDate, event)!;
     const [sh, sm] = startTime.split(":").map(Number);
     const [eh, em] = endTime.split(":").map(Number);
     const startISO = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate(), sh, sm).toISOString();

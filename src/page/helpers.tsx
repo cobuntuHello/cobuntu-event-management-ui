@@ -3,6 +3,7 @@ import { useScrollLock } from "@cobuntu/management-ui-shared";
 import { getEventManagementConfig, getEventManageClient } from "../config";
 import { getEventT } from "../create-wizard/i18n";
 import { portalTo } from "../ui/portal-to";
+import { hasStarted } from "../shared/eventDay";
 
 /**
  * Where the API lives, asked of the HOST at call time.
@@ -77,9 +78,10 @@ export function eventDateLocale(): string {
   return "en-US";
 }
 
-export function formatEventDate(dateStr: string | null) {
+/** `timeZone`: read the day there instead of on the host's clock (dayZone, for an event with no hour). */
+export function formatEventDate(dateStr: string | null, timeZone?: string) {
   if (!dateStr) return "";
-  return new Date(dateStr).toLocaleDateString(eventDateLocale(), { weekday: "long", day: "numeric", month: "long" });
+  return new Date(dateStr).toLocaleDateString(eventDateLocale(), { weekday: "long", day: "numeric", month: "long", timeZone });
 }
 
 /**
@@ -158,7 +160,7 @@ export function getEventStatus(event: any, communityTag?: string) {
   const endDate = event?.endDate ? new Date(event.endDate) : null;
   const isPast = endDate ? endDate < now : false;
   const isPublishedInAnyListing = (event?.communities || []).some((c: any) => c.status === "ACTIVE" && !c.isHidden);
-  const isLive = isPublishedInAnyListing && startDate && endDate ? startDate <= now && endDate >= now : false;
+  const isLive = isPublishedInAnyListing && startDate && endDate ? hasStarted(event, now) && endDate >= now : false;
   const isPaid = event?.price > 0;
   // 2026-06-18: fixed the headline count to count only currently-
   // attending people (APPROVED). The BE host-view _count.attendees

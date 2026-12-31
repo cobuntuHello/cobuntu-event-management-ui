@@ -196,6 +196,9 @@ function LumaSection({ view, actions }: { view: TabView; actions: OverviewAction
     status = <Status color={GREY}>{t("statusKeptOff")}</Status>;
     line = t("onlyOnCobuntu");
     if (manage) buttons = <>{linkButton}{create}</>;
+  } else if (state === "no_hour") {
+    status = <Status color={AMBER}>{t("statusNoTime")}</Status>;
+    line = t("noTimeForLuma");
   } else if (state === "started") {
     status = <Status color={GREY}>{t("statusNotOnEvent")}</Status>;
     line = t("alreadyStarted");

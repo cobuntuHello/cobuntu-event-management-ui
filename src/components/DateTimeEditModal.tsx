@@ -5,6 +5,7 @@ import { ModalShell } from "../ui/modal-shell";
 import { EventTimestamps } from "../ui/event-timestamps";
 import { useEventT } from "../create-wizard/i18n";
 import { useUpdateEvent } from "../config";
+import { dateInTimezone, daysWithoutAnHour } from "../shared/eventDay";
 import { UndatedTermsWindow } from "../signup/UndatedTermsWindow";
 import { NotifyAttendeesStep, useSaveWithNotify } from "./NotifyAttendeesStep";
 import { CalendarClock } from "lucide-react";
@@ -42,33 +43,6 @@ function formatTimeInTimezone(
     hourCycle: "h23",
     timeZone: timezone,
   }).format(date);
-}
-
-/**
- * The calendar date `timeZone` is on at this instant, returned as a Date at
- * LOCAL midnight so the date picker renders the event-zone day.
- *
- * Without this the picker showed the BROWSER's day: an event at 23:00Z is
- * July 2nd in Lisbon but July 1st in New York, so a NY organiser opening it saw
- * the 1st and saving moved the event back a day.
- */
-function dateInTimezone(
-  utcDate: Date | string | null | undefined,
-  timezone: string
-): Date | null {
-  if (!utcDate) return null;
-  const date = typeof utcDate === "string" ? new Date(utcDate) : utcDate;
-  if (Number.isNaN(date.getTime())) return null;
-  const [y, m, d] = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: timezone,
-  })
-    .format(date)
-    .match(/\d+/g)!
-    .map(Number);
-  return new Date(y!, m! - 1, d!);
 }
 
 /**
@@ -134,12 +108,16 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
   // — see the helper block above.
   const [startDate, setStartDate] = useState<Date | null>(dateInTimezone(event.startDate, tz));
   const [endDate, setEndDate] = useState<Date | null>(dateInTimezone(event.endDate, tz));
-  const [startTime, setStartTime] = useState(formatTimeInTimezone(event.startDate, tz));
-  const [endTime, setEndTime] = useState(formatTimeInTimezone(event.endDate, tz));
+  // With no hour the stored start and end are the edges of the day, not a time to offer.
+  const hadNoHour = event.timeToBeAnnounced === true;
+  const [startTime, setStartTime] = useState(hadNoHour ? "15:00" : formatTimeInTimezone(event.startDate, tz));
+  const [endTime, setEndTime] = useState(hadNoHour ? "16:00" : formatTimeInTimezone(event.endDate, tz));
   const [timezone, setTimezone] = useState(tz);
   const [saving, setSaving] = useState(false);
   // "Date to be announced" (T-320): on when the event has no start date yet.
   const [tba, setTba] = useState<boolean>(!event.startDate);
+  // "Time to be announced": the day stays, its hours are still open.
+  const [timeTba, setTimeTba] = useState<boolean>(hadNoHour);
   /*
    * Taking the date off an event that takes payments: the server asks for the
    * terms first (UNDATED_TERMS_REQUIRED). Holds that save, to send it again
@@ -182,10 +160,14 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
        */
       const schedule = tba
         ? { startDate: null, endDate: null }
-        : {
-            startDate: dateTimeToUTC(startDate!, startTime, timezone),
-            endDate: dateTimeToUTC(endDate!, endTime, timezone),
-          };
+        : timeTba
+          ? daysWithoutAnHour(startDate!, endDate!, timezone)
+          : {
+              startDate: dateTimeToUTC(startDate!, startTime, timezone),
+              endDate: dateTimeToUTC(endDate!, endTime, timezone),
+              // Said out loud: without it, hours that match the whole day would read as "no change".
+              ...(hadNoHour ? { timeToBeAnnounced: false } : {}),
+            };
       // Asks "tell your attendees?" first when people are registered: a new
       // date or time is exactly what they need to hear about.
       body = { ...schedule, timezone };
@@ -239,6 +221,8 @@ export function DateTimeEditModal({ event, communityTag, onClose, onSaved, showT
         onTimezoneChange={setTimezone}
         tba={tba}
         onTbaChange={setTba}
+        timeTba={timeTba}
+        onTimeTbaChange={setTimeTba}
       />
       <div className="flex justify-end gap-2 mt-5">
         <button onClick={onClose} className={MODAL_BUTTON_SECONDARY} style={MODAL_BUTTON_SECONDARY_STYLE}>{tc("cancel")}</button>

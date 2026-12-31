@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import { CalendarClock } from "lucide-react";
 import { eventDateLocale, formatEventDate, formatEventTime, getTimezoneAbbr, PencilIcon, missingRequirementLabel } from "../helpers";
 import { useEventT } from "../../create-wizard/i18n";
+import { dayZone, eventDay } from "../../shared/eventDay";
 import { ListingCover, coverFromEvent } from "@cobuntu/management-ui-shared";
 
 interface Props {
@@ -77,7 +78,8 @@ export function EventCard({
     && !!event.locations?.some((l: { kind?: string; url?: string | null }) => l.kind === "ONLINE" && !(l.url || "").trim());
   const [imgSize, setImgSize] = useState(280);
   const rightRef = useRef<HTMLDivElement>(null);
-  const startDate = event?.startDate ? new Date(event.startDate) : null;
+  // The day on the badge: the event's own while it has no hour.
+  const startDate = eventDay(event?.startDate, event);
   const endDate = event?.endDate ? new Date(event.endDate) : null;
 
   useEffect(() => {
@@ -201,14 +203,14 @@ export function EventCard({
               }>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-zinc-900">{startDate ? formatEventDate(event.startDate) : t("noDate")}</p>
+                  <p className="text-sm font-medium text-zinc-900">{startDate ? formatEventDate(event.startDate, dayZone(event)) : t("noDate")}</p>
                   {isLive && <span className="text-[12.5px] font-medium px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600">{t("live")}</span>}
                   {isPast && <span className="text-[12.5px] font-medium text-zinc-500">{t("ended")}</span>}
                 </div>
                 {startDate && endDate && (
                   <p className="text-sm text-zinc-500">
-                    {formatEventTime(event.startDate)} - {formatEventTime(event.endDate)}
-                    {event.timezone && ` · ${getTimezoneAbbr(event.timezone)}`}
+                    {event.timeToBeAnnounced ? t("noTime") : <>{formatEventTime(event.startDate)} - {formatEventTime(event.endDate)}</>}
+                    {!event.timeToBeAnnounced && event.timezone && ` · ${getTimezoneAbbr(event.timezone)}`}
                   </p>
                 )}
               </div>

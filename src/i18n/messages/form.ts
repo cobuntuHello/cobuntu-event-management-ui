@@ -274,6 +274,9 @@ export const FORM_MESSAGES_EN = {
         // A dateless event takes sign-ups when every ticket is free; the server decides (signup.needsDate).
         tbaLabel: "Date to be announced",
         tbaHint: "The event shows \"Date to be announced\". If no ticket has a price, people can sign up now. With a paid ticket, sign-up opens once the event has a date, or when you agree in Manage, Pricing to take payments without one.",
+        // The event has its day and not its hour (events.timeToBeAnnounced).
+        timeTbaLabel: "Time to be announced",
+        timeTbaHint: "People see the day and \"Time to be announced\" until you add it. If it's still missing, we email you 3 days and 1 day before the event.",
         selectDate: "Select date",
         select: "Select",
         start: "Start",
