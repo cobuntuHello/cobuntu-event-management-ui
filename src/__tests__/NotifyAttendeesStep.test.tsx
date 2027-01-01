@@ -165,7 +165,7 @@ describe("setting the first date, or taking the date back", () => {
     const fetchMock = mockFetch([previewOk(preview), { method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
     const p = props({ event: dated });
     renderWithConfig(<DateTimeEditModal {...p} />);
-    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("radio", { name: "Add date later" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await user.click(await screen.findByRole("button", { name: button }));
     await waitFor(() => expect(p.onSaved).toHaveBeenCalled());

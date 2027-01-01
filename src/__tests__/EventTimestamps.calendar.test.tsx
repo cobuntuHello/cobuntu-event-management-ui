@@ -48,10 +48,10 @@ describe("EventTimestamps calendar layout", () => {
     expect(screen.getByRole("grid")).toBeTruthy();
   });
 
-  it("Date to be announced hides the pickers and keeps the switch", () => {
+  it("Date to be announced hides the pickers and keeps the choice", () => {
     renderWithConfig(<EventTimestamps {...base({ tba: true, onTbaChange: vi.fn() })} />);
     expect(screen.queryByText("Starts")).toBeNull();
-    expect(screen.getByText("Date to be announced")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Add date later" })).toBeChecked();
   });
 
   it("the default layout is unchanged (manage drawer, admin)", () => {
