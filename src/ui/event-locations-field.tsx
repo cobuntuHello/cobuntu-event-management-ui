@@ -72,9 +72,11 @@ export function locationHasContent(row: EventLocationValue): boolean {
 /**
  * Rows as an event or a saved draft holds them. An online place without a url
  * was saved that way on purpose: it opens with "I'll add the link later" on.
+ * One the server withheld (`hidden`) has a link this person may not see, so it
+ * is never read as missing: saving it that way would erase the link.
  */
 export function locationsFromSaved(saved: ReadonlyArray<{
-  kind: "PHYSICAL" | "ONLINE"; address?: string | null; latitude?: number | null; longitude?: number | null; url?: string | null; isPrimary?: boolean | null;
+  kind: "PHYSICAL" | "ONLINE"; address?: string | null; latitude?: number | null; longitude?: number | null; url?: string | null; isPrimary?: boolean | null; hidden?: boolean;
 }>): EventLocationValue[] {
   return saved.map((l, i) => ({
     key: `seed-${i}`,
@@ -84,7 +86,7 @@ export function locationsFromSaved(saved: ReadonlyArray<{
     longitude: l.longitude ?? null,
     url: l.url || "",
     isPrimary: !!l.isPrimary,
-    ...(l.kind === "ONLINE" ? { linkLater: !(l.url || "").trim() } : {}),
+    ...(l.kind === "ONLINE" ? { linkLater: !l.hidden && !(l.url || "").trim() } : {}),
   }));
 }
 
