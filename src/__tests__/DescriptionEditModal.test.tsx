@@ -1,11 +1,12 @@
 /**
  * The event description quick-edit (/manage General tab) runs on the shared
  * DescriptionDialog: the editor fills the dialog, Save sits in the same row as
- * Add image and the counter, and the X every window has. Save still PUTs the
+ * the counter, and the X every window has. Save still PUTs the
  * event.
  */
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeAll } from "vitest";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { descriptionText, loadDescriptionEditor, rewriteDescription } from "@cobuntu/management-ui-shared/testing/descriptionEditor.ts";
 import { EventManagementConfigProvider } from "../config";
 import { DescriptionEditModal } from "../components/DescriptionEditModal";
 import { mockFetch } from "./test-utils";
@@ -35,20 +36,20 @@ function renderModal() {
   return { onClose, onSaved, showToast };
 }
 
-const textarea = () => screen.getByRole("dialog").querySelector("textarea") as HTMLTextAreaElement;
+beforeAll(() => loadDescriptionEditor());
 
 describe("DescriptionEditModal", () => {
   it("opens the shared dialog with the saved text and the X every window has", () => {
     renderModal();
     expect(screen.getByRole("dialog", { name: "Edit description" })).toBeTruthy();
-    expect(textarea().value).toBe("Old text");
+    expect(descriptionText(screen.getByRole("dialog"))).toBe("Old text");
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
   });
 
   it("Save PUTs the trimmed description, then reports it saved", async () => {
     const fetchMock = mockFetch([{ method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
     const { onSaved, showToast } = renderModal();
-    fireEvent.change(textarea(), { target: { value: "  New text  " } });
+    act(() => { rewriteDescription("  New text  "); });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     const [url, init] = fetchMock.mock.calls[0];
