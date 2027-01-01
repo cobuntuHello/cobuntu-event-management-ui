@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 const OWN_PREFIXES = ["emui", "cw2", "cbt", "eh-", "csb"];
 /** Marker classes with no style of their own, or styled by their component's own <style>. */
-const OWN_NAMES = new Set(["themed-event-form", "plm-panel"]);
+const OWN_NAMES = new Set(["themed-event-form", "plm-panel", "cobuntu-tools", "cobuntu-photo-spin"]);
 
 const css = readFileSync(join(__dirname, "../../dist/event-wizard.css"), "utf8");
 const escape = (c: string) => c.replace(/([[\]()/:.%#,>+~=&!*@'"])/g, "\\$1");
