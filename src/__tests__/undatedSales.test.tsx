@@ -107,7 +107,7 @@ describe("taking the date off an event that sells tickets", () => {
     const m = server(null);
     const p = props();
     renderWithConfig(<DateTimeEditModal {...p} />);
-    fireEvent.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Add date later" }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     fireEvent.click(await screen.findByTestId("undated-agree"));
     await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
@@ -122,7 +122,7 @@ describe("taking the date off an event that sells tickets", () => {
     const m = server({ changedFields: [{ key: "dates", label: "Date" }], recipients: { total: 3, withAccount: 3, emailOnly: 0 }, email: null });
     const p = props();
     renderWithConfig(<DateTimeEditModal {...p} />);
-    fireEvent.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Add date later" }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     fireEvent.click(await screen.findByRole("button", { name: /save and email/i }));
     fireEvent.click(await screen.findByTestId("undated-agree"));
@@ -134,7 +134,7 @@ describe("taking the date off an event that sells tickets", () => {
     server(null);
     const p = props();
     renderWithConfig(<DateTimeEditModal {...p} />);
-    fireEvent.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Add date later" }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await screen.findByTestId("undated-agree");
     expect(p.onSaved).not.toHaveBeenCalled();

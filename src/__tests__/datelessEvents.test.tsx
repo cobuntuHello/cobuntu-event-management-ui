@@ -31,7 +31,7 @@ function Timestamps({ initialTba = false, onTba = vi.fn() }: { initialTba?: bool
 }
 
 describe("EventTimestamps, Date to be announced", () => {
-  it("offers the switch only when the caller opts in", () => {
+  it("offers the choice only when the caller opts in", () => {
     render(
       <EventTimestamps
         startDate={null} endDate={null} startTime="19:00" endTime="22:00" timezone="UTC"
@@ -39,7 +39,7 @@ describe("EventTimestamps, Date to be announced", () => {
         onStartTimeChange={() => {}} onEndTimeChange={() => {}} onTimezoneChange={() => {}}
       />,
     );
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("hides the pickers and says why while it is on, and gives them back when off", async () => {
@@ -50,12 +50,12 @@ describe("EventTimestamps, Date to be announced", () => {
     expect(screen.getByText("Start")).toBeInTheDocument();
     expect(screen.queryByText(/people can sign up now/)).toBeNull();
 
-    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("radio", { name: "Add date later" }));
     expect(onTba).toHaveBeenLastCalledWith(true);
     expect(screen.queryByText("Start")).toBeNull();
     expect(screen.getByText(/If no ticket has a price, people can sign up now/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("radio", { name: "Date and time" }));
     expect(onTba).toHaveBeenLastCalledWith(false);
     expect(screen.getByText("Start")).toBeInTheDocument();
   });
@@ -72,7 +72,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
     const p = props({ id: "evt-1", startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z", timezone: "UTC" });
     renderWithConfig(<DateTimeEditModal {...p} />);
 
-    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("radio", { name: "Add date later" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
@@ -82,7 +82,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
 
   it("opens ON for an event that has no date, with Save available", () => {
     renderWithConfig(<DateTimeEditModal {...props({ id: "evt-2", startDate: null, endDate: null, timezone: "UTC" })} />);
-    expect(screen.getByRole("switch", { name: "Date to be announced" })).toHaveAttribute("data-state", "checked");
+    expect(screen.getByRole("radio", { name: "Add date later" })).toBeChecked();
     expect(screen.getByRole("button", { name: /^save$/i })).not.toBeDisabled();
   });
 
@@ -96,7 +96,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
     ]);
     const user = userEvent.setup();
     renderWithConfig(<DateTimeEditModal {...props({ id: "evt-1", ...dates, timezone: "UTC" })} />);
-    if (takeBack) await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    if (takeBack) await user.click(screen.getByRole("radio", { name: "Add date later" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     expect(await screen.findByRole("button", { name: "Save and email 2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save only" })).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("DateTimeEditModal, Date to be announced", () => {
     const p = props({ id: "evt-1", startDate: "2027-06-01T15:00:00Z", endDate: "2027-06-01T17:00:00Z", timezone: "UTC" });
     renderWithConfig(<DateTimeEditModal {...p} />);
 
-    await user.click(screen.getByRole("switch", { name: "Date to be announced" }));
+    await user.click(screen.getByRole("radio", { name: "Add date later" }));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(p.showToast).toHaveBeenCalledWith(expect.stringMatching(/already have a place/)));

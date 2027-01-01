@@ -117,6 +117,12 @@ describe("[ENG-010] I'll add the link later", () => {
     expect(locationsFromSaved([{ kind: "ONLINE", url: null, isPrimary: true }, { kind: "ONLINE", url: "https://zoom.us/j/1" }]).map((r) => r.linkLater)).toEqual([true, false]);
   });
 
+  it("a link the server withheld is not read as missing, so saving cannot erase it", () => {
+    const rows = locationsFromSaved([{ kind: "ONLINE", url: null, isPrimary: true, hidden: true }]);
+    expect(rows[0]!.linkLater).toBe(false);
+    expect(Object.keys(locationErrors(rows))).toHaveLength(1);
+  });
+
   it("editing: the host pastes the link into an event that had none, with nothing to switch first", async () => {
     const fetchMock = mockFetch([{ method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
     const user = userEvent.setup();

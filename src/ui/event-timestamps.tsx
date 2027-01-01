@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { Globe, Search, Calendar as CalendarIcon, Clock, Check } from "lucide-react";
 import { Button } from "./button";
-import { Switch } from "./switch";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Calendar } from "./calendar";
 import { cn } from "./utils";
@@ -36,8 +35,8 @@ interface EventTimestampsProps {
    */
   flat?: boolean;
   /**
-   * "Date to be announced" (T-320). Opt-in: pass `onTbaChange` and a switch
-   * appears under the pickers. While `tba` is on, the pickers are hidden and a
+   * "Date to be announced" (T-320). Opt-in: pass `onTbaChange` and the choice
+   * above the pickers offers "Add date later". While `tba` is on, the pickers are hidden and a
    * note says the event is display only until it has a date (the server
    * refuses every place on a dateless event, EVENT_NOT_SCHEDULED). The caller
    * decides what "on" sends: the create wizard omits both dates, the manage
@@ -47,8 +46,8 @@ interface EventTimestampsProps {
   onTbaChange?: (tba: boolean) => void;
   /**
    * "Time to be announced" (events.timeToBeAnnounced). Opt-in like `tba`: pass
-   * `onTimeTbaChange` and a second switch appears. While it is on the days stay
-   * and the hours are hidden. It is not offered while there is no day.
+   * `onTimeTbaChange` and the choice offers "Add time later". While it is on the
+   * days stay and the hours are hidden. It is never on together with `tba`.
    */
   timeTba?: boolean;
   onTimeTbaChange?: (timeTba: boolean) => void;
@@ -411,23 +410,32 @@ export function EventTimestamps({
   };
 
   /**
-   * What is still to be announced: the time, then the date. With no date there
-   * is no time to speak of, so only that switch is left. A label wraps each
-   * switch, so the whole row is the tap target; a note only shows while its
-   * switch is on, because that is when it is true.
+   * How much of the date the host knows: all of it, the day without its hour,
+   * or nothing yet. One question, so one choice: as two switches it read as two
+   * settings, and the second made the first meaningless. Only what the caller
+   * can store is offered, and with one option left there is nothing to ask.
    */
-  const toBeAnnounced = (labelClass: string) => ([
-    !tba && onTimeTbaChange && { label: t("timeTbaLabel"), hint: t("timeTbaHint"), on: timeTba, change: onTimeTbaChange },
-    onTbaChange && { label: t("tbaLabel"), hint: t("tbaHint"), on: tba, change: onTbaChange },
-  ]).map((row) => row && (
-    <div key={row.label}>
-      <label className={cn("flex items-center justify-between gap-3 cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
-        <span className={labelClass}>{row.label}</span>
-        <Switch checked={row.on} onCheckedChange={(v) => row.change(!!v)} disabled={disabled} aria-label={row.label} />
-      </label>
-      {row.on && <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{row.hint}</p>}
-    </div>
-  ));
+  const known: WhenKnown = tba ? "none" : timeTba ? "day" : "all";
+  const choices: { value: WhenKnown; label: string }[] = [
+    { value: "all", label: t("whenAll") },
+    ...(onTimeTbaChange ? [{ value: "day" as const, label: t("whenTimeLater") }] : []),
+    ...(onTbaChange ? [{ value: "none" as const, label: t("whenDateLater") }] : []),
+  ];
+  const choose = (next: WhenKnown) => {
+    if ((next === "none") !== tba) onTbaChange?.(next === "none");
+    if ((next === "day") !== timeTba) onTimeTbaChange?.(next === "day");
+  };
+  const whenChoice = choices.length > 1 && (
+    <WhenChoice label={t("whenLabel")} options={choices} value={known} onChange={choose} disabled={disabled} className={tba ? undefined : "mb-3.5"} />
+  );
+  // Said only while it is true, under a line of its own: it explains the choice, not the dates.
+  const whenNote = known !== "all" && (
+    <p className={cn("text-[13px] leading-relaxed text-zinc-500", tba ? "mt-3" : "mt-3.5 border-t pt-3")} style={{ borderColor: "color-mix(in srgb, var(--mg-ink, #151515) 9%, transparent)" }}>
+      {t(tba ? "tbaHint" : "timeTbaHint")}
+    </p>
+  );
+  // With no hour beside it, the date takes the hour's width too: the box keeps its outline.
+  const dateWidth = timeTba ? "sm:w-[282px]" : "sm:w-[160px]";
 
   if (calendar) {
     const pill = "group inline-flex h-11 items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-zinc-900 transition-transform duration-200 disabled:opacity-50";
@@ -446,7 +454,8 @@ export function EventTimestamps({
       </div>
     );
     return (
-      <div className={cn("cw2-datepanel rounded-[14px] border border-black/[.08] bg-white px-[18px] pb-3 pt-4", className)}>
+      <div className={cn("cw2-datepanel rounded-[14px] border border-black/[.08] bg-white px-[18px] pb-4 pt-4", className)}>
+        {whenChoice}
         {!tba && (
           <div className="flex flex-wrap items-center gap-5">
             {/* The page opens the start date (anchored to the Starts date pill). */}
@@ -545,11 +554,7 @@ export function EventTimestamps({
             </div>
           </div>
         )}
-        {(onTbaChange || onTimeTbaChange) && (
-          <div className={cn("space-y-3", !tba && "mt-3.5 border-t-2 border-dashed border-[color:var(--mg-line,#f1e8df)] pt-3.5")}>
-            {toBeAnnounced("text-sm font-semibold text-zinc-800")}
-          </div>
-        )}
+        {whenNote}
         <style>{".cw2-cal-page{transform-origin:50% 0;animation:cw2-swing 4s ease-in-out infinite}@keyframes cw2-swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(-1deg)}}@media (prefers-reduced-motion:reduce){.cw2-cal-page{animation:none}}"}</style>
       </div>
     );
@@ -562,6 +567,7 @@ export function EventTimestamps({
           line under the date/time inputs. Desktop's single-row layout is
           the target on every width now; the trigger widths/gaps below
           shrink responsively instead so the row actually fits a phone. */}
+      {whenChoice}
       {!tba && (
       <div className="flex flex-row items-start gap-1.5 sm:gap-3">
         {/* Date/Time Inputs */}
@@ -573,7 +579,7 @@ export function EventTimestamps({
               <Popover open={isStartDateOpen} onOpenChange={setIsStartDateOpen}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" disabled={disabled}
-                    className={cn("group flex-1 min-w-0 sm:flex-none sm:w-[160px] h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", flatTrigger, errors?.startDate && "border-red-300")}>
+                    className={cn("group flex-1 min-w-0 sm:flex-none h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", dateWidth, flatTrigger, errors?.startDate && "border-red-300")}>
                     <CalendarIcon className={cn("h-4 w-4 mr-1.5 sm:h-[18px] sm:w-[18px] sm:mr-2", flatIcon)} />
                     <span className="sm:hidden">{formatDateDisplayCompact(startDate)}</span>
                     <span className="hidden sm:inline">{formatDateDisplay(startDate)}</span>
@@ -620,7 +626,7 @@ export function EventTimestamps({
               <Popover open={isEndDateOpen} onOpenChange={setIsEndDateOpen}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" disabled={disabled}
-                    className={cn("group flex-1 min-w-0 sm:flex-none sm:w-[160px] h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", flatTrigger, errors?.endDate && "border-red-300")}>
+                    className={cn("group flex-1 min-w-0 sm:flex-none h-10 justify-start text-left font-normal px-2.5 sm:px-3 text-sm", dateWidth, flatTrigger, errors?.endDate && "border-red-300")}>
                     <CalendarIcon className={cn("h-4 w-4 mr-1.5 sm:h-[18px] sm:w-[18px] sm:mr-2", flatIcon)} />
                     <span className="sm:hidden">{formatDateDisplayCompact(endDate)}</span>
                     <span className="hidden sm:inline">{formatDateDisplay(endDate)}</span>
@@ -696,11 +702,46 @@ export function EventTimestamps({
       </div>
       )}
 
-      {(onTbaChange || onTimeTbaChange) && (
-        <div className={cn("space-y-3", !tba && "mt-2.5 pt-2.5")}>
-          {toBeAnnounced("text-sm font-medium text-zinc-700")}
-        </div>
-      )}
+      {whenNote}
+    </div>
+  );
+}
+
+type WhenKnown = "all" | "day" | "none";
+
+/**
+ * One choice out of two or three, side by side. Arrow keys move it, as in any
+ * radio group. The picked one is the paper with white mixed in: still white on
+ * a light community, and lifted off the track on a dark one.
+ */
+function WhenChoice({ label, options, value, onChange, disabled, className }: {
+  label: string; options: { value: WhenKnown; label: string }[]; value: WhenKnown;
+  onChange: (v: WhenKnown) => void; disabled?: boolean; className?: string;
+}) {
+  const step = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!by || disabled) return;
+    e.preventDefault();
+    const at = (options.findIndex((o) => o.value === value) + by + options.length) % options.length;
+    onChange(options[at].value);
+    (e.currentTarget.children[at] as HTMLElement | undefined)?.focus();
+  };
+  return (
+    <div role="radiogroup" aria-label={label} onKeyDown={step}
+      className={cn("grid auto-cols-fr grid-flow-col gap-1 rounded-xl p-1", disabled && "opacity-50", className)}
+      style={{ background: "color-mix(in srgb, var(--mg-ink, #151515) 5%, transparent)" }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={disabled} onClick={() => onChange(o.value)}
+            className={cn("min-h-11 cursor-pointer rounded-[9px] px-1.5 py-1 text-[13px] leading-tight transition-colors sm:min-h-9", on ? "font-semibold" : "font-medium")}
+            style={on
+              ? { background: "color-mix(in srgb, #fff 16%, var(--mg-paper, #fff))", color: "var(--mg-ink, #18181b)", boxShadow: "0 1px 2px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.05)" }
+              : { color: "color-mix(in srgb, var(--mg-ink, #151515) 64%, transparent)" }}>
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

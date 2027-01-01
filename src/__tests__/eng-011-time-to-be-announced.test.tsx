@@ -30,40 +30,60 @@ const noHour = {
 };
 const withHour = { ...noHour, startDate: "2027-07-09T08:00:00.000Z", endDate: "2027-07-09T10:00:00.000Z", timeToBeAnnounced: false };
 
-const theSwitch = () => screen.getByRole("switch", { name: "Time to be announced" });
+const pick = (name: string) => screen.getByRole("radio", { name });
 const HOURS = /\d{1,2}:\d{2}/;
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("[ENG-011] the date box", () => {
-  function Box({ tba = false }: { tba?: boolean }) {
+  const moveEnd = vi.fn();
+  function Box() {
     const [timeTba, setTimeTba] = React.useState(false);
+    const [tba, setTba] = React.useState(false);
     return (
       <EventTimestamps
         startDate={new Date(2027, 6, 9)} endDate={new Date(2027, 6, 9)} startTime="23:45" endTime="23:50" timezone="Europe/Lisbon"
         onStartDateChange={vi.fn()} onEndDateChange={moveEnd} onStartTimeChange={vi.fn()} onEndTimeChange={vi.fn()} onTimezoneChange={vi.fn()}
-        tba={tba} onTbaChange={vi.fn()} timeTba={timeTba} onTimeTbaChange={setTimeTba}
+        tba={tba} onTbaChange={setTba} timeTba={timeTba} onTimeTbaChange={setTimeTba}
       />
     );
   }
-  const moveEnd = vi.fn();
 
-  it("keeps the days and hides the hours while the switch is on, and gives them back", async () => {
+  it("keeps the days and hides the hours while the time comes later, and gives them back", async () => {
     const user = userEvent.setup();
     renderWithConfig(<Box />);
+    expect(pick("Date and time")).toBeChecked();
     expect(screen.getByRole("button", { name: /23:45/ })).toBeInTheDocument();
-    await user.click(theSwitch());
+    await user.click(pick("Add time later"));
     expect(screen.queryByRole("button", { name: HOURS })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /9 Jul/ })).toHaveLength(2);
     expect(screen.getByText(/People see the day and "Time to be announced"/)).toBeInTheDocument();
-    await user.click(theSwitch());
+    await user.click(pick("Date and time"));
     expect(screen.getByRole("button", { name: /23:45/ })).toBeInTheDocument();
+    expect(screen.queryByText(/People see the day/)).not.toBeInTheDocument();
   });
 
-  it("is not offered while the date itself is to be announced", () => {
-    renderWithConfig(<Box tba />);
-    expect(screen.queryByRole("switch", { name: "Time to be announced" })).not.toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Date to be announced" })).toBeInTheDocument();
+  it("is one choice: picking one answer takes back the other", async () => {
+    const user = userEvent.setup();
+    renderWithConfig(<Box />);
+    await user.click(pick("Add time later"));
+    await user.click(pick("Add date later"));
+    expect(screen.getAllByRole("radio", { checked: true })).toEqual([pick("Add date later")]);
+    expect(screen.queryByRole("button", { name: /9 Jul/ })).not.toBeInTheDocument();
+    await user.click(pick("Add time later"));
+    expect(screen.getAllByRole("radio", { checked: true })).toEqual([pick("Add time later")]);
+    expect(screen.getAllByRole("button", { name: /9 Jul/ })).toHaveLength(2);
+  });
+
+  it("moves with the arrow keys", async () => {
+    const user = userEvent.setup();
+    renderWithConfig(<Box />);
+    pick("Date and time").focus();
+    await user.keyboard("{ArrowRight}");
+    expect(pick("Add time later")).toBeChecked();
+    expect(pick("Add time later")).toHaveFocus();
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(pick("Add date later")).toBeChecked();
   });
 
   it("is not there for a screen that does not ask for it", () => {
@@ -73,7 +93,7 @@ describe("[ENG-011] the date box", () => {
         onStartDateChange={vi.fn()} onEndDateChange={vi.fn()} onStartTimeChange={vi.fn()} onEndTimeChange={vi.fn()} onTimezoneChange={vi.fn()}
       />,
     );
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 });
 
@@ -82,7 +102,7 @@ describe("[ENG-011] the edit window", () => {
     const fetch = mockFetch([{ method: "PUT", url: "/events/evt-1", body: { ok: true } }]);
     const user = userEvent.setup();
     renderWithConfig(<DateTimeEditModal event={event} communityTag="c-1" onClose={vi.fn()} onSaved={vi.fn()} showToast={vi.fn()} />);
-    if (flip) await user.click(theSwitch());
+    if (flip) await user.click(pick(event.timeToBeAnnounced ? "Date and time" : "Add time later"));
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(putCalls(fetch)).toHaveLength(1));
     return JSON.parse((putCalls(fetch)[0]![1] as RequestInit).body as string);
@@ -95,7 +115,7 @@ describe("[ENG-011] the edit window", () => {
     expect([lisbonDay(body.startDate), lisbonDay(body.endDate)]).toEqual(["2027-07-09", "2027-07-09"]);
   });
 
-  it("opens on the event's own day with the switch on, and saving it keeps both", async () => {
+  it("opens on the event's own day with the time still to come, and saving it keeps both", async () => {
     const body = await save(noHour, false);
     expect(body.timeToBeAnnounced).toBe(true);
     expect([lisbonDay(body.startDate), lisbonDay(body.endDate)]).toEqual(["2027-07-09", "2027-07-09"]);
